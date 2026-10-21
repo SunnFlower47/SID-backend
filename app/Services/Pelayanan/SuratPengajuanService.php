@@ -53,7 +53,7 @@ class SuratPengajuanService
      * Single source of truth — eliminates the copy-paste duplication between
      * generatePdf() and preview() that previously existed in the controller.
      */
-    public function buildSuratData(SuratPengajuan $suratPengajuan): array
+ public function buildSuratData(SuratPengajuan $suratPengajuan): array
     {
         $suratPengajuan->loadMissing(['penduduk.kartuKeluarga']);
         $desaSettings = DesaSetting::getDesaInfo();
@@ -64,6 +64,24 @@ class SuratPengajuanService
             : DesaSetting::getKepalaDesaInfo();
 
         $penduduk = $suratPengajuan->penduduk;
+
+        // Hitung umur terlebih dahulu di luar array
+        $umur = null;
+        if ($penduduk && $penduduk->tanggal_lahir) {
+            $umur = $penduduk->usia;
+
+            if ($suratPengajuan->jenis_surat === 'kematian') {
+                $dt = $suratPengajuan->data_tambahan ?? [];
+                $tgl = $dt['kematian_tanggal'] ?? $dt['tanggal_meninggal'] ?? ($dt['kematian']['tanggal'] ?? null);
+                if ($tgl) {
+                    try {
+                        $umur = \Carbon\Carbon::parse($penduduk->tanggal_lahir)->diffInYears(\Carbon\Carbon::parse($tgl));
+                    } catch (\Exception $e) {
+                        // Jika gagal parse, tetap gunakan $penduduk->usia
+                    }
+                }
+            }
+        }
 
         $data = [
             // Identitas Desa
@@ -98,139 +116,12 @@ class SuratPengajuanService
                 'P' => 'Perempuan',
                 default => $penduduk?->jenis_kelamin,
             },
-            'umur' => function() use ($penduduk, $suratPengajuan) {
-                if (!$penduduk || !$penduduk->tanggal_lahir) return null;
-                
-                if ($suratPengajuan->jenis_surat === 'kematian') {
-                    $dt = $suratPengajuan->data_tambahan ?? [];
-                    $tgl = $dt['kematian_tanggal'] ?? $dt['tanggal_meninggal'] ?? ($dt['kematian']['tanggal'] ?? null);
-                    if ($tgl) {
-                        try {
-                            return \Carbon\Carbon::parse($penduduk->tanggal_lahir)->diffInYears(\Carbon\Carbon::parse($tgl));
-                        } catch (\Exception $e) {}
-                    }
-                }
-                return $penduduk->usia;
-            }(),
+            'umur' => $umur,
             'bulan_romawi' => DesaSetting::intToRoman(
-                Carbon::parse($suratPengajuan->tanggal_surat)->format('n')
+                \Carbon\Carbon::parse($suratPengajuan->tanggal_surat)->format('n')
             ),
-            'tahun_surat' => Carbon::parse($suratPengajuan->tanggal_surat)->format('Y'),
+            'tahun_surat' => \Carbon\Carbon::parse($suratPengajuan->tanggal_surat)->format('Y'),
         ];
-
-        // Generate QR Code if token exists
-        if ($suratPengajuan->qr_token) {
-            $baseUrl = DesaSetting::getValue('website', url('/'));
-            $linkVerifikasi = rtrim($baseUrl, '/') . '/verifikasi/surat/' . $suratPengajuan->qr_token;
-            $data['link_verifikasi'] = $linkVerifikasi;
-
-            $qrDir = storage_path('app/private/qr_codes');
-            if (!file_exists($qrDir)) {
-                mkdir($qrDir, 0755, true);
-            }
-            $qrPath = $qrDir . '/' . $suratPengajuan->qr_token . '.png';
-            if (!file_exists($qrPath)) {
-                $options = new \chillerlan\QRCode\QROptions([
-                    'version'         => 5,
-                    'outputInterface' => \chillerlan\QRCode\Output\QRGdImagePNG::class,
-                    'eccLevel'        => \chillerlan\QRCode\Common\EccLevel::L,
-                    'scale'           => 5,
-                    'outputBase64'    => false,
-                ]);
-                $qrcode = new \chillerlan\QRCode\QRCode($options);
-                $qrcode->render($linkVerifikasi, $qrPath);
-            }
-
-            $data['qr_code'] = [
-                'type' => 'image',
-                'path' => $qrPath,
-                'width' => 90,
-                'height' => 90,
-                'ratio' => true
-            ];
-            $data['qr_code_sm'] = [
-                'type' => 'image',
-                'path' => $qrPath,
-                'width' => 60,
-                'height' => 60,
-                'ratio' => true
-            ];
-            $data['qr_code_xs'] = [
-                'type' => 'image',
-                'path' => $qrPath,
-                'width' => 45,
-                'height' => 45,
-                'ratio' => true
-            ];
-        } else {
-            $data['link_verifikasi'] = 'Menunggu Persetujuan Admin';
-            $data['qr_code'] = '[ QR Code akan muncul di sini setelah disetujui ]';
-            $data['qr_code_sm'] = '[ QR Code akan muncul di sini setelah disetujui ]';
-            $data['qr_code_xs'] = '[ QR Code akan muncul di sini setelah disetujui ]';
-        }
-
-        // Auto-map semua field penduduk, translate ID relasi ke label teks
-        if ($penduduk) {
-            foreach ($penduduk->toArray() as $key => $value) {
-                if ($key === 'rt_id')    $data['rt']    = $penduduk->rt_label    ?? $value;
-                elseif ($key === 'rw_id')    $data['rw']    = $penduduk->rw_label    ?? $value;
-                elseif ($key === 'dusun_id') $data['dusun'] = $penduduk->dusun_label ?? $value;
-                elseif ($key === 'alamat' && is_string($value)) $data[$key] = ucwords(strtolower($value));
-                else $data[$key] = $value;
-            }
-        }
-
-        // Merge data_tambahan (data spesifik per jenis surat)
-        $dataTambahan = $suratPengajuan->data_tambahan;
-        if ($dataTambahan) {
-            if (is_string($dataTambahan)) {
-                $dataTambahan = json_decode($dataTambahan, true);
-            }
-            if (is_array($dataTambahan) && !empty($dataTambahan)) {
-                $flattened = \Illuminate\Support\Arr::dot($dataTambahan);
-                foreach ($flattened as $key => $value) {
-                    $newKey = str_replace('.', '_', $key);
-                    
-                    if (str_contains($newKey, 'alamat') && is_string($value)) {
-                        $data[$newKey] = ucwords(strtolower($value));
-                    } else {
-                        $data[$newKey] = $value;
-                    }
-                }
-            }
-        }
-
-        // Backwards/Forwards compatibility for Domisili templates
-        // We ensure BOTH standard (nama) and dm_ prefixed (dm_nama) are available 
-        // so any existing templates won't break, and new templates can be simplified.
-        if (in_array($suratPengajuan->jenis_surat, ['keterangan-domisili', 'domisili'])) {
-            $domisiliMapping = ['nik', 'nama', 'tempat_lahir', 'tanggal_lahir', 'jenis_kelamin', 'agama', 'status_perkawinan', 'kewarganegaraan', 'pekerjaan', 'asal_daerah', 'alamat_asal', 'alamat_tinggal', 'rt', 'rw', 'dusun', 'tanggal_masuk', 'tanggal_berlaku', 'perpanjangan_ke', 'keperluan'];
-            
-            // Map IDs to labels for standard keys if they exist in dataTambahan but not labels
-            if (isset($data['rt_id']) && !isset($data['rt'])) {
-                $rt = \App\Models\Rt::find($data['rt_id']);
-                if ($rt) $data['rt'] = $rt->kode;
-            }
-            if (isset($data['rw_id']) && !isset($data['rw'])) {
-                $rw = \App\Models\Rw::find($data['rw_id']);
-                if ($rw) $data['rw'] = $rw->kode;
-            }
-            if (isset($data['dusun_id']) && !isset($data['dusun'])) {
-                $dusun = \App\Models\Dusun::find($data['dusun_id']);
-                if ($dusun) $data['dusun'] = $dusun->nama;
-            }
-
-            foreach ($domisiliMapping as $field) {
-                // If it has standard field, copy to dm_
-                if (isset($data[$field]) && !isset($data["dm_{$field}"])) {
-                    $data["dm_{$field}"] = $data[$field];
-                }
-                // If it has dm_ field, copy to standard
-                if (isset($data["dm_{$field}"]) && !isset($data[$field])) {
-                    $data[$field] = $data["dm_{$field}"];
-                }
-            }
-        }
 
         return $data;
     }
