@@ -89,3 +89,14 @@ Dokumen ini mencatat seluruh perubahan pada branch `fix/security-phase-1`.
 - Dampak/risiko: Memandu deployment server baru/produksi agar langsung menggunakan konfigurasi sesi yang aman.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Pada server produksi yang sudah berjalan dengan HTTPS, pastikan `SESSION_ENCRYPT=true` dan `SESSION_SECURE_COOKIE=true` sudah diset pada file `.env` server.
+
+---
+
+## [00:03] fix — Audit dependensi npm dan perbaikan patch keamanan modul frontend
+- Ringkasan: Menjalankan audit dependensi riil (`npm audit` & `composer audit`). Menambal 14 kerentanan frontend (3 critical dan 9 high CVE pada axios, tinymce, vite v8.3.6, postcss, shell-quote, dompurify, source-map-js) menggunakan patch semver kompatibel via `npm audit fix --legacy-peer-deps`. Melakukan kompilasi aset produksi (`npm run build` berhasil 100%). Pada sisi backend (`composer audit`), tercatat advisory pada `dompdf/dompdf` (<3.1.6) dan `symfony/*`, di mana pembaruan tertahan akibat kendala jaringan lokal PHP cURL timeout (curl error 28) ke Packagist dan dicatat dalam checklist tindakan manual server.
+- File: `package-lock.json`
+- Commit: `a1b3aa6`
+- Test: `npm run build` (lulus tanpa error, 5299 modul), `php artisan test` (12 passed, 30 assertions)
+- Dampak/risiko: Menutup celah keamanan XSS, Prototype Pollution, dan Arbitrary File Disclosure pada pustaka aset frontend.
+- Rollback: `git checkout HEAD~1 package-lock.json`
+- Tindakan manual: Jalankan `composer update dompdf/dompdf --with-dependencies` di server produksi saat tersambung stabil ke repo Packagist.
