@@ -68,8 +68,19 @@ Dokumen ini mencatat seluruh perbaikan bertahap pada branch `chore/storage-separ
 ## [00:55] feat — Kunci surat balasan admin ke disk private dengan nama UUID dan unduhan terotorisasi
 - Ringkasan: Mengubah penyimpanan file lampiran balasan surat (`file_balasan_admin`) pada `SuratPengajuanService` agar tersimpan secara eksplisit di disk privat `'local'` dengan nama UUID acak, membuat endpoint unduh terotorisasi `GET /admin/surat-pengajuan/{suratPengajuan}/balasan` dengan `Gate::authorize('surat.view')`, menambahkan tombol unduh pada halaman detail admin `Show.jsx`, dan menambahkan test feature otorisasi unduhan serta upload status 'selesai'.
 - File: `app/Http/Controllers/Tenant/Pelayanan/SuratPengajuanController.php`, `app/Services/Pelayanan/SuratPengajuanService.php`, `routes/tenant/pelayanan.php`, `resources/js/Pages/Tenant/SuratPengajuan/Show.jsx`, `tests/Feature/Storage/SuratBalasanStorageTest.php`
-- Commit: `1a30d8f`
+- Commit: `25d12c9`
 - Test: `php artisan test --filter=SuratBalasanStorageTest` (4 passed)
 - Dampak/risiko: Berkas surat balasan tersimpan aman di disk privat tanpa kebocoran URL publik; akses unduhan dibatasi staf berwenang.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
+
+---
+
+## [00:57] feat — Kunci bukti kuitansi APBDes ke disk private dengan nama UUID dan unduhan terotorisasi
+- Ringkasan: Mengunci penyimpanan berkas bukti pengeluaran APBDes pada `AnggaranService` ke disk privat `'local'` dengan penamaan UUID acak, membersihkan fallback disk publik/s3 pada controller `AnggaranController::downloadBukti`, menegakkan otorisasi `Gate::authorize('anggaran.view')`, serta menambahkan test feature pengujian izin unduh kuitansi kas desa.
+- File: `app/Services/Keuangan/AnggaranService.php`, `app/Http/Controllers/Tenant/Keuangan/AnggaranController.php`, `tests/Feature/Storage/KuitansiAnggaranStorageTest.php`
+- Commit: `162f4c7`
+- Test: `php artisan test --filter=KuitansiAnggaranStorageTest` (4 passed)
+- Dampak/risiko: Berkas sensitif keuangan desa (nota/kuitansi kas) terlindungi secara ketat di disk lokal dan hanya dapat diakses staf dengan izin `anggaran.view`.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.
