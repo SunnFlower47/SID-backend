@@ -1,17 +1,18 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Tenant\Admin\ImportController;
-use App\Http\Controllers\Tenant\Admin\ImportConflictController;
-use App\Http\Controllers\Tenant\Admin\SettingsController;
-use App\Http\Controllers\Tenant\Kependudukan\TrashPendudukController;
-use App\Http\Controllers\Tenant\Kependudukan\WilayahController;
-use App\Http\Controllers\Tenant\Admin\ExportController;
 use App\Http\Controllers\Tenant\Admin\AuditLogController;
 use App\Http\Controllers\Tenant\Admin\BackupController;
 use App\Http\Controllers\Tenant\Admin\DesaSettingsController;
+use App\Http\Controllers\Tenant\Admin\ExportController;
+use App\Http\Controllers\Tenant\Admin\ImportConflictController;
+use App\Http\Controllers\Tenant\Admin\ImportController;
+use App\Http\Controllers\Tenant\Admin\SettingsController;
 use App\Http\Controllers\Tenant\Admin\VillageProfileController;
+use App\Http\Controllers\Tenant\Administrasi\BukuAdministrasiController;
+use App\Http\Controllers\Tenant\Kependudukan\TrashPendudukController;
+use App\Http\Controllers\Tenant\Kependudukan\WilayahController;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Route;
 
 // MODULE 5: Admin Sistem
 Route::middleware([])->group(function () {
@@ -24,8 +25,9 @@ Route::middleware([])->group(function () {
     Route::post('/settings/roles', [SettingsController::class, 'createRole'])->name('settings.roles.create');
     Route::put('/settings/roles/{role}', [SettingsController::class, 'updateRole'])->name('settings.roles.update');
     Route::delete('/settings/roles/{role}', [SettingsController::class, 'deleteRole'])->name('settings.roles.delete');
-    Route::post('/settings/clear-cache', function() {
+    Route::post('/settings/clear-cache', function () {
         Artisan::call('cache:clear');
+
         return redirect()->back()->with('success', 'Cache berhasil dibersihkan!');
     })->name('settings.clear-cache');
 
@@ -51,7 +53,7 @@ Route::middleware([])->group(function () {
         Route::post('/rt', 'storeRt')->name('rt.store');
         Route::put('/rt/{rt}', 'updateRt')->name('rt.update');
         Route::delete('/rt/{rt}', 'destroyRt')->name('rt.destroy');
-        Route::match(['post','put'], '/rt/{rt}/preview-impact', 'previewImpactRt')->name('rt.preview-impact');
+        Route::match(['post', 'put'], '/rt/{rt}/preview-impact', 'previewImpactRt')->name('rt.preview-impact');
         Route::post('/rt/{rt}/apply-update', 'applyRtUpdate')->name('rt.apply-update');
         Route::post('/change-log/{log}/rollback', 'rollbackWilayahChange')->name('change-log.rollback');
     });
@@ -96,6 +98,7 @@ Route::middleware([])->group(function () {
 
     Route::prefix('audit-log')->name('audit-log.')->controller(AuditLogController::class)->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::post('/clear', 'clear')->name('clear');
         Route::get('/{activity}', 'show')->name('show');
         Route::get('/export/excel', 'export')->name('export.excel');
         Route::get('/statistics', 'statistics')->name('statistics');
@@ -128,7 +131,7 @@ Route::middleware([])->group(function () {
     });
 
     // Buku Administrasi Desa
-    Route::prefix('administrasi/buku')->name('administrasi.buku.')->controller(\App\Http\Controllers\Tenant\Administrasi\BukuAdministrasiController::class)->group(function () {
+    Route::prefix('administrasi/buku')->name('administrasi.buku.')->controller(BukuAdministrasiController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/{jenis_buku}', 'show')->name('show');
         Route::get('/{jenis_buku}/export/excel', 'exportExcel')->name('export.excel');

@@ -1,0 +1,86 @@
+# 🤖 AGENTS.md — Aturan Kerja AI Agent
+
+Dokumen ini adalah instruksi operasional wajib bagi AI agent yang bekerja di repositori **Sistem Informasi Desa Cibatu**. Patuhi seluruh poin di bawah tanpa pengecualian.
+
+---
+
+## A. Konteks Proyek
+- **Aplikasi**: Sistem Informasi Desa Cibatu (Administrasi kependudukan, layanan surat warga, keuangan, dan transparansi desa).
+- **Stack**: Laravel 12, Inertia.js React 19, Tailwind CSS, Vite, MySQL 8.0, Docker/FrankenPHP.
+- **Data Sensitif Warga**: Sistem mengelola data pribadi sensitif (NIK, No KK, tanggal lahir, nama ibu, alamat) yang tunduk pada UU No. 27/2022 (UU PDP).
+- **Pemilik Proyek**: Developer tunggal. Jelaskan temuan dan perubahan secara komunikatif, jelas, dan hindari jargon berlebihan.
+
+---
+
+## B. Alur Kerja Wajib
+1. **Branch Terpisah**: Selalu buat dan bekerja di branch fitur/perbaikan (`fix/*` atau `feat/*`). Dilarang keras push atau commit langsung ke branch `main`.
+2. **Commit Kecil & Rapi**: Terapkan *1 perubahan logis = 1 commit kecil* menggunakan format [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `refactor:`, `chore:`, `test:`, `docs:`).
+3. **Persetujuan Perubahan Kritis**: Rencanakan dan tampilkan rencana perubahan terlebih dahulu sebelum menyentuh autentikasi, RBAC/permission, skema database, atau penanganan berkas warga. Tunggu persetujuan user.
+4. **Verifikasi Pengujian Nyata**: Jalankan `php artisan test` sebelum menyatakan pekerjaan selesai. Laporkan hasil aktual (jumlah pass/fail/duration). Dilarang mengklaim tes berhasil tanpa menjalankannya.
+5. **Prinsip Berhenti & Tanya**: Jika instruksi ambigu, ada potensi konflik data, atau berisiko mengunci akses admin, **berhenti segera dan tanyakan kepada user**.
+
+---
+
+## C. Changelog Wajib
+Setiap perubahan yang di-commit **wajib** dicatat pada berkas changelog harian di folder `logs/changelogs/YYYY-MM-DD_<topik>.md`. Entri commit tanpa catatan changelog dianggap belum selesai.
+
+Format entri changelog:
+```markdown
+## [HH:MM] <security|fix|feat|docs|refactor|chore> — <Judul Singkat>
+- Ringkasan: Apa yang diubah dan alasan perubahan
+- File: Daftar file utama yang terpengaruh
+- Commit: <hash_commit>
+- Test: Perintah test yang dijalankan dan hasilnya (contoh: PASS Tests\Unit\..., 3 passed)
+- Dampak/risiko: Potensi regresi atau area yang terpengaruh
+- Rollback: Langkah konkrit membatalkan commit jika terjadi masalah
+- Tindakan manual: Hal yang wajib dilakukan user (misal: jalankan seeder di produksi, rotasi kunci)
+```
+
+---
+
+## D. Keamanan (Larangan Keras)
+1. **Secrets**: Dilarang membaca, mencetak ke obrolan, meng-echo ke terminal, atau meng-commit berkas `.env`, API key, password database, atau private token.
+2. **Data Pribadi (PII)**: Dilarang menuliskan NIK, No KK, tanggal lahir, atau identitas warga asli ke dalam log (`Log::info`), pesan commit, changelog, komentar kode, atau unit test. Wajib gunakan data *faker* dummy.
+3. **Perintah Destruktif**: Dilarang menjalankan `php artisan migrate:fresh`, `migrate:reset`, `drop table`, `git reset --hard`, `git push --force`, atau `npm audit fix --force` tanpa izin tertulis eksplisit dari user.
+4. **RBAC & Peran**: Perubahan peran (*role*) dan hak akses (*permission*) wajib melalui migrasi atau seeder yang bersifat *idempotent* (`firstOrCreate` / `syncPermissions`).
+5. **Upload & Download Dokumen**:
+   - File dokumen warga (surat, mutasi, KTP) wajib menggunakan nama acak UUID (`Str::uuid() . '.' . $ext`).
+   - Simpan berkas sensitif di disk private `local` (`storage/app/private`), bukan disk publik atau S3 terbuka.
+   - Unduhan berkas privat wajib melalui controller terproteksi middleware `auth` dan Policy hak akses.
+
+---
+
+## E. Standar Kode & Kualitas
+- **Backend (Laravel)**:
+  - Controller wajib ramping (*Skinny Controller*). Pindahkan logika bisnis ke Service layer (`app/Services/`).
+  - Validasi input wajib menggunakan `FormRequest` atau `$request->validated()`. Dilarang menggunakan `$request->all()` langsung ke model `create()` atau `update()`.
+  - Format kode menggunakan Laravel Pint sebelum commit: `./vendor/bin/pint --dirty`.
+- **Frontend (React)**:
+  - Gunakan shared component di `resources/js/Components/Shared/` (`PageHeader`, `TableCard`, `Skeleton`, `Pagination`).
+  - Hindari `dangerouslySetInnerHTML` tanpa sanitasi `DOMPurify`.
+  - Detail standar visual mengacu pada [docs/STRUCTURE.md](file:///d:/SISTEM-DESA-CIBATU/sistem-desa-cibatu/docs/STRUCTURE.md).
+
+---
+
+## F. Dokumentasi
+Jika perubahan memengaruhi variabel lingkungan, rute endpoint baru, struktur tabel database, atau cara deployment, perbarui dokumen terkait di `docs/` (`API.md`, `DATABASE.md`, dll.) pada commit yang sama.
+
+---
+
+## G. Definition of Done (Checklist Sebelum Selesai)
+- [ ] Pengujian lokal berhasil dijalankan (`php artisan test` pass tanpa error).
+- [ ] Kode PHP terformat rapi (Pint bersih).
+- [ ] Entri changelog harian telah dicatat di `logs/changelogs/`.
+- [ ] Dokumentasi di `docs/` telah diperbarui jika ada perubahan skema/env/endpoint.
+- [ ] `git diff` telah diperiksa bersih dari data PII warga, password, atau API key.
+- [ ] Terdapat catatan prosedur *rollback* untuk perubahan berisiko.
+
+---
+
+## H. Format Laporan Akhir Tugas
+Setiap kali menyelesaikan sebuah instruksi atau task, laporkan dengan format:
+1. **Ringkasan Perubahan**: Apa yang dikerjakan dan alasannya.
+2. **File Terpengaruh**: Tautan clickable ke file yang dimodifikasi.
+3. **Hasil Verifikasi / Test**: Output perintah pengujian riil.
+4. **Potensi Risiko / Regresi**: Area yang perlu diwaspadai.
+5. **Langkah Manual Pemilik Proyek**: Tindakan yang harus dilakukan user di server.

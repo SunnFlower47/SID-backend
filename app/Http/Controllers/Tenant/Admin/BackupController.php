@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Tenant\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Services\System\BackupService;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class BackupController extends Controller
 {
@@ -13,7 +14,12 @@ class BackupController extends Controller
 
     public function __construct(BackupService $backupService)
     {
-        $this->middleware(['auth', 'can:settings.view']);
+        $this->middleware('auth');
+        $this->middleware('can:backup.view')->only(['index', 'statistics']);
+        $this->middleware('can:backup.create')->only(['create']);
+        $this->middleware('can:backup.download')->only(['download']);
+        $this->middleware('can:backup.delete')->only(['destroy', 'delete', 'clean']);
+        $this->middleware('can:backup.restore')->only(['restore']);
         $this->backupService = $backupService;
     }
 
@@ -26,10 +32,10 @@ class BackupController extends Controller
         $diskSpace = $this->backupService->getDiskSpaceInfo();
         $stats = $this->backupService->getBackupStats();
 
-        return \Inertia\Inertia::render('Tenant/Backup/Index', [
+        return Inertia::render('Tenant/Backup/Index', [
             'backupFiles' => $backupFiles,
             'diskSpace' => $diskSpace,
-            'stats' => $stats
+            'stats' => $stats,
         ]);
     }
 
@@ -40,14 +46,15 @@ class BackupController extends Controller
     {
         $request->validate([
             'type' => 'required|in:database,files,full',
-            'name' => 'nullable|string|max:255'
+            'name' => 'nullable|string|max:255',
         ]);
 
         try {
             $this->backupService->createBackup($request->type, $request->name);
+
             return back()->with('success', 'Backup berhasil dibuat!');
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal membuat backup: ' . $e->getMessage());
+            return back()->with('error', 'Gagal membuat backup: '.$e->getMessage());
         }
     }
 
@@ -58,15 +65,15 @@ class BackupController extends Controller
     {
         try {
             $filePath = $this->backupService->getBackupFilePath($filename);
-            
+
             $headers = [
                 'Content-Type' => 'application/zip',
-                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                'Content-Disposition' => 'attachment; filename="'.$filename.'"',
                 'Content-Length' => filesize($filePath),
             ];
 
             return response()->file($filePath, $headers);
-        } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e) {
+        } catch (NotFoundHttpException $e) {
             abort(404, $e->getMessage());
         }
     }
@@ -78,9 +85,10 @@ class BackupController extends Controller
     {
         try {
             $this->backupService->deleteBackup($filename);
+
             return back()->with('success', 'File backup berhasil dihapus');
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal menghapus backup: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menghapus backup: '.$e->getMessage());
         }
     }
 
@@ -99,14 +107,15 @@ class BackupController extends Controller
     {
         $request->validate([
             'filename' => 'required|string',
-            'confirm' => 'required|accepted'
+            'confirm' => 'required|accepted',
         ]);
 
         try {
             $this->backupService->restoreBackup($request->filename);
+
             return back()->with('success', 'Database berhasil direstore dari backup!');
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal melakukan restore: ' . $e->getMessage());
+            return back()->with('error', 'Gagal melakukan restore: '.$e->getMessage());
         }
     }
 
@@ -116,14 +125,15 @@ class BackupController extends Controller
     public function clean(Request $request)
     {
         $request->validate([
-            'days' => 'required|integer|min:7|max:365'
+            'days' => 'required|integer|min:7|max:365',
         ]);
 
         try {
             $this->backupService->cleanBackups();
-            return back()->with('success', "Proses pembersihan file backup lama berhasil dijalankan sesuai konfigurasi (spatie/laravel-backup).");
+
+            return back()->with('success', 'Proses pembersihan file backup lama berhasil dijalankan sesuai konfigurasi (spatie/laravel-backup).');
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal membersihkan backup: ' . $e->getMessage());
+            return back()->with('error', 'Gagal membersihkan backup: '.$e->getMessage());
         }
     }
 

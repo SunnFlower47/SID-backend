@@ -3,15 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\BantuanSosial;
-use App\Models\PenerimaBantuanSosial;
 use App\Models\Penduduk;
-use Illuminate\Support\Facades\Validator;
-use App\Helpers\DataSanitizer;
-use Exception;
-use Illuminate\Support\Facades\Log;
+use App\Models\PenerimaBantuanSosial;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 class BantuanSosialController extends Controller
 {
@@ -27,7 +25,7 @@ class BantuanSosialController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $bantuanSosials
+            'data' => $bantuanSosials,
         ]);
     }
 
@@ -38,9 +36,9 @@ class BantuanSosialController extends Controller
     {
         // H4 FIX: Hanya log metadata, BUKAN data PII warga
         Log::info('Bantuan sosial check request', [
-            'has_nik'          => !empty($request->nik),
-            'has_tanggal_lahir' => !empty($request->tanggal_lahir),
-            'ip'               => $request->ip(),
+            'has_nik' => ! empty($request->nik),
+            'has_tanggal_lahir' => ! empty($request->tanggal_lahir),
+            'ip' => $request->ip(),
         ]);
 
         $validator = Validator::make($request->all(), [
@@ -52,16 +50,16 @@ class BantuanSosialController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Validasi gagal',
-                'errors' => $validator->errors()
+                'errors' => $validator->errors(),
             ], 400);
         }
 
         $penduduk = Penduduk::where('nik', $request->nik)->first();
 
-        if (!$penduduk) {
+        if (! $penduduk) {
             return response()->json([
                 'success' => false,
-                'message' => 'NIK tidak ditemukan dalam database'
+                'message' => 'NIK tidak ditemukan dalam database',
             ], 404);
         }
 
@@ -71,19 +69,10 @@ class BantuanSosialController extends Controller
             $dbDate = Carbon::parse($penduduk->tanggal_lahir)->format('Y-m-d');
             $requestDate = $request->tanggal_lahir;
 
-            // Debug logging
-            Log::info('Tanggal lahir validation', [
-                'nik' => $request->nik,
-                'db_tanggal_lahir' => $dbDate,
-                'request_tanggal_lahir' => $requestDate,
-                'db_type' => gettype($penduduk->tanggal_lahir),
-                'request_type' => gettype($request->tanggal_lahir)
-            ]);
-
             if ($dbDate != $requestDate) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Tanggal lahir dan nik tidak sesuai dengan data yang tersimpan. Pastikan tanggal lahir dan nik sudah benar.'
+                    'message' => 'Tanggal lahir dan nik tidak sesuai dengan data yang tersimpan. Pastikan tanggal lahir dan nik sudah benar.',
                 ], 400);
             }
         }
@@ -93,10 +82,13 @@ class BantuanSosialController extends Controller
             ->where('status_penerimaan', 'aktif')
             ->get();
 
-        $maskName = function($str) {
+        $maskName = function ($str) {
             $len = strlen($str);
-            if ($len <= 3) return $str;
-            return substr($str, 0, 3) . str_repeat('*', min(10, $len - 3));
+            if ($len <= 3) {
+                return $str;
+            }
+
+            return substr($str, 0, 3).str_repeat('*', min(10, $len - 3));
         };
 
         return response()->json([
@@ -110,17 +102,17 @@ class BantuanSosialController extends Controller
                     'rw' => $penduduk->rw_id,
                     'dusun' => $penduduk->dusun->nama ?? 'N/A',
                 ],
-                'bantuan_sosials' => $bantuanSosials->map(function($item) {
+                'bantuan_sosials' => $bantuanSosials->map(function ($item) {
                     return [
                         'program' => $item->bantuanSosial->nama_program,
                         'jenis' => $item->bantuanSosial->jenis_bantuan,
                         'nilai' => $item->nilai_diterima_formatted,
                         'tanggal_penerimaan' => $item->tanggal_penerimaan ? date('d/m/Y', strtotime($item->tanggal_penerimaan)) : null,
                         'status' => $item->status_penerimaan_label,
-                        'nomor_kartu' => $item->nomor_kartu
+                        'nomor_kartu' => $item->nomor_kartu,
                     ];
-                })
-            ]
+                }),
+            ],
         ]);
     }
 

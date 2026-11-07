@@ -3,19 +3,19 @@
 namespace App\Http\Controllers\Tenant\Admin;
 
 use App\Http\Controllers\Controller;
-
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Spatie\Activitylog\Models\Activity;
-use App\Models\User;
-use Carbon\Carbon;
 use Inertia\Inertia;
+use Spatie\Activitylog\Models\Activity;
 
 class AuditLogController extends Controller
 {
-        public function __construct()
+    public function __construct()
     {
-        $this->middleware(['auth', 'can:settings.view']);
+        $this->middleware('auth');
+        $this->middleware('can:settings.view')->except(['clear']);
+        $this->middleware('can:audit.manage')->only(['clear']);
     }
 
     /**
@@ -90,7 +90,7 @@ class AuditLogController extends Controller
         $activity->load(['causer', 'subject']);
 
         return Inertia::render('Tenant/AuditLog/Show', [
-            'activity' => $activity
+            'activity' => $activity,
         ]);
     }
 
@@ -129,8 +129,10 @@ class AuditLogController extends Controller
      */
     public function clear(Request $request)
     {
+        Gate::authorize('audit.manage');
+
         $request->validate([
-            'days' => 'required|integer|min:30|max:365'
+            'days' => 'required|integer|min:30|max:365',
         ]);
 
         $cutoffDate = now()->subDays($request->days);

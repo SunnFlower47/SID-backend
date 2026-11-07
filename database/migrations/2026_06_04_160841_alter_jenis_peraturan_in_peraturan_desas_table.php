@@ -12,7 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         // Ubah jenis_peraturan dari enum menjadi varchar agar lebih fleksibel
-        \Illuminate\Support\Facades\DB::statement("ALTER TABLE peraturan_desas MODIFY jenis_peraturan VARCHAR(255) NOT NULL DEFAULT 'Peraturan Desa'");
+        if (\Illuminate\Support\Facades\DB::getDriverName() === 'mysql') {
+            \Illuminate\Support\Facades\DB::statement("ALTER TABLE peraturan_desas MODIFY jenis_peraturan VARCHAR(255) NOT NULL DEFAULT 'Peraturan Desa'");
+        }
     }
 
     /**
@@ -21,6 +23,8 @@ return new class extends Migration
     public function down(): void
     {
         // Revert ke enum aslinya jika rollback
-        \Illuminate\Support\Facades\DB::statement("ALTER TABLE peraturan_desas MODIFY jenis_peraturan ENUM('APBDes', 'Perubahan APBDes', 'Lpj APBDes', 'Lainnya') NOT NULL DEFAULT 'APBDes'");
+        if (\Illuminate\Support\Facades\DB::getDriverName() === 'mysql') {
+            \Illuminate\Support\Facades\DB::statement("ALTER TABLE peraturan_desas MODIFY jenis_peraturan ENUM('APBDes', 'Perubahan APBDes', 'Lpj APBDes', 'Lainnya') NOT NULL DEFAULT 'APBDes'");
+        }
     }
 };
