@@ -39,11 +39,11 @@ class RolesAndPermissionsSeeder extends Seeder
         // Assign permissions to roles
         $superAdminRole->givePermissionTo($allPermissions);
 
-        // Define Admin Desa permissions (mostly everything except sensitive settings, backup restore/delete, audit manage, and surat delete)
+        // Define Admin Desa permissions (mostly everything except sensitive settings, backup download/restore/delete, audit manage, and surat delete)
         $adminPermissions = array_filter($allPermissions, function ($p) {
             return ! in_array($p, [
                 'settings.roles.manage', 'settings.roles.create', 'settings.roles.edit', 'settings.roles.delete',
-                'backup.delete', 'backup.restore', 'audit.manage', 'surat.delete',
+                'backup.download', 'backup.delete', 'backup.restore', 'audit.manage', 'surat.delete',
             ]);
         });
         $adminRole->syncPermissions($adminPermissions);
