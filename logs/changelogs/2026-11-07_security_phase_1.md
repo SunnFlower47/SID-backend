@@ -78,3 +78,14 @@ Dokumen ini mencatat seluruh perubahan pada branch `fix/security-phase-1`.
 - Dampak/risiko: Melindungi aplikasi dari serangan clickjacking, MIME confusion, dan kebocoran referrer tanpa mengganggu fungsionalitas input form atau editor konten.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.
+
+---
+
+## [23:58] chore — Dokumentasi rekomendasi enkripsi sesi dan secure cookie di .env.example
+- Ringkasan: Memperbarui template environment `.env.example` dengan rekomendasi keamanan produksi `SESSION_ENCRYPT=true` dan `SESSION_SECURE_COOKIE=true` disertai panduan konfigurasi SSL/HTTPS untuk mencegah sniffing cookie dan kebocoran payload sesi. Berkas `.env` lokal tidak diubah.
+- File: `.env.example`
+- Commit: `477439a`
+- Test: Verifikasi diff konfigurasi
+- Dampak/risiko: Memandu deployment server baru/produksi agar langsung menggunakan konfigurasi sesi yang aman.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Pada server produksi yang sudah berjalan dengan HTTPS, pastikan `SESSION_ENCRYPT=true` dan `SESSION_SECURE_COOKIE=true` sudah diset pada file `.env` server.
