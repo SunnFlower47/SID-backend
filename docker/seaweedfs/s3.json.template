@@ -1,0 +1,25 @@
+{
+  "identities": [
+    {
+      "name": "laravel-app",
+      "credentials": [
+        {
+          "accessKey": "${AWS_ACCESS_KEY_ID:-seaweed_dev_key}",
+          "secretKey": "${AWS_SECRET_ACCESS_KEY:-seaweed_dev_secret_change_me}"
+        }
+      ],
+      "actions": [
+        "Read",
+        "Write",
+        "List",
+        "Tagging"
+      ]
+    },
+    {
+      "name": "anonymous",
+      "actions": [
+        "Read:desa-cibatu-public"
+      ]
+    }
+  ]
+}

@@ -3,12 +3,13 @@
 namespace App\Services\Keuangan;
 
 use App\Models\Apbdes;
-use App\Models\ProyekDesa;
 use App\Models\HistoriPengeluaran;
 use App\Models\PeraturanDesa;
+use App\Models\ProyekDesa;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AnggaranService
@@ -20,13 +21,13 @@ class AnggaranService
     {
         if (PeraturanDesa::isLocked($data['tahun'])) {
             throw ValidationException::withMessages([
-                'error' => 'Gagal: APBDes Tahun ' . $data['tahun'] . ' sudah disahkan oleh BPD (Terkunci).'
+                'error' => 'Gagal: APBDes Tahun '.$data['tahun'].' sudah disahkan oleh BPD (Terkunci).',
             ]);
         }
 
-        $data['realisasi']     = 0;
+        $data['realisasi'] = 0;
         $data['sisa_anggaran'] = $data['anggaran'];
-        $data['status']        = 'disetujui';
+        $data['status'] = 'disetujui';
 
         return Apbdes::create($data);
     }
@@ -42,7 +43,7 @@ class AnggaranService
 
             if ($data['jumlah'] > $sisaAnggaran) {
                 throw ValidationException::withMessages([
-                    'jumlah' => 'Jumlah pengeluaran melebihi sisa anggaran (Rp ' . number_format($sisaAnggaran, 0, ',', '.') . ')'
+                    'jumlah' => 'Jumlah pengeluaran melebihi sisa anggaran (Rp '.number_format($sisaAnggaran, 0, ',', '.').')',
                 ]);
             }
 
@@ -50,8 +51,10 @@ class AnggaranService
             $filePath = null;
             $namaFileBukti = null;
             if ($fileBukti) {
+                $ext = $fileBukti->getClientOriginalExtension() ?: 'pdf';
                 $namaFileBukti = $fileBukti->getClientOriginalName();
-                $filePath      = $fileBukti->store('keuangan/bukti');
+                $filename = (string) Str::uuid().'.'.$ext;
+                $filePath = $fileBukti->storeAs('keuangan/bukti', $filename, 'local');
             }
 
             // Auto-generate no_bukti jika tidak diisi
@@ -59,28 +62,28 @@ class AnggaranService
             $noBukti = ($data['no_bukti'] ?? null) ?: HistoriPengeluaran::generateNoBukti($tahunPengeluaran);
 
             $pengeluaran = HistoriPengeluaran::create([
-                'nama_pengeluaran'    => $data['nama_pengeluaran'],
-                'nama_penerima'       => $data['nama_penerima'] ?? null,
-                'apbdes_id'           => $apbdes->id,
-                'jenis_transaksi'     => $data['jenis_transaksi'],
-                'jumlah'              => $data['jumlah'],
+                'nama_pengeluaran' => $data['nama_pengeluaran'],
+                'nama_penerima' => $data['nama_penerima'] ?? null,
+                'apbdes_id' => $apbdes->id,
+                'jenis_transaksi' => $data['jenis_transaksi'],
+                'jumlah' => $data['jumlah'],
                 'tanggal_pengeluaran' => $data['tanggal_pengeluaran'],
-                'keterangan'          => $data['keterangan'] ?? null,
-                'user_id'             => auth()->id() ?? 1,
-                'no_bukti'            => $noBukti,
-                'jenis_bukti'         => $data['jenis_bukti'] ?? 'kwitansi',
-                'file_bukti'          => $filePath,
-                'nama_file_bukti'     => $namaFileBukti,
-                'spj_status'          => 'belum',
-                'pajak_ppn'           => $data['pajak_ppn'] ?? 0,
-                'pajak_pph21'         => $data['pajak_pph21'] ?? 0,
-                'pajak_pph22'         => $data['pajak_pph22'] ?? 0,
-                'pajak_pph23'         => $data['pajak_pph23'] ?? 0,
+                'keterangan' => $data['keterangan'] ?? null,
+                'user_id' => auth()->id() ?? 1,
+                'no_bukti' => $noBukti,
+                'jenis_bukti' => $data['jenis_bukti'] ?? 'kwitansi',
+                'file_bukti' => $filePath,
+                'nama_file_bukti' => $namaFileBukti,
+                'spj_status' => 'belum',
+                'pajak_ppn' => $data['pajak_ppn'] ?? 0,
+                'pajak_pph21' => $data['pajak_pph21'] ?? 0,
+                'pajak_pph22' => $data['pajak_pph22'] ?? 0,
+                'pajak_pph23' => $data['pajak_pph23'] ?? 0,
             ]);
 
             // Update realisasi APBDes
-            $apbdes->realisasi      += $data['jumlah'];
-            $apbdes->sisa_anggaran   = $apbdes->anggaran - $apbdes->realisasi;
+            $apbdes->realisasi += $data['jumlah'];
+            $apbdes->sisa_anggaran = $apbdes->anggaran - $apbdes->realisasi;
             $apbdes->save();
 
             return $pengeluaran;
@@ -96,56 +99,60 @@ class AnggaranService
             $apbdes = $pengeluaran->apbdes;
 
             // Calculate amount difference
-            $oldJumlah    = $pengeluaran->jumlah;
-            $newJumlah    = $data['jumlah'];
-            $selisih      = $newJumlah - $oldJumlah;
+            $oldJumlah = $pengeluaran->jumlah;
+            $newJumlah = $data['jumlah'];
+            $selisih = $newJumlah - $oldJumlah;
             $sisaAnggaran = $apbdes->anggaran - $apbdes->realisasi;
 
             if ($selisih > $sisaAnggaran) {
                 throw ValidationException::withMessages([
-                    'jumlah' => 'Jumlah pengeluaran melebihi sisa anggaran (Rp ' . number_format((float)$sisaAnggaran, 0, ',', '.') . ')'
+                    'jumlah' => 'Jumlah pengeluaran melebihi sisa anggaran (Rp '.number_format((float) $sisaAnggaran, 0, ',', '.').')',
                 ]);
             }
 
             // Handle file update
-            $filePath      = $pengeluaran->file_bukti;
+            $filePath = $pengeluaran->file_bukti;
             $namaFileBukti = $pengeluaran->nama_file_bukti;
 
             $hapusFile = filter_var($data['hapus_file'] ?? false, FILTER_VALIDATE_BOOLEAN);
             if ($hapusFile && $filePath) {
-                Storage::delete($filePath);
+                if (Storage::disk('local')->exists($filePath)) {
+                    Storage::disk('local')->delete($filePath);
+                }
                 $filePath = $namaFileBukti = null;
             }
 
             if ($fileBukti) {
                 // Delete old file
-                if ($filePath) {
-                    Storage::delete($filePath);
+                if ($filePath && Storage::disk('local')->exists($filePath)) {
+                    Storage::disk('local')->delete($filePath);
                 }
+                $ext = $fileBukti->getClientOriginalExtension() ?: 'pdf';
                 $namaFileBukti = $fileBukti->getClientOriginalName();
-                $filePath      = $fileBukti->store('keuangan/bukti');
+                $filename = (string) Str::uuid().'.'.$ext;
+                $filePath = $fileBukti->storeAs('keuangan/bukti', $filename, 'local');
             }
 
             $pengeluaran->update([
-                'jenis_transaksi'     => $data['jenis_transaksi'] ?? $pengeluaran->jenis_transaksi,
-                'nama_pengeluaran'    => $data['nama_pengeluaran'],
-                'nama_penerima'       => $data['nama_penerima'] ?? $pengeluaran->nama_penerima,
-                'jumlah'              => $newJumlah,
+                'jenis_transaksi' => $data['jenis_transaksi'] ?? $pengeluaran->jenis_transaksi,
+                'nama_pengeluaran' => $data['nama_pengeluaran'],
+                'nama_penerima' => $data['nama_penerima'] ?? $pengeluaran->nama_penerima,
+                'jumlah' => $newJumlah,
                 'tanggal_pengeluaran' => $data['tanggal_pengeluaran'],
-                'keterangan'          => $data['keterangan'] ?? null,
-                'no_bukti'            => $data['no_bukti'] ?? $pengeluaran->no_bukti,
-                'jenis_bukti'         => $data['jenis_bukti'] ?? $pengeluaran->jenis_bukti,
-                'file_bukti'          => $filePath,
-                'nama_file_bukti'     => $namaFileBukti,
-                'pajak_ppn'           => $data['pajak_ppn'] ?? $pengeluaran->pajak_ppn,
-                'pajak_pph21'         => $data['pajak_pph21'] ?? $pengeluaran->pajak_pph21,
-                'pajak_pph22'         => $data['pajak_pph22'] ?? $pengeluaran->pajak_pph22,
-                'pajak_pph23'         => $data['pajak_pph23'] ?? $pengeluaran->pajak_pph23,
+                'keterangan' => $data['keterangan'] ?? null,
+                'no_bukti' => $data['no_bukti'] ?? $pengeluaran->no_bukti,
+                'jenis_bukti' => $data['jenis_bukti'] ?? $pengeluaran->jenis_bukti,
+                'file_bukti' => $filePath,
+                'nama_file_bukti' => $namaFileBukti,
+                'pajak_ppn' => $data['pajak_ppn'] ?? $pengeluaran->pajak_ppn,
+                'pajak_pph21' => $data['pajak_pph21'] ?? $pengeluaran->pajak_pph21,
+                'pajak_pph22' => $data['pajak_pph22'] ?? $pengeluaran->pajak_pph22,
+                'pajak_pph23' => $data['pajak_pph23'] ?? $pengeluaran->pajak_pph23,
             ]);
 
             // Update APBDes realisasi
-            $apbdes->realisasi      = $apbdes->realisasi + $selisih;
-            $apbdes->sisa_anggaran  = $apbdes->anggaran - $apbdes->realisasi;
+            $apbdes->realisasi = $apbdes->realisasi + $selisih;
+            $apbdes->sisa_anggaran = $apbdes->anggaran - $apbdes->realisasi;
             $apbdes->save();
 
             return $pengeluaran;
@@ -161,13 +168,13 @@ class AnggaranService
             $apbdes = $pengeluaran->apbdes;
 
             // Rollback realisasi APBDes
-            $apbdes->realisasi      = $apbdes->realisasi - $pengeluaran->jumlah;
-            $apbdes->sisa_anggaran  = $apbdes->anggaran - $apbdes->realisasi;
+            $apbdes->realisasi = $apbdes->realisasi - $pengeluaran->jumlah;
+            $apbdes->sisa_anggaran = $apbdes->anggaran - $apbdes->realisasi;
             $apbdes->save();
 
             // Delete bukti file from storage
-            if ($pengeluaran->file_bukti) {
-                Storage::delete($pengeluaran->file_bukti);
+            if ($pengeluaran->file_bukti && Storage::disk('local')->exists($pengeluaran->file_bukti)) {
+                Storage::disk('local')->delete($pengeluaran->file_bukti);
             }
 
             $pengeluaran->delete();
@@ -187,25 +194,25 @@ class AnggaranService
             $sisaAnggaran = $apbdes->anggaran - $apbdes->realisasi;
             if ($data['anggaran'] > $sisaAnggaran) {
                 throw ValidationException::withMessages([
-                    'anggaran' => 'Anggaran proyek melebihi sisa anggaran APBDes yang tersedia (Rp ' . number_format((float)$sisaAnggaran, 0, ',', '.') . ')'
+                    'anggaran' => 'Anggaran proyek melebihi sisa anggaran APBDes yang tersedia (Rp '.number_format((float) $sisaAnggaran, 0, ',', '.').')',
                 ]);
             }
 
             // Create project
             $proyekData = [
-                'nama_proyek'      => $data['nama_proyek'],
-                'deskripsi'        => $data['deskripsi'] ?? null,
-                'jenis'            => $data['jenis'],
-                'anggaran'         => $data['anggaran'],
-                'tanggal_mulai'    => $data['tanggal_mulai'],
-                'tanggal_selesai'  => $data['tanggal_selesai'] ?? null,
-                'lokasi'           => $data['lokasi'],
+                'nama_proyek' => $data['nama_proyek'],
+                'deskripsi' => $data['deskripsi'] ?? null,
+                'jenis' => $data['jenis'],
+                'anggaran' => $data['anggaran'],
+                'tanggal_mulai' => $data['tanggal_mulai'],
+                'tanggal_selesai' => $data['tanggal_selesai'] ?? null,
+                'lokasi' => $data['lokasi'],
                 'penanggung_jawab' => $data['penanggung_jawab'],
-                'kontraktor'       => $data['kontraktor'] ?? null,
-                'realisasi'        => 0,
-                'status'           => 'perencanaan',
-                'progress'         => 0,
-                'apbdes_id'        => $apbdes->id
+                'kontraktor' => $data['kontraktor'] ?? null,
+                'realisasi' => 0,
+                'status' => 'perencanaan',
+                'progress' => 0,
+                'apbdes_id' => $apbdes->id,
             ];
 
             $proyek = ProyekDesa::create($proyekData);
@@ -243,7 +250,7 @@ class AnggaranService
             $proyek->save();
 
             // Find and update related APBDes (using same logic as original controller)
-            $apbdes = Apbdes::where('nama_rekening', 'LIKE', '%' . $proyek->nama_proyek . '%')
+            $apbdes = Apbdes::where('nama_rekening', 'LIKE', '%'.$proyek->nama_proyek.'%')
                 ->where('jenis', 'belanja')
                 ->first();
 
@@ -254,10 +261,10 @@ class AnggaranService
             }
 
             return [
-                'realisasi'      => $proyek->realisasi,
-                'progress'       => $proyek->progress,
-                'status'         => $proyek->status,
-                'apbdes_updated' => (bool)$apbdes
+                'realisasi' => $proyek->realisasi,
+                'progress' => $proyek->progress,
+                'status' => $proyek->status,
+                'apbdes_updated' => (bool) $apbdes,
             ];
         });
     }
@@ -270,24 +277,24 @@ class AnggaranService
         return DB::transaction(function () use ($apbdes, $data) {
             if (PeraturanDesa::isLocked($apbdes->tahun)) {
                 throw ValidationException::withMessages([
-                    'error' => 'Gagal: APBDes Tahun ' . $apbdes->tahun . ' sudah disahkan oleh BPD (Terkunci).'
+                    'error' => 'Gagal: APBDes Tahun '.$apbdes->tahun.' sudah disahkan oleh BPD (Terkunci).',
                 ]);
             }
 
             // Check if anggaran is being reduced below current realisasi
             if ($data['anggaran'] < $apbdes->realisasi) {
                 throw ValidationException::withMessages([
-                    'anggaran' => 'Anggaran tidak boleh kurang dari realisasi yang sudah ada (Rp ' . number_format((float)$apbdes->realisasi, 0, ',', '.') . ')'
+                    'anggaran' => 'Anggaran tidak boleh kurang dari realisasi yang sudah ada (Rp '.number_format((float) $apbdes->realisasi, 0, ',', '.').')',
                 ]);
             }
 
             $apbdes->update([
                 'kode_rekening' => $data['kode_rekening'],
                 'nama_rekening' => $data['nama_rekening'],
-                'jenis'         => $data['jenis'],
-                'sumber_dana'   => $data['sumber_dana'],
-                'anggaran'      => $data['anggaran'],
-                'keterangan'    => $data['keterangan'] ?? null,
+                'jenis' => $data['jenis'],
+                'sumber_dana' => $data['sumber_dana'],
+                'anggaran' => $data['anggaran'],
+                'keterangan' => $data['keterangan'] ?? null,
                 'sisa_anggaran' => $data['anggaran'] - $apbdes->realisasi,
             ]);
 
@@ -302,7 +309,7 @@ class AnggaranService
     {
         if (PeraturanDesa::isLocked($apbdes->tahun)) {
             throw ValidationException::withMessages([
-                'error' => 'Gagal: APBDes Tahun ' . $apbdes->tahun . ' sudah disahkan oleh BPD (Terkunci).'
+                'error' => 'Gagal: APBDes Tahun '.$apbdes->tahun.' sudah disahkan oleh BPD (Terkunci).',
             ]);
         }
 
@@ -310,14 +317,14 @@ class AnggaranService
             // Check if there are any expenditures for this APBDes
             if ($apbdes->historiPengeluarans()->count() > 0) {
                 throw ValidationException::withMessages([
-                    'error' => 'Tidak dapat menghapus rekening APBDes yang sudah memiliki histori pengeluaran.'
+                    'error' => 'Tidak dapat menghapus rekening APBDes yang sudah memiliki histori pengeluaran.',
                 ]);
             }
 
             // Check if there are any projects linked to this APBDes
             if ($apbdes->proyekDesas()->count() > 0) {
                 throw ValidationException::withMessages([
-                    'error' => 'Tidak dapat menghapus rekening APBDes yang sudah terhubung dengan proyek desa.'
+                    'error' => 'Tidak dapat menghapus rekening APBDes yang sudah terhubung dengan proyek desa.',
                 ]);
             }
 

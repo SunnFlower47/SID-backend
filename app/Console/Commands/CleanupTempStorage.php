@@ -3,8 +3,9 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 
 class CleanupTempStorage extends Command
 {
@@ -28,9 +29,9 @@ class CleanupTempStorage extends Command
     public function handle()
     {
         $directories = [
-            storage_path('app/private/generated_surat'),
-            storage_path('app/private/qr_codes'),
-            storage_path('app/private/surat-pdf'),
+            Storage::disk('local')->path('generated_surat'),
+            Storage::disk('local')->path('qr_codes'),
+            Storage::disk('local')->path('surat-pdf'),
         ];
 
         $deletedCount = 0;

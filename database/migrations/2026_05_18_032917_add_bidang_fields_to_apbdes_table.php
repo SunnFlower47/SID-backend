@@ -18,7 +18,7 @@ return new class extends Migration
         Schema::table('apbdes', function (Blueprint $table) {
             // Bidang 1-5 sesuai Permendagri 20/2018
             $table->tinyInteger('bidang')->nullable()->after('tahun')
-                  ->comment('1=Pemerintahan, 2=Pembangunan, 3=Pembinaan, 4=Pemberdayaan, 5=Bencana');
+                ->comment('1=Pemerintahan, 2=Pembangunan, 3=Pembinaan, 4=Pemberdayaan, 5=Bencana');
 
             // Sub-Bidang (contoh: "1.1", "2.3") — input bebas, fleksibel per desa
             $table->string('sub_bidang', 10)->nullable()->after('bidang');
@@ -31,6 +31,7 @@ return new class extends Migration
         });
 
         // Update sumber_dana dari enum ke varchar(50) agar mendukung nilai baru
+        // Update sumber_dana dari enum ke varchar(50) agar mendukung nilai baru
         // Cek apakah kolom sudah varchar atau masih enum (khusus MySQL)
         if (DB::getDriverName() === 'mysql') {
             $columnType = DB::select("
@@ -40,7 +41,7 @@ return new class extends Migration
                   AND COLUMN_NAME = 'sumber_dana'
             ");
 
-            if (!empty($columnType) && strtolower($columnType[0]->DATA_TYPE ?? '') === 'enum') {
+            if (! empty($columnType) && strtolower($columnType[0]->DATA_TYPE ?? '') === 'enum') {
                 Schema::table('apbdes', function (Blueprint $table) {
                     $table->string('sumber_dana', 50)->nullable()->change();
                 });

@@ -5,8 +5,9 @@ namespace App\Http\Controllers\Tenant\Keuangan;
 use App\Http\Controllers\Controller;
 use App\Models\PeraturanDesa;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
 
 class PeraturanDesaController extends Controller
 {
@@ -23,8 +24,8 @@ class PeraturanDesaController extends Controller
         $query = PeraturanDesa::query()->orderBy('tahun_anggaran', 'desc')->orderBy('created_at', 'desc');
 
         if ($request->has('search')) {
-            $query->where('judul', 'like', '%' . $request->search . '%')
-                  ->orWhere('nomor_peraturan', 'like', '%' . $request->search . '%');
+            $query->where('judul', 'like', '%'.$request->search.'%')
+                ->orWhere('nomor_peraturan', 'like', '%'.$request->search.'%');
         }
 
         if ($request->has('jenis')) {
@@ -39,7 +40,7 @@ class PeraturanDesaController extends Controller
 
         return Inertia::render('Tenant/Keuangan/Peraturan/Index', [
             'peraturans' => $peraturans,
-            'filters'    => $request->only(['search', 'jenis', 'tahun']),
+            'filters' => $request->only(['search', 'jenis', 'tahun']),
         ]);
     }
 
@@ -50,25 +51,25 @@ class PeraturanDesaController extends Controller
     {
         $validated = $request->validate([
             'jenis_peraturan' => 'required|in:APBDes,Perubahan APBDes,Lpj APBDes,Lainnya',
-            'tahun_anggaran'  => 'required|integer|min:2020|max:2099',
-            'judul'           => 'required|string|max:255',
+            'tahun_anggaran' => 'required|integer|min:2020|max:2099',
+            'judul' => 'required|string|max:255',
         ]);
 
         // Cek apakah sudah ada untuk jenis dan tahun tersebut (hindari duplikat)
         $exists = PeraturanDesa::where('jenis_peraturan', $validated['jenis_peraturan'])
-                               ->where('tahun_anggaran', $validated['tahun_anggaran'])
-                               ->whereNotIn('status', ['ditolak'])
-                               ->first();
+            ->where('tahun_anggaran', $validated['tahun_anggaran'])
+            ->whereNotIn('status', ['ditolak'])
+            ->first();
 
         if ($exists) {
-            return back()->with('error', 'Pengajuan untuk ' . $validated['jenis_peraturan'] . ' Tahun ' . $validated['tahun_anggaran'] . ' sudah ada dengan status ' . $exists->status);
+            return back()->with('error', 'Pengajuan untuk '.$validated['jenis_peraturan'].' Tahun '.$validated['tahun_anggaran'].' sudah ada dengan status '.$exists->status);
         }
 
         PeraturanDesa::create([
             'jenis_peraturan' => $validated['jenis_peraturan'],
-            'tahun_anggaran'  => $validated['tahun_anggaran'],
-            'judul'           => $validated['judul'],
-            'status'          => 'draft',
+            'tahun_anggaran' => $validated['tahun_anggaran'],
+            'judul' => $validated['judul'],
+            'status' => 'draft',
         ]);
 
         return back()->with('success', 'Draft pengajuan Peraturan Desa berhasil dibuat.');
@@ -82,14 +83,14 @@ class PeraturanDesaController extends Controller
         $peraturan = PeraturanDesa::findOrFail($id);
 
         $validated = $request->validate([
-            'status'             => 'required|in:draft,diajukan_bpd,dibahas,disetujui,ditolak',
-            'keterangan_bpd'     => 'nullable|string',
-            'nomor_peraturan'    => 'nullable|required_if:status,disetujui|string|max:100',
+            'status' => 'required|in:draft,diajukan_bpd,dibahas,disetujui,ditolak',
+            'keterangan_bpd' => 'nullable|string',
+            'nomor_peraturan' => 'nullable|required_if:status,disetujui|string|max:100',
             'tanggal_ditetapkan' => 'nullable|required_if:status,disetujui|date',
         ]);
 
         $peraturan->status = $validated['status'];
-        
+
         if ($request->has('keterangan_bpd')) {
             $peraturan->keterangan_bpd = $validated['keterangan_bpd'];
         }
@@ -123,13 +124,14 @@ class PeraturanDesaController extends Controller
 
         if ($request->hasFile('file_dokumen')) {
             // Hapus file lama jika ada
-            if ($peraturan->file_dokumen) {
-                \App\Helpers\StorageHelper::deleteFile($peraturan->file_dokumen);
+            if ($peraturan->file_dokumen && Storage::disk('local')->exists($peraturan->file_dokumen)) {
+                Storage::disk('local')->delete($peraturan->file_dokumen);
             }
 
             $file = $request->file('file_dokumen');
-            $filename = 'PERDES_' . str_replace(' ', '_', $peraturan->jenis_peraturan) . '_' . $peraturan->tahun_anggaran . '_' . time() . '.' . $file->getClientOriginalExtension();
-            $path = $file->storeAs('keuangan/peraturan', $filename);
+            $ext = $file->getClientOriginalExtension() ?: 'pdf';
+            $filename = (string) Str::uuid().'.'.$ext;
+            $path = $file->storeAs('keuangan/peraturan', $filename, 'local');
 
             $peraturan->update(['file_dokumen' => $path]);
 
@@ -150,8 +152,8 @@ class PeraturanDesaController extends Controller
             return back()->with('error', 'Peraturan Desa yang sudah disetujui tidak dapat dihapus. Silakan ubah statusnya terlebih dahulu jika ingin menghapus.');
         }
 
-        if ($peraturan->file_dokumen) {
-            \App\Helpers\StorageHelper::deleteFile($peraturan->file_dokumen);
+        if ($peraturan->file_dokumen && Storage::disk('local')->exists($peraturan->file_dokumen)) {
+            Storage::disk('local')->delete($peraturan->file_dokumen);
         }
 
         $peraturan->delete();

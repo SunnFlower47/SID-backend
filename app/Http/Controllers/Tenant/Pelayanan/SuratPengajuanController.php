@@ -321,27 +321,31 @@ class SuratPengajuanController extends Controller
         // or 'public/surat-pengajuan/filename.pdf' previously.
         $path = $suratPengajuan->file_lampiran;
 
-        $defaultDisk = config('filesystems.default', 'public');
-        if (Storage::disk($defaultDisk)->exists($path)) {
-            return Storage::disk($defaultDisk)->download($path);
+        if (! Storage::disk('local')->exists($path)) {
+            abort(404, 'File lampiran fisik tidak ditemukan di storage privat.');
         }
 
-        if ($defaultDisk !== 'public' && Storage::disk('public')->exists($path)) {
-            return Storage::disk('public')->download($path);
+        return Storage::disk('local')->download($path);
+    }
+
+    /**
+     * Download file balasan admin secara aman dari disk local.
+     */
+    public function downloadBalasan(SuratPengajuan $suratPengajuan)
+    {
+        Gate::authorize('surat.view');
+
+        if (! $suratPengajuan->file_balasan_admin) {
+            abort(404, 'File balasan tidak ditemukan');
         }
 
-        try {
-            if ($defaultDisk !== 's3' && config('filesystems.disks.s3.key') && Storage::disk('s3')->exists($path)) {
-                return Storage::disk('s3')->download($path);
-            }
-        } catch (\Throwable $e) {
+        $path = $suratPengajuan->file_balasan_admin;
+
+        if (! Storage::disk('local')->exists($path)) {
+            abort(404, 'File balasan fisik tidak ditemukan di storage privat.');
         }
 
-        if (Storage::disk('local')->exists($path)) {
-            return Storage::disk('local')->download($path);
-        }
-
-        abort(404, 'File lampiran fisik tidak ditemukan di server.');
+        return Storage::disk('local')->download($path);
     }
 
     /**

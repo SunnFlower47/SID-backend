@@ -7,8 +7,8 @@ use App\Models\DesaSetting;
 use App\Models\SuratPengajuan;
 use App\Services\BsreService;
 use App\Services\DocxToPdfService;
-use App\Services\Pelayanan\SuratService;
 use App\Services\Pelayanan\SuratPengajuanService;
+use App\Services\Pelayanan\SuratService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -47,9 +47,9 @@ class TteController extends Controller
 
         if (empty($nik)) {
             return response()->json([
-                'success'   => false,
+                'success' => false,
                 'is_active' => false,
-                'message'   => 'NIK pejabat belum dikonfigurasi. Silakan isi di Pengaturan Desa.',
+                'message' => 'NIK pejabat belum dikonfigurasi. Silakan isi di Pengaturan Desa.',
             ]);
         }
 
@@ -68,16 +68,16 @@ class TteController extends Controller
     {
         $request->validate([
             'passphrase' => ['required', 'string', 'min:4'],
-            'nik'        => ['required', 'string', 'size:16'],
+            'nik' => ['required', 'string', 'size:16'],
         ], [
             'passphrase.required' => 'Passphrase (PIN) wajib diisi.',
-            'passphrase.min'      => 'Passphrase minimal 4 karakter.',
-            'nik.required'        => 'NIK pejabat penandatangan wajib diisi.',
-            'nik.size'            => 'NIK harus 16 digit.',
+            'passphrase.min' => 'Passphrase minimal 4 karakter.',
+            'nik.required' => 'NIK pejabat penandatangan wajib diisi.',
+            'nik.size' => 'NIK harus 16 digit.',
         ]);
 
         // Hanya surat yang sudah selesai yang bisa di-TTE
-        if (!in_array($suratPengajuan->status, ['selesai', 'diproses'])) {
+        if (! in_array($suratPengajuan->status, ['selesai', 'diproses'])) {
             return back()->withErrors(['tte' => 'Hanya surat dengan status Diproses atau Selesai yang dapat ditandatangani.']);
         }
 
@@ -93,12 +93,12 @@ class TteController extends Controller
 
             // Step 2: Konversi .docx ke .pdf via LibreOffice Headless
             Log::info("TTE: Konversi .docx ke .pdf untuk surat #{$suratPengajuan->id}");
-            $pdfDir  = storage_path('app/private/surat-pdf');
+            $pdfDir = Storage::disk('local')->path('surat-pdf');
             $pdfPath = $this->docxToPdfService->convert($docxPath, $pdfDir);
 
             // Step 3: Buat URL verifikasi publik (menggunakan qr_token yang sudah ada)
             $qrToken = $suratPengajuan->qr_token ?? Str::uuid()->toString();
-            $linkQR  = route('verifikasi-surat', ['token' => $qrToken]);
+            $linkQR = route('verifikasi-surat', ['token' => $qrToken]);
 
             // Step 4: Ambil informasi lokasi dari settings desa
             $namaLokasi = DesaSetting::getValue('nama_desa', '');
@@ -106,28 +106,28 @@ class TteController extends Controller
             // Step 5: Kirim ke BSrE untuk ditandatangani
             Log::info("TTE: Mengirim ke BSrE untuk surat #{$suratPengajuan->id}");
             $signedPdfBinary = $this->bsreService->signPdf(
-                pdfPath:    $pdfPath,
-                nik:        $request->nik,
+                pdfPath: $pdfPath,
+                nik: $request->nik,
                 passphrase: $request->passphrase,
-                linkQR:     $linkQR,
+                linkQR: $linkQR,
                 namaLokasi: $namaLokasi,
-                reason:     'Surat diterbitkan dan ditandatangani oleh ' . DesaSetting::getValue('nama_desa', 'Pemerintah Desa'),
+                reason: 'Surat diterbitkan dan ditandatangani oleh '.DesaSetting::getValue('nama_desa', 'Pemerintah Desa'),
             );
 
             // Step 6: Simpan PDF yang sudah ber-TTE ke storage privat
-            $signedFileName = 'tte_' . $suratPengajuan->id . '_' . time() . '.pdf';
-            $signedFilePath = 'surat-tte/' . $signedFileName;
+            $signedFileName = 'tte_'.$suratPengajuan->id.'_'.time().'.pdf';
+            $signedFilePath = 'surat-tte/'.$signedFileName;
             Storage::disk('local')->put($signedFilePath, $signedPdfBinary);
 
             // Step 7: Update record surat di database
             $suratPengajuan->update([
-                'is_tte'          => true,
-                'tte_at'          => now(),
+                'is_tte' => true,
+                'tte_at' => now(),
                 'signed_pdf_path' => $signedFilePath,
-                'tte_signer_nik'  => $request->nik,
+                'tte_signer_nik' => $request->nik,
                 'tte_signer_name' => DesaSetting::getValue('nama_kepala_desa', ''),
-                'qr_token'        => $qrToken,
-                'status'          => 'selesai', // Otomatis set ke selesai setelah TTE
+                'qr_token' => $qrToken,
+                'status' => 'selesai', // Otomatis set ke selesai setelah TTE
             ]);
 
             // Step 8: Hapus file sementara (.docx dan .pdf sebelum TTE)
@@ -138,8 +138,9 @@ class TteController extends Controller
 
             return back()->with('success', 'Tanda Tangan Elektronik berhasil dibubuhkan. Surat siap diunduh.');
         } catch (\Exception $e) {
-            Log::error("TTE Error untuk surat #{$suratPengajuan->id}: " . $e->getMessage());
-            return back()->withErrors(['tte' => 'Proses TTE gagal: ' . $e->getMessage()]);
+            Log::error("TTE Error untuk surat #{$suratPengajuan->id}: ".$e->getMessage());
+
+            return back()->withErrors(['tte' => 'Proses TTE gagal: '.$e->getMessage()]);
         }
     }
 
@@ -150,17 +151,17 @@ class TteController extends Controller
      */
     public function download(SuratPengajuan $suratPengajuan)
     {
-        if (!$suratPengajuan->is_tte || !$suratPengajuan->signed_pdf_path) {
+        if (! $suratPengajuan->is_tte || ! $suratPengajuan->signed_pdf_path) {
             abort(404, 'File TTE tidak ditemukan.');
         }
 
-        if (!Storage::disk('local')->exists($suratPengajuan->signed_pdf_path)) {
+        if (! Storage::disk('local')->exists($suratPengajuan->signed_pdf_path)) {
             abort(404, 'File PDF TTE tidak ada di server. Mungkin sudah terhapus.');
         }
 
-        $fileName = 'Surat-TTE-' . ($suratPengajuan->nomor_surat
+        $fileName = 'Surat-TTE-'.($suratPengajuan->nomor_surat
             ? Str::slug($suratPengajuan->nomor_surat)
-            : $suratPengajuan->id) . '.pdf';
+            : $suratPengajuan->id).'.pdf';
 
         return Storage::disk('local')->download($suratPengajuan->signed_pdf_path, $fileName);
     }
@@ -172,12 +173,12 @@ class TteController extends Controller
      */
     public function verify(Request $request, SuratPengajuan $suratPengajuan)
     {
-        if (!$suratPengajuan->is_tte || !$suratPengajuan->signed_pdf_path) {
+        if (! $suratPengajuan->is_tte || ! $suratPengajuan->signed_pdf_path) {
             return response()->json(['success' => false, 'message' => 'Surat belum ber-TTE.']);
         }
 
         $pdfPath = Storage::disk('local')->path($suratPengajuan->signed_pdf_path);
-        $result  = $this->bsreService->verifyPdf($pdfPath);
+        $result = $this->bsreService->verifyPdf($pdfPath);
 
         return response()->json($result);
     }
@@ -192,19 +193,18 @@ class TteController extends Controller
     private function generateDocxFile(SuratPengajuan $suratPengajuan): string
     {
         // Siapkan data variabel untuk template menggunakan method yang sudah ada
-        $rawData  = $this->suratPengajuanService->buildSuratData($suratPengajuan);
-        $data     = $this->suratPengajuanService->formatDataForWord($rawData, $suratPengajuan);
+        $rawData = $this->suratPengajuanService->buildSuratData($suratPengajuan);
+        $data = $this->suratPengajuanService->formatDataForWord($rawData, $suratPengajuan);
 
         // Resolve nama file template Word
         $templateName = $this->suratPengajuanService->resolveTemplateName($suratPengajuan->jenis_surat);
 
-        if (!$templateName) {
-            throw new \Exception('Template surat tidak ditemukan untuk jenis: ' . $suratPengajuan->jenis_surat);
+        if (! $templateName) {
+            throw new \Exception('Template surat tidak ditemukan untuk jenis: '.$suratPengajuan->jenis_surat);
         }
 
-        $outputName = 'tte_temp_' . $suratPengajuan->id . '_' . time() . '.docx';
+        $outputName = 'tte_temp_'.$suratPengajuan->id.'_'.time().'.docx';
 
         return $this->suratService->generate($templateName, $data, $outputName);
     }
 }
-

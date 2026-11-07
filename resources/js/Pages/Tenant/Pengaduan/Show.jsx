@@ -118,9 +118,9 @@ export default function Show({ auth, pengaduan }) {
                                             <div
                                                 key={i}
                                                 className="relative aspect-square rounded-2xl overflow-hidden group cursor-pointer border border-gray-200"
-                                                onClick={() => setModalImage(`/storage/${path}`)}
+                                                onClick={() => setModalImage(route('pengaduan.foto', [pengaduan.id, i]))}
                                             >
-                                                <img src={`/storage/${path}`} alt={`Foto ${i + 1}`} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                                                <img src={route('pengaduan.foto', [pengaduan.id, i])} alt={`Foto ${i + 1}`} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
                                                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all flex items-center justify-center">
                                                     <div className="w-10 h-10 bg-white/30 backdrop-blur-sm rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity transform scale-50 group-hover:scale-100">
                                                         <ImageIcon className="w-5 h-5 text-white" />

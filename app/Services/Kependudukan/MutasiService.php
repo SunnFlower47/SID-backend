@@ -13,6 +13,7 @@ use App\Models\SuratPengajuan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class MutasiService
 {
@@ -737,10 +738,12 @@ class MutasiService
             }
 
             if ($file) {
-                if ($mutasi->dokumen_pendukung) {
-                    Storage::delete($mutasi->dokumen_pendukung);
+                if ($mutasi->dokumen_pendukung && Storage::disk('local')->exists($mutasi->dokumen_pendukung)) {
+                    Storage::disk('local')->delete($mutasi->dokumen_pendukung);
                 }
-                $mutasi->dokumen_pendukung = $file->store('mutasi-documents');
+                $ext = $file->getClientOriginalExtension() ?: 'pdf';
+                $filename = (string) Str::uuid().'.'.$ext;
+                $mutasi->dokumen_pendukung = $file->storeAs('mutasi-documents', $filename, 'local');
             }
 
             $mutasi->tanggal_mutasi = $validated['tanggal_mutasi'];

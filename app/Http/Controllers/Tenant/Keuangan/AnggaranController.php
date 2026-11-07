@@ -3,17 +3,20 @@
 namespace App\Http\Controllers\Tenant\Keuangan;
 
 use App\Http\Controllers\Controller;
-use App\Models\Apbdes;
-use App\Models\ProyekDesa;
-use App\Models\HistoriPengeluaran;
-use App\Models\PeraturanDesa;
-use App\Services\Keuangan\AnggaranService;
 use App\Http\Requests\Keuangan\StoreAnggaranTahunanRequest;
 use App\Http\Requests\Keuangan\StorePengeluaranRequest;
-use App\Http\Requests\Keuangan\UpdatePengeluaranRequest;
 use App\Http\Requests\Keuangan\StoreProyekRequest;
 use App\Http\Requests\Keuangan\UpdateApbdesRequest;
+use App\Http\Requests\Keuangan\UpdatePengeluaranRequest;
+use App\Models\Apbdes;
+use App\Models\ApbdesRincian;
+use App\Models\DesaSetting;
+use App\Models\HistoriPengeluaran;
+use App\Models\ProyekDesa;
+use App\Services\Keuangan\AnggaranService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 
@@ -32,11 +35,11 @@ class AnggaranController extends Controller
      */
     public function createAnggaranTahunan()
     {
-        $tahunList   = Apbdes::select('tahun')->distinct()->orderBy('tahun', 'desc')->pluck('tahun');
+        $tahunList = Apbdes::select('tahun')->distinct()->orderBy('tahun', 'desc')->pluck('tahun');
         $currentYear = (int) date('Y');
 
         return Inertia::render('Tenant/Keuangan/APBDes/Create', [
-            'tahunList'   => $tahunList,
+            'tahunList' => $tahunList,
             'currentYear' => $currentYear,
         ]);
     }
@@ -77,16 +80,16 @@ class AnggaranController extends Controller
 
         return Inertia::render('Tenant/Keuangan/APBDes/AddExpenditure', [
             'apbdesList' => $apbdesList,
-            'tahunList'  => $tahunList,
-            'tahun'      => $tahun,
-            'jenis'      => $jenis,
+            'tahunList' => $tahunList,
+            'tahun' => $tahun,
+            'jenis' => $jenis,
             'selectedApbdesId' => $request->get('apbdes_id', ''),
-            'jenisBuktiOptions' => \App\Models\HistoriPengeluaran::JENIS_BUKTI,
-            'taxRates'   => [
-                'ppn'   => (float) \App\Models\DesaSetting::getValue('pajak_ppn_rate', '11'),
-                'pph21' => (float) \App\Models\DesaSetting::getValue('pajak_pph21_rate', '5'),
-                'pph22' => (float) \App\Models\DesaSetting::getValue('pajak_pph22_rate', '1.5'),
-                'pph23' => (float) \App\Models\DesaSetting::getValue('pajak_pph23_rate', '2'),
+            'jenisBuktiOptions' => HistoriPengeluaran::JENIS_BUKTI,
+            'taxRates' => [
+                'ppn' => (float) DesaSetting::getValue('pajak_ppn_rate', '11'),
+                'pph21' => (float) DesaSetting::getValue('pajak_pph21_rate', '5'),
+                'pph22' => (float) DesaSetting::getValue('pajak_pph22_rate', '1.5'),
+                'pph23' => (float) DesaSetting::getValue('pajak_pph23_rate', '2'),
             ],
         ]);
     }
@@ -103,7 +106,7 @@ class AnggaranController extends Controller
             );
 
             return redirect()->route('transparansi-desa.apbdes', ['tahun' => $pengeluaran->apbdes->tahun])
-                ->with('success', 'Pengeluaran "' . $pengeluaran->nama_pengeluaran . '" berhasil ditambahkan. No. Bukti: ' . $pengeluaran->no_bukti);
+                ->with('success', 'Pengeluaran "'.$pengeluaran->nama_pengeluaran.'" berhasil ditambahkan. No. Bukti: '.$pengeluaran->no_bukti);
         } catch (\Exception $e) {
             return redirect()->back()
                 ->withErrors(['error' => $e->getMessage(), 'jumlah' => $e->getMessage()])
@@ -112,35 +115,22 @@ class AnggaranController extends Controller
     }
 
     /**
-     * Download or view file bukti securely
+     * Download or view file bukti securely from private disk.
      */
     public function downloadBukti($id)
     {
-        $pengeluaran = \App\Models\HistoriPengeluaran::findOrFail($id);
-        if (!$pengeluaran->file_bukti) {
-            abort(404, 'File tidak ditemukan.');
+        Gate::authorize('anggaran.view');
+
+        $pengeluaran = HistoriPengeluaran::findOrFail($id);
+        if (! $pengeluaran->file_bukti) {
+            abort(404, 'File bukti tidak ditemukan.');
         }
 
-        $defaultDisk = config('filesystems.default', 'public');
-        if (\Illuminate\Support\Facades\Storage::disk($defaultDisk)->exists($pengeluaran->file_bukti)) {
-            return \Illuminate\Support\Facades\Storage::disk($defaultDisk)->response($pengeluaran->file_bukti, $pengeluaran->nama_file_bukti);
+        if (! Storage::disk('local')->exists($pengeluaran->file_bukti)) {
+            abort(404, 'File bukti fisik tidak ditemukan di penyimpanan privat.');
         }
 
-        if ($defaultDisk !== 'public' && \Illuminate\Support\Facades\Storage::disk('public')->exists($pengeluaran->file_bukti)) {
-            return \Illuminate\Support\Facades\Storage::disk('public')->response($pengeluaran->file_bukti, $pengeluaran->nama_file_bukti);
-        }
-
-        try {
-            if ($defaultDisk !== 's3' && config('filesystems.disks.s3.key') && \Illuminate\Support\Facades\Storage::disk('s3')->exists($pengeluaran->file_bukti)) {
-                return \Illuminate\Support\Facades\Storage::disk('s3')->response($pengeluaran->file_bukti, $pengeluaran->nama_file_bukti);
-            }
-        } catch (\Throwable $e) {}
-
-        if (\Illuminate\Support\Facades\Storage::disk('local')->exists($pengeluaran->file_bukti)) {
-            return \Illuminate\Support\Facades\Storage::disk('local')->response($pengeluaran->file_bukti, $pengeluaran->nama_file_bukti);
-        }
-
-        abort(404, 'File tidak ditemukan di server.');
+        return Storage::disk('local')->response($pengeluaran->file_bukti, $pengeluaran->nama_file_bukti);
     }
 
     /**
@@ -148,7 +138,7 @@ class AnggaranController extends Controller
      */
     public function createProyek()
     {
-        $tahunList   = Apbdes::select('tahun')->distinct()->orderBy('tahun', 'desc')->pluck('tahun');
+        $tahunList = Apbdes::select('tahun')->distinct()->orderBy('tahun', 'desc')->pluck('tahun');
         $currentYear = (int) date('Y');
 
         $apbdesList = Apbdes::where('tahun', $currentYear)
@@ -159,9 +149,9 @@ class AnggaranController extends Controller
             ->get(['id', 'kode_rekening', 'nama_rekening', 'anggaran', 'realisasi', 'sisa_anggaran']);
 
         return Inertia::render('Tenant/Keuangan/Proyek/Create', [
-            'tahunList'   => $tahunList,
+            'tahunList' => $tahunList,
             'currentYear' => $currentYear,
-            'apbdesList'  => $apbdesList,
+            'apbdesList' => $apbdesList,
         ]);
     }
 
@@ -174,8 +164,8 @@ class AnggaranController extends Controller
             $proyek = $this->anggaranService->storeProyek($request->validated());
 
             $apbdes = $proyek->apbdes;
-            $message = 'Proyek berhasil dibuat dan terhubung dengan rekening APBDes: ' . $apbdes->kode_rekening . ' - ' . $apbdes->nama_rekening . '.';
-            $message .= ' Sisa anggaran rekening: Rp ' . number_format((float)$apbdes->sisa_anggaran, 0, ',', '.') . '.';
+            $message = 'Proyek berhasil dibuat dan terhubung dengan rekening APBDes: '.$apbdes->kode_rekening.' - '.$apbdes->nama_rekening.'.';
+            $message .= ' Sisa anggaran rekening: Rp '.number_format((float) $apbdes->sisa_anggaran, 0, ',', '.').'.';
 
             return redirect()->route('transparansi-desa.proyek')
                 ->with('success', $message);
@@ -192,7 +182,7 @@ class AnggaranController extends Controller
     public function updateRealisasiProyek(Request $request, ProyekDesa $proyek)
     {
         $validator = Validator::make($request->all(), [
-            'realisasi' => 'required|numeric|min:0|max:' . $proyek->anggaran,
+            'realisasi' => 'required|numeric|min:0|max:'.$proyek->anggaran,
             'keterangan' => 'nullable|string|max:500',
         ]);
 
@@ -207,7 +197,7 @@ class AnggaranController extends Controller
                 ->with('success', 'Realisasi proyek berhasil diperbarui');
         } catch (\Exception $e) {
             return redirect()->back()
-                ->withErrors(['error' => 'Terjadi kesalahan: ' . $e->getMessage()])
+                ->withErrors(['error' => 'Terjadi kesalahan: '.$e->getMessage()])
                 ->withInput();
         }
     }
@@ -224,13 +214,13 @@ class AnggaranController extends Controller
         $apbdes->historiPengeluarans->each(fn ($h) => $h->append('file_bukti_url', 'has_dokumen', 'jenis_bukti_label'));
 
         return Inertia::render('Tenant/Keuangan/APBDes/History', [
-            'apbdes'          => $apbdes,
+            'apbdes' => $apbdes,
             'jenisBuktiOptions' => HistoriPengeluaran::JENIS_BUKTI,
-            'taxRates'   => [
-                'ppn'   => (float) \App\Models\DesaSetting::getValue('pajak_ppn_rate', '11'),
-                'pph21' => (float) \App\Models\DesaSetting::getValue('pajak_pph21_rate', '5'),
-                'pph22' => (float) \App\Models\DesaSetting::getValue('pajak_pph22_rate', '1.5'),
-                'pph23' => (float) \App\Models\DesaSetting::getValue('pajak_pph23_rate', '2'),
+            'taxRates' => [
+                'ppn' => (float) DesaSetting::getValue('pajak_ppn_rate', '11'),
+                'pph21' => (float) DesaSetting::getValue('pajak_pph21_rate', '5'),
+                'pph22' => (float) DesaSetting::getValue('pajak_pph22_rate', '1.5'),
+                'pph23' => (float) DesaSetting::getValue('pajak_pph23_rate', '2'),
             ],
         ]);
     }
@@ -244,13 +234,13 @@ class AnggaranController extends Controller
         $pengeluaran->append('file_bukti_url');
 
         return Inertia::render('Tenant/Keuangan/APBDes/EditExpenditure', [
-            'pengeluaran'       => $pengeluaran,
+            'pengeluaran' => $pengeluaran,
             'jenisBuktiOptions' => HistoriPengeluaran::JENIS_BUKTI,
-            'taxRates'   => [
-                'ppn'   => (float) \App\Models\DesaSetting::getValue('pajak_ppn_rate', '11'),
-                'pph21' => (float) \App\Models\DesaSetting::getValue('pajak_pph21_rate', '5'),
-                'pph22' => (float) \App\Models\DesaSetting::getValue('pajak_pph22_rate', '1.5'),
-                'pph23' => (float) \App\Models\DesaSetting::getValue('pajak_pph23_rate', '2'),
+            'taxRates' => [
+                'ppn' => (float) DesaSetting::getValue('pajak_ppn_rate', '11'),
+                'pph21' => (float) DesaSetting::getValue('pajak_pph21_rate', '5'),
+                'pph22' => (float) DesaSetting::getValue('pajak_pph22_rate', '1.5'),
+                'pph23' => (float) DesaSetting::getValue('pajak_pph23_rate', '2'),
             ],
         ]);
     }
@@ -270,7 +260,7 @@ class AnggaranController extends Controller
             );
 
             return redirect()->route('anggaran.histori-pengeluaran', $pengeluaran->apbdes_id)
-                ->with('success', 'Pengeluaran "' . $request->nama_pengeluaran . '" berhasil diperbarui.');
+                ->with('success', 'Pengeluaran "'.$request->nama_pengeluaran.'" berhasil diperbarui.');
         } catch (\Exception $e) {
             return redirect()->back()
                 ->withErrors(['error' => $e->getMessage(), 'jumlah' => $e->getMessage()])
@@ -284,7 +274,7 @@ class AnggaranController extends Controller
     public function toggleSpj($id)
     {
         $pengeluaran = HistoriPengeluaran::findOrFail($id);
-        
+
         try {
             $pengeluaran->spj_status = $pengeluaran->spj_status === 'sudah' ? 'belum' : 'sudah';
             $pengeluaran->save();
@@ -311,10 +301,10 @@ class AnggaranController extends Controller
             $this->anggaranService->deletePengeluaran($pengeluaran);
 
             return redirect()->route('anggaran.histori-pengeluaran', $apbdesId)
-                ->with('success', 'Pengeluaran "' . $nama . '" berhasil dihapus.');
+                ->with('success', 'Pengeluaran "'.$nama.'" berhasil dihapus.');
         } catch (\Exception $e) {
             return redirect()->back()
-                ->withErrors(['error' => 'Terjadi kesalahan: ' . $e->getMessage()]);
+                ->withErrors(['error' => 'Terjadi kesalahan: '.$e->getMessage()]);
         }
     }
 
@@ -343,7 +333,7 @@ class AnggaranController extends Controller
             $this->anggaranService->updateApbdes($apbdes, $request->validated());
 
             return redirect()->route('transparansi-desa.apbdes', ['tahun' => $apbdes->tahun])
-                ->with('success', 'Data APBDes "' . $request->nama_rekening . '" berhasil diperbarui.');
+                ->with('success', 'Data APBDes "'.$request->nama_rekening.'" berhasil diperbarui.');
         } catch (\Exception $e) {
             return redirect()->back()
                 ->withErrors(['error' => $e->getMessage(), 'anggaran' => $e->getMessage()])
@@ -366,7 +356,7 @@ class AnggaranController extends Controller
             $this->anggaranService->deleteApbdes($apbdes);
 
             return redirect()->route('transparansi-desa.apbdes', ['tahun' => $tahun])
-                ->with('success', 'Data APBDes "' . $nama . '" berhasil dihapus.');
+                ->with('success', 'Data APBDes "'.$nama.'" berhasil dihapus.');
         } catch (\Exception $e) {
             return redirect()->back()
                 ->withErrors(['error' => $e->getMessage()]);
@@ -379,9 +369,9 @@ class AnggaranController extends Controller
     public function rincianApbdes($id)
     {
         $apbdes = Apbdes::with('rincians')->findOrFail($id);
-        
+
         return Inertia::render('Tenant/Keuangan/APBDes/Rincian', [
-            'apbdes' => $apbdes
+            'apbdes' => $apbdes,
         ]);
     }
 
@@ -400,7 +390,7 @@ class AnggaranController extends Controller
         ]);
 
         $validated['jumlah'] = $validated['volume'] * $validated['harga_satuan'];
-        \App\Models\ApbdesRincian::create($validated);
+        ApbdesRincian::create($validated);
 
         return redirect()->back()->with('success', 'Rincian RAB berhasil ditambahkan.');
     }
@@ -410,7 +400,7 @@ class AnggaranController extends Controller
      */
     public function updateRincian(Request $request, $id)
     {
-        $rincian = \App\Models\ApbdesRincian::findOrFail($id);
+        $rincian = ApbdesRincian::findOrFail($id);
 
         $validated = $request->validate([
             'uraian' => 'required|string|max:255',
@@ -431,7 +421,7 @@ class AnggaranController extends Controller
      */
     public function deleteRincian($id)
     {
-        $rincian = \App\Models\ApbdesRincian::findOrFail($id);
+        $rincian = ApbdesRincian::findOrFail($id);
         $rincian->delete();
 
         return redirect()->back()->with('success', 'Rincian RAB berhasil dihapus.');

@@ -2,12 +2,12 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Foundation\Testing\WithFaker;
-use Tests\TestCase;
-use App\Models\Penduduk;
 use App\Models\KartuKeluarga;
+use App\Models\Penduduk;
+use App\Services\Kependudukan\KartuKeluargaService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Tests\TestCase;
 
 class KartuKeluargaSyncTest extends TestCase
 {
@@ -22,7 +22,7 @@ class KartuKeluargaSyncTest extends TestCase
             'nama_kepala_keluarga' => 'Budi Santoso',
             'alamat' => 'Kp. Durian Runtuh',
         ]);
-        
+
         // Kepala Keluarga
         Penduduk::factory()->create([
             'nik' => '3205051111110001',
@@ -44,11 +44,11 @@ class KartuKeluargaSyncTest extends TestCase
             'jumlah_anggota' => 0,
             'anggota_aktif' => 0,
         ]);
-        
+
         // 3. Run Sync Command (If it exists and uses recalulate)
-        // Artisan::call('sync:kartu-keluarga'); 
+        // Artisan::call('sync:kartu-keluarga');
         // Or if we use the service directly:
-        app(\App\Services\KartuKeluargaService::class)->recalculate($kk->id);
+        app(KartuKeluargaService::class)->recalculate($kk->id);
 
         // 4. Assertions
         $this->assertDatabaseHas('kartu_keluargas', [

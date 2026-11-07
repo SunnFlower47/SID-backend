@@ -184,7 +184,7 @@ class BackupService
             throw new \Exception('Gagal membuat backup pengaman sebelum restore: '.$e->getMessage().'. Proses restore dibatalkan demi keamanan data.');
         }
 
-        $extractPath = storage_path('app/temp_restore_'.time());
+        $extractPath = Storage::disk('local')->path('temp_restore_'.time());
         Log::info('[Restore] Starting restore from: '.$filename);
 
         // ── 3. Extract zip ───────────────────────────────────────────────────

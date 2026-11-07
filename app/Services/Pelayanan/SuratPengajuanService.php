@@ -140,7 +140,7 @@ class SuratPengajuanService
             $linkVerifikasi = rtrim($baseUrl, '/').'/verifikasi/surat/'.$suratPengajuan->qr_token;
             $data['link_verifikasi'] = $linkVerifikasi;
 
-            $qrDir = storage_path('app/private/qr_codes');
+            $qrDir = Storage::disk('local')->path('qr_codes');
             if (! file_exists($qrDir)) {
                 mkdir($qrDir, 0755, true);
             }
@@ -387,8 +387,9 @@ class SuratPengajuanService
             // Handle optional file_balasan_admin upload
             if ($request && $request->hasFile('file_balasan_admin')) {
                 $file = $request->file('file_balasan_admin');
-                $filename = time().'_balasan_'.$suratPengajuan->nomor_pengajuan.'.'.$file->getClientOriginalExtension();
-                $updateData['file_balasan_admin'] = $file->storeAs('surat-balasan', $filename);
+                $ext = $file->getClientOriginalExtension() ?: 'pdf';
+                $filename = (string) Str::uuid().'.'.$ext;
+                $updateData['file_balasan_admin'] = $file->storeAs('surat-balasan', $filename, 'local');
             }
         }
 
@@ -474,7 +475,7 @@ class SuratPengajuanService
 
             // Jika >1 file, buat ZIP
             $zipFilename = "surat_{$nomorSafe}.zip";
-            $zipPath = storage_path('app/private/generated_surat/'.$zipFilename);
+            $zipPath = Storage::disk('local')->path('generated_surat/'.$zipFilename);
 
             $zip = new \ZipArchive;
             if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {

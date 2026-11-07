@@ -3,17 +3,19 @@
 namespace App\Http\Controllers\Tenant\Pelayanan;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\Pengaduan;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Auth;
-use Inertia\Inertia;
 use App\Http\Requests\Pengaduan\StorePengaduanRequest;
 use App\Http\Requests\Pengaduan\UpdatePengaduanRequest;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Log;
 use App\Mail\PengaduanReply;
+use App\Models\Pengaduan;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
 
 class PengaduanController extends Controller
 {
@@ -41,10 +43,10 @@ class PengaduanController extends Controller
 
         // Search
         if ($request->has('search') && $request->search) {
-            $query->where(function($q) use ($request) {
+            $query->where(function ($q) use ($request) {
                 $q->where('judul', 'like', "%{$request->search}%")
-                  ->orWhere('deskripsi', 'like', "%{$request->search}%")
-                  ->orWhere('nama_pelapor', 'like', "%{$request->search}%");
+                    ->orWhere('deskripsi', 'like', "%{$request->search}%")
+                    ->orWhere('nama_pelapor', 'like', "%{$request->search}%");
             });
         }
 
@@ -54,17 +56,17 @@ class PengaduanController extends Controller
 
         // Get statistics
         $stats = [
-            'total'    => Pengaduan::count(),
-            'baru'     => Pengaduan::where('status', 'baru')->count(),
+            'total' => Pengaduan::count(),
+            'baru' => Pengaduan::where('status', 'baru')->count(),
             'diproses' => Pengaduan::where('status', 'diproses')->count(),
-            'selesai'  => Pengaduan::where('status', 'selesai')->count(),
-            'darurat'  => Pengaduan::where('prioritas', 'darurat')->count(),
+            'selesai' => Pengaduan::where('status', 'selesai')->count(),
+            'darurat' => Pengaduan::where('prioritas', 'darurat')->count(),
         ];
 
         return Inertia::render('Tenant/Pengaduan/Index', [
             'pengaduans' => $pengaduans,
-            'stats'      => $stats,
-            'filters'    => $request->only(['search', 'status', 'prioritas', 'kategori']),
+            'stats' => $stats,
+            'filters' => $request->only(['search', 'status', 'prioritas', 'kategori']),
         ]);
     }
 
@@ -90,8 +92,11 @@ class PengaduanController extends Controller
             // Handle photo uploads
             if ($request->hasFile('foto')) {
                 $photos = [];
-                foreach ($request->file('foto') as $photo) {
-                    $path = $photo->store('pengaduan');
+                $files = is_array($request->file('foto')) ? $request->file('foto') : [$request->file('foto')];
+                foreach ($files as $photo) {
+                    $ext = $photo->getClientOriginalExtension() ?: 'jpg';
+                    $filename = (string) Str::uuid().'.'.$ext;
+                    $path = $photo->storeAs('pengaduan', $filename, 'local');
                     $photos[] = $path;
                 }
                 $data['foto'] = $photos;
@@ -105,7 +110,8 @@ class PengaduanController extends Controller
                 ->with('success', 'Pengaduan berhasil ditambahkan secara manual!');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal menyimpan pengaduan: ' . $e->getMessage());
+
+            return back()->with('error', 'Gagal menyimpan pengaduan: '.$e->getMessage());
         }
     }
 
@@ -141,7 +147,7 @@ class PengaduanController extends Controller
         try {
             // Cek jika sudah selesai/ditolak agar tidak double tanggapan/email
             if (in_array($pengaduan->status, ['selesai', 'ditolak'])) {
-                return back()->with('error', 'Pengaduan ini sudah berstatus ' . $pengaduan->status . ' dan tidak dapat diubah lagi.');
+                return back()->with('error', 'Pengaduan ini sudah berstatus '.$pengaduan->status.' dan tidak dapat diubah lagi.');
             }
 
             DB::beginTransaction();
@@ -158,7 +164,7 @@ class PengaduanController extends Controller
             // Kirim Email jika ada alamat email pelapor
             Log::info('Mencoba kirim email pengaduan', [
                 'email' => $pengaduan->email,
-                'tanggapan_filled' => $request->filled('tanggapan')
+                'tanggapan_filled' => $request->filled('tanggapan'),
             ]);
 
             if ($pengaduan->email && $request->filled('tanggapan')) {
@@ -166,7 +172,7 @@ class PengaduanController extends Controller
                     Mail::to($pengaduan->email)->send(new PengaduanReply($pengaduan, $request->tanggapan));
                     Log::info('Email pengaduan berhasil dikirim ke antrean/mail.');
                 } catch (\Exception $e) {
-                    Log::error('Gagal kirim email pengaduan: ' . $e->getMessage());
+                    Log::error('Gagal kirim email pengaduan: '.$e->getMessage());
                     report($e);
                 }
             }
@@ -174,10 +180,11 @@ class PengaduanController extends Controller
             DB::commit();
 
             return redirect()->route('pengaduan.index')
-                ->with('success', 'Tanggapan pengaduan berhasil disimpan' . ($pengaduan->email ? ' dan email balasan telah dikirim.' : '.'));
+                ->with('success', 'Tanggapan pengaduan berhasil disimpan'.($pengaduan->email ? ' dan email balasan telah dikirim.' : '.'));
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal memperbarui pengaduan: ' . $e->getMessage());
+
+            return back()->with('error', 'Gagal memperbarui pengaduan: '.$e->getMessage());
         }
     }
 
@@ -192,7 +199,9 @@ class PengaduanController extends Controller
             // Delete photos
             if ($pengaduan->foto) {
                 foreach ($pengaduan->foto as $photo) {
-                    \App\Helpers\StorageHelper::deleteFile($photo);
+                    if (Storage::disk('local')->exists($photo)) {
+                        Storage::disk('local')->delete($photo);
+                    }
                 }
             }
 
@@ -204,7 +213,28 @@ class PengaduanController extends Controller
                 ->with('success', 'Pengaduan berhasil dihapus!');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal menghapus pengaduan: ' . $e->getMessage());
+
+            return back()->with('error', 'Gagal menghapus pengaduan: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Tampilkan foto pengaduan dari disk local dengan otorisasi.
+     */
+    public function showFoto(Pengaduan $pengaduan, int $index)
+    {
+        Gate::authorize('pengaduan.view');
+
+        $photos = $pengaduan->foto ?? [];
+        if (! isset($photos[$index])) {
+            abort(404, 'Foto tidak ditemukan.');
+        }
+
+        $path = $photos[$index];
+        if (! Storage::disk('local')->exists($path)) {
+            abort(404, 'Berkas foto tidak ditemukan di penyimpanan privat.');
+        }
+
+        return Storage::disk('local')->response($path);
     }
 }

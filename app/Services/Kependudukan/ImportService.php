@@ -2,20 +2,29 @@
 
 namespace App\Services\Kependudukan;
 
+use App\Imports\BantuanSosialImport;
+use App\Imports\PajakPbbImport;
+use App\Imports\PendudukImport;
+use App\Imports\PreviewBantuanSosialImport;
+use App\Imports\PreviewPajakPbbImport;
+use App\Imports\PreviewPendudukImport;
+use App\Imports\PreviewUmkmImport;
+use App\Imports\UmkmImport;
+use App\Models\ImportConflict;
+use App\Models\KartuKeluarga;
+use App\Models\Mutasi;
+use App\Models\Penduduk;
 use App\Models\Rt;
 use App\Models\Rw;
-use App\Models\Penduduk;
-use App\Models\KartuKeluarga;
-use App\Models\ImportConflict;
-use App\Models\Mutasi;
-use App\Imports\PendudukImport;
-use App\Imports\BantuanSosialImport;
-use App\Imports\UmkmImport;
-use Maatwebsite\Excel\Facades\Excel;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithChunkReading;
+use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 
 class ImportService
 {
@@ -50,7 +59,7 @@ class ImportService
      */
     public function importPajakPbb($file): void
     {
-        Excel::import(new \App\Imports\PajakPbbImport, $file);
+        Excel::import(new PajakPbbImport, $file);
     }
 
     /**
@@ -60,7 +69,7 @@ class ImportService
     {
         set_time_limit(0);
 
-        $import = new \App\Imports\PreviewPendudukImport($this);
+        $import = new PreviewPendudukImport($this);
         Excel::import($import, $file);
 
         return $import->getResult();
@@ -70,7 +79,7 @@ class ImportService
     {
         set_time_limit(0);
 
-        $import = new \App\Imports\PreviewBantuanSosialImport();
+        $import = new PreviewBantuanSosialImport;
         Excel::import($import, $file);
 
         return $import->getResult();
@@ -80,7 +89,7 @@ class ImportService
     {
         set_time_limit(0);
 
-        $import = new \App\Imports\PreviewUmkmImport();
+        $import = new PreviewUmkmImport;
         Excel::import($import, $file);
 
         return $import->getResult();
@@ -93,7 +102,7 @@ class ImportService
     {
         set_time_limit(0);
 
-        $import = new \App\Imports\PreviewPajakPbbImport();
+        $import = new PreviewPajakPbbImport;
         Excel::import($import, $file);
 
         return $import->getResult();
@@ -106,7 +115,7 @@ class ImportService
     {
         set_time_limit(0);
 
-        $import = new \App\Imports\PreviewPajakPbbImport(true); // fullReport = true
+        $import = new PreviewPajakPbbImport(true); // fullReport = true
         Excel::import($import, $file);
 
         return $import->invalidRows;
@@ -119,13 +128,20 @@ class ImportService
     {
         set_time_limit(0);
 
-        $import = new class($this) implements \Maatwebsite\Excel\Concerns\ToCollection, \Maatwebsite\Excel\Concerns\WithChunkReading {
+        $import = new class($this) implements ToCollection, WithChunkReading
+        {
             private $importService;
+
             public $invalidRows = [];
+
             public $seenNik = [];
+
             private $headers = [];
+
             private $headerIndexes = [];
+
             private $isHeaderParsed = false;
+
             private $rowCounter = 1;
 
             public function __construct($importService)
@@ -133,18 +149,19 @@ class ImportService
                 $this->importService = $importService;
             }
 
-            public function collection(\Illuminate\Support\Collection $rows)
+            public function collection(Collection $rows)
             {
                 foreach ($rows as $row) {
                     $this->rowCounter++;
 
-                    if (!$this->isHeaderParsed) {
+                    if (! $this->isHeaderParsed) {
                         $rawHeader = $row->toArray();
                         $this->headers = array_map(function ($h) {
                             $text = trim((string) $h);
-                            $text = \Illuminate\Support\Str::lower($text);
+                            $text = Str::lower($text);
                             $text = preg_replace('/[^a-z0-9\s]/', ' ', $text);
                             $text = preg_replace('/\s+/', ' ', $text);
+
                             return trim($text);
                         }, $rawHeader);
 
@@ -156,6 +173,7 @@ class ImportService
                                     }
                                 }
                             }
+
                             return false;
                         };
 
@@ -169,6 +187,7 @@ class ImportService
                             'dusun' => $findHeaderIndex($this->headers, ['dusun', 'lingkungan']),
                         ];
                         $this->isHeaderParsed = true;
+
                         continue;
                     }
 
@@ -189,17 +208,29 @@ class ImportService
                     $rwRaw = ($rwIdx !== false && isset($row[$rwIdx])) ? trim((string) $row[$rwIdx]) : '';
                     $dusunRaw = ($dusunIdx !== false && isset($row[$dusunIdx])) ? trim((string) $row[$dusunIdx]) : '';
 
-                    if ($nik === '' && $nama === '') continue;
+                    if ($nik === '' && $nama === '') {
+                        continue;
+                    }
 
                     $errors = [];
                     $warnings = [];
-                    if ($nik === '') $errors['nik'][] = 'NIK wajib diisi';
-                    if ($nama === '') $errors['nama'][] = 'Nama wajib diisi';
-                    if ($nik !== '' && strlen($nik) !== 16) $warnings['nik'][] = 'NIK harus 16 karakter';
-                    if ($nik !== '' && isset($this->seenNik[$nik])) $warnings['nik'][] = 'NIK duplikat di file';
+                    if ($nik === '') {
+                        $errors['nik'][] = 'NIK wajib diisi';
+                    }
+                    if ($nama === '') {
+                        $errors['nama'][] = 'Nama wajib diisi';
+                    }
+                    if ($nik !== '' && strlen($nik) !== 16) {
+                        $warnings['nik'][] = 'NIK harus 16 karakter';
+                    }
+                    if ($nik !== '' && isset($this->seenNik[$nik])) {
+                        $warnings['nik'][] = 'NIK duplikat di file';
+                    }
                     if ($nkk !== null && $nkk !== '') {
                         $nkkClean = preg_replace('/\D+/', '', $nkk);
-                        if (strlen($nkkClean) !== 16) $warnings['nkk'][] = 'No. KK harus 16 digit';
+                        if (strlen($nkkClean) !== 16) {
+                            $warnings['nkk'][] = 'No. KK harus 16 digit';
+                        }
                     }
 
                     $wilayahRes = $this->importService->resolveWilayahForWebImport($rwRaw, $rtRaw, $dusunRaw);
@@ -208,20 +239,20 @@ class ImportService
                     }
 
                     if ($nik !== '') {
-                        $existingAny = \App\Models\Penduduk::withTrashed()->where('nik', $nik)->first();
+                        $existingAny = Penduduk::withTrashed()->where('nik', $nik)->first();
                         if ($existingAny) {
-                            $permanentMutasi = \App\Models\Mutasi::where('penduduk_id', $existingAny->id)
+                            $permanentMutasi = Mutasi::where('penduduk_id', $existingAny->id)
                                 ->whereIn('jenis_mutasi', ['kematian', 'pindah_keluar'])
                                 ->exists();
                             if ($permanentMutasi) {
-                                $errors['nik'][] = "Terlarang: Penduduk ini sudah berstatus Meninggal/Pindah";
+                                $errors['nik'][] = 'Terlarang: Penduduk ini sudah berstatus Meninggal/Pindah';
                             }
                         }
                     }
 
                     $fatalErrors = collect($errors)->flatten()->values()->all();
 
-                    if (!empty($fatalErrors)) {
+                    if (! empty($fatalErrors)) {
                         $this->invalidRows[] = [
                             'row' => $this->rowCounter,
                             'nik' => $nik,
@@ -236,7 +267,9 @@ class ImportService
                         ];
                     }
 
-                    if ($nik !== '') $this->seenNik[$nik] = true;
+                    if ($nik !== '') {
+                        $this->seenNik[$nik] = true;
+                    }
                 }
             }
 
@@ -246,7 +279,8 @@ class ImportService
             }
         };
 
-        \Maatwebsite\Excel\Facades\Excel::import($import, $file);
+        Excel::import($import, $file);
+
         return $import->invalidRows;
     }
 
@@ -255,12 +289,12 @@ class ImportService
      */
     public function importPenduduk($file, string $originalFilename): array
     {
-        $batchId    = 'webimp-' . now()->format('YmdHis') . '-' . Str::lower(Str::random(6));
+        $batchId = 'webimp-'.now()->format('YmdHis').'-'.Str::lower(Str::random(6));
         $sourceFile = $originalFilename;
-        $now        = now()->toDateTimeString();
+        $now = now()->toDateTimeString();
 
         $sheets = Excel::toArray([], $file);
-        $rows   = $sheets[0] ?? [];
+        $rows = $sheets[0] ?? [];
 
         if (count($rows) < 2) {
             throw new \InvalidArgumentException('File kosong.');
@@ -269,29 +303,33 @@ class ImportService
         // Parse Headers
         $rawHeader = $rows[0] ?? [];
         $headers = array_map(function ($h) {
-            $text = Str::lower(trim((string)$h));
+            $text = Str::lower(trim((string) $h));
             $text = preg_replace('/[^a-z0-9\s]/', ' ', $text);
+
             return trim(preg_replace('/\s+/', ' ', $text));
         }, $rawHeader);
 
         $findIdx = function (array $headers, array $candidates) {
             foreach ($headers as $idx => $h) {
                 foreach ($candidates as $c) {
-                    if ($h === $c || str_contains($h, $c)) return $idx;
+                    if ($h === $c || str_contains($h, $c)) {
+                        return $idx;
+                    }
                 }
             }
+
             return false;
         };
 
-        $nikIdx   = $findIdx($headers, ['nik', 'nomor induk kependudukan']);
-        $namaIdx  = $findIdx($headers, ['nama', 'nama lengkap']);
-        $nkkIdx   = $findIdx($headers, ['nkk', 'no kk', 'nomor kk', 'kartu keluarga']);
-        $jkIdx    = $findIdx($headers, ['jenis kelamin', 'jk']);
-        $alamatIdx= $findIdx($headers, ['alamat']);
-        $rtIdx    = $findIdx($headers, ['rt']);
-        $rwIdx    = $findIdx($headers, ['rw']);
+        $nikIdx = $findIdx($headers, ['nik', 'nomor induk kependudukan']);
+        $namaIdx = $findIdx($headers, ['nama', 'nama lengkap']);
+        $nkkIdx = $findIdx($headers, ['nkk', 'no kk', 'nomor kk', 'kartu keluarga']);
+        $jkIdx = $findIdx($headers, ['jenis kelamin', 'jk']);
+        $alamatIdx = $findIdx($headers, ['alamat']);
+        $rtIdx = $findIdx($headers, ['rt']);
+        $rwIdx = $findIdx($headers, ['rw']);
         $dusunIdx = $findIdx($headers, ['dusun']);
-        $ttlIdx   = $findIdx($headers, ['tanggal lahir']);
+        $ttlIdx = $findIdx($headers, ['tanggal lahir']);
         $tempatLahirIdx = $findIdx($headers, ['tempat lahir']);
         $agamaIdx = $findIdx($headers, ['agama']);
         $statusPerkawinanIdx = $findIdx($headers, ['status perkawinan', 'status perkawinan']);
@@ -318,12 +356,14 @@ class ImportService
         // PRE-LOAD: Wilayah ke Memory
         $wilayahCache = [];
         Rt::with('rw')->get()->each(function ($rt) use (&$wilayahCache) {
-            if (!$rt->rw) return;
-            $key = $rt->rw->kode . ':' . $rt->kode;
+            if (! $rt->rw) {
+                return;
+            }
+            $key = $rt->rw->kode.':'.$rt->kode;
             $wilayahCache[$key] = [
-                'status'   => 'ok',
-                'rt_id'    => $rt->id,
-                'rw_id'    => $rt->rw_id,
+                'status' => 'ok',
+                'rt_id' => $rt->id,
+                'rw_id' => $rt->rw_id,
                 'dusun_id' => $rt->dusun_id,
             ];
         });
@@ -335,127 +375,136 @@ class ImportService
         $existingNiks = Penduduk::withTrashed()->pluck('nik')->flip();
 
         // Accumulators
-        $newKksBatch      = [];
-        $pendudukRows     = [];
-        $issuesBatch      = [];
-        $affectedNkks     = [];
-        $seenNikFile      = [];
-        $summary          = ['imported' => 0, 'updated' => 0, 'issues' => 0];
+        $newKksBatch = [];
+        $pendudukRows = [];
+        $issuesBatch = [];
+        $affectedNkks = [];
+        $seenNikFile = [];
+        $summary = ['imported' => 0, 'updated' => 0, 'issues' => 0];
 
         // Process Rows
         foreach (array_slice($rows, 1) as $i => $row) {
             $rowNumber = $i + 2;
-            
+
             $assocRow = [];
             foreach ($headers as $idx => $h) {
-                if (trim((string)$h) !== '') {
+                if (trim((string) $h) !== '') {
                     $assocRow[$h] = $row[$idx] ?? '';
                 }
             }
-            $nik  = preg_replace('/\D+/', '', trim((string)($row[$nikIdx]  ?? '')));
-            $nama = trim((string)($row[$namaIdx] ?? ''));
-            $nkk  = $nkkIdx !== false ? preg_replace('/\D+/', '', trim((string)($row[$nkkIdx] ?? ''))) : '';
+            $nik = preg_replace('/\D+/', '', trim((string) ($row[$nikIdx] ?? '')));
+            $nama = trim((string) ($row[$namaIdx] ?? ''));
+            $nkk = $nkkIdx !== false ? preg_replace('/\D+/', '', trim((string) ($row[$nkkIdx] ?? ''))) : '';
 
-            if (empty($nik) && empty($nama)) continue;
-
-            $rwRaw   = $rwIdx    !== false ? (string)($row[$rwIdx]    ?? '') : '001';
-            $rtRaw   = $rtIdx    !== false ? (string)($row[$rtIdx]    ?? '') : '001';
-            $dusunRaw= $dusunIdx !== false ? (string)($row[$dusunIdx] ?? '') : '';
-            $alamat  = $alamatIdx !== false ? (trim((string)($row[$alamatIdx] ?? '')) ?: 'Alamat tidak diketahui') : 'Alamat tidak diketahui';
-
-            if (strlen($nik) !== 16) {
-                $summary['issues']++;
-                $issuesBatch[] = $this->buildIssueRow($batchId, $sourceFile, 'invalid_nik', "NIK '{$nik}' tidak valid (" . strlen($nik) . " digit).", $rowNumber, $nik, $nama, $nkk, $rwRaw, $rtRaw, $dusunRaw, $now, $assocRow);
+            if (empty($nik) && empty($nama)) {
                 continue;
             }
 
-            if (!empty($nkk) && strlen($nkk) !== 16) {
+            $rwRaw = $rwIdx !== false ? (string) ($row[$rwIdx] ?? '') : '001';
+            $rtRaw = $rtIdx !== false ? (string) ($row[$rtIdx] ?? '') : '001';
+            $dusunRaw = $dusunIdx !== false ? (string) ($row[$dusunIdx] ?? '') : '';
+            $alamat = $alamatIdx !== false ? (trim((string) ($row[$alamatIdx] ?? '')) ?: 'Alamat tidak diketahui') : 'Alamat tidak diketahui';
+
+            if (strlen($nik) !== 16) {
                 $summary['issues']++;
-                $issuesBatch[] = $this->buildIssueRow($batchId, $sourceFile, 'invalid_nkk', "No. KK '{$nkk}' tidak valid (" . strlen($nkk) . " digit).", $rowNumber, $nik, $nama, $nkk, $rwRaw, $rtRaw, $dusunRaw, $now, $assocRow);
+                $issuesBatch[] = $this->buildIssueRow($batchId, $sourceFile, 'invalid_nik', "NIK '{$nik}' tidak valid (".strlen($nik).' digit).', $rowNumber, $nik, $nama, $nkk, $rwRaw, $rtRaw, $dusunRaw, $now, $assocRow);
+
+                continue;
+            }
+
+            if (! empty($nkk) && strlen($nkk) !== 16) {
+                $summary['issues']++;
+                $issuesBatch[] = $this->buildIssueRow($batchId, $sourceFile, 'invalid_nkk', "No. KK '{$nkk}' tidak valid (".strlen($nkk).' digit).', $rowNumber, $nik, $nama, $nkk, $rwRaw, $rtRaw, $dusunRaw, $now, $assocRow);
+
                 continue;
             }
 
             if (isset($seenNikFile[$nik])) {
                 $summary['issues']++;
                 $issuesBatch[] = $this->buildIssueRow($batchId, $sourceFile, 'nik_conflict', "NIK '{$nik}' duplikat di dalam file.", $rowNumber, $nik, $nama, $nkk, $rwRaw, $rtRaw, $dusunRaw, $now, $assocRow);
+
                 continue;
             }
             $seenNikFile[$nik] = true;
 
             // Resolve wilayah dari cache
-            $rwKode  = $this->normalizeKodeWilayah($rwRaw);
-            $rtKode  = $this->normalizeKodeWilayah($rtRaw);
+            $rwKode = $this->normalizeKodeWilayah($rwRaw);
+            $rtKode = $this->normalizeKodeWilayah($rtRaw);
             $cacheKey = "{$rwKode}:{$rtKode}";
-            if (!isset($wilayahCache[$cacheKey])) {
+            if (! isset($wilayahCache[$cacheKey])) {
                 $summary['issues']++;
                 $issuesBatch[] = $this->buildIssueRow($batchId, $sourceFile, 'wilayah_conflict', "Wilayah RT '{$rtRaw}' / RW '{$rwRaw}' belum terdaftar.", $rowNumber, $nik, $nama, $nkk, $rwRaw, $rtRaw, $dusunRaw, $now, $assocRow);
+
                 continue;
             }
             $wilayah = $wilayahCache[$cacheKey];
 
             // Track KK baru
-            if ($nkk && !isset($kkCache[$nkk]) && !isset($newKksBatch[$nkk])) {
+            if ($nkk && ! isset($kkCache[$nkk]) && ! isset($newKksBatch[$nkk])) {
                 $newKksBatch[$nkk] = [
-                    'nkk'                  => $nkk,
-                    'alamat'               => $alamat,
-                    'rt_id'                => $wilayah['rt_id'],
-                    'rw_id'                => $wilayah['rw_id'],
-                    'dusun_id'             => $wilayah['dusun_id'],
+                    'nkk' => $nkk,
+                    'alamat' => $alamat,
+                    'rt_id' => $wilayah['rt_id'],
+                    'rw_id' => $wilayah['rw_id'],
+                    'dusun_id' => $wilayah['dusun_id'],
                     'nama_kepala_keluarga' => $nama,
-                    'nik_kepala_keluarga'  => $nik,
-                    'jumlah_anggota'       => 0,
-                    'anggota_aktif'        => 0,
-                    'anggota_mutasi'       => 0,
-                    'anggota_meninggal'    => 0,
-                    'anggota_pindah'       => 0,
-                    'anggota_pisah_kk'     => 0,
-                    'status_kk'            => 'normal',
-                    'created_at'           => $now,
-                    'updated_at'           => $now,
+                    'nik_kepala_keluarga' => $nik,
+                    'jumlah_anggota' => 0,
+                    'anggota_aktif' => 0,
+                    'anggota_mutasi' => 0,
+                    'anggota_meninggal' => 0,
+                    'anggota_pindah' => 0,
+                    'anggota_pisah_kk' => 0,
+                    'status_kk' => 'normal',
+                    'created_at' => $now,
+                    'updated_at' => $now,
                 ];
             }
 
             $affectedNkks[$nkk] = true;
 
-            $isNew = !isset($existingNiks[$nik]);
+            $isNew = ! isset($existingNiks[$nik]);
             $pendudukRows[$nik] = [
-                'nik'               => $nik,
-                '_nkk'              => $nkk, // temporary
-                'nama'              => $nama,
-                'jenis_kelamin'     => $this->mapJenisKelaminSimple((string)($jkIdx !== false ? ($row[$jkIdx] ?? '') : '')),
-                'tempat_lahir'      => (string)($tempatLahirIdx !== false ? ($row[$tempatLahirIdx] ?? '') : ''),
-                'tanggal_lahir'     => $this->parseDateSimple((string)($ttlIdx !== false ? ($row[$ttlIdx] ?? '') : '')),
-                'agama'             => $this->mapAgama((string)($agamaIdx !== false ? ($row[$agamaIdx] ?? '') : '')),
-                'status_perkawinan' => $this->mapStatusPerkawinan((string)($statusPerkawinanIdx !== false ? ($row[$statusPerkawinanIdx] ?? '') : '')),
-                'kedudukan_keluarga'=> $this->mapKedudukanKeluarga((string)($kedudukanKeluargaIdx !== false ? ($row[$kedudukanKeluargaIdx] ?? '') : '')),
-                'pendidikan'        => $this->mapPendidikan((string)($pendidikanIdx !== false ? ($row[$pendidikanIdx] ?? '') : '')),
-                'pekerjaan'         => (string)($pekerjaanIdx !== false ? ($row[$pekerjaanIdx] ?? '') : ''),
-                'dapat_membaca_huruf'=> (string)($dapatMembacaIdx !== false ? ($row[$dapatMembacaIdx] ?? '-') : '-'),
-                'nama_ayah'         => (string)($namaAyahIdx !== false ? ($row[$namaAyahIdx] ?? '') : ''),
-                'nama_ibu'          => (string)($namaIbuIdx !== false ? ($row[$namaIbuIdx] ?? '') : ''),
-                'golongan_darah'    => (string)($golonganDarahIdx !== false ? ($row[$golonganDarahIdx] ?? '') : ''),
-                'warganegara'       => (string)($warganegaraIdx !== false ? ($row[$warganegaraIdx] ?? 'WNI') : 'WNI'),
-                'no_akta_lahir'     => (string)($noAktaLahirIdx !== false ? ($row[$noAktaLahirIdx] ?? '') : ''),
-                'status_pendidikan' => (string)($statusPendidikanIdx !== false ? ($row[$statusPendidikanIdx] ?? '') : ''),
-                'telepon'           => (string)($teleponIdx !== false ? ($row[$teleponIdx] ?? '') : ''),
-                'cacat_type'        => (string)($cacatTypeIdx !== false ? ($row[$cacatTypeIdx] ?? '') : ''),
-                'sakit_menahun'     => (string)($sakitMenahunIdx !== false ? ($row[$sakitMenahunIdx] ?? '') : ''),
-                'status_asuransi'   => (string)($statusAsuransiIdx !== false ? ($row[$statusAsuransiIdx] ?? '') : ''),
-                'keterangan'        => (string)($keteranganIdx !== false ? ($row[$keteranganIdx] ?? '') : ''),
-                'deleted_at'        => null,
-                'created_at'        => $now,
-                'updated_at'        => $now,
+                'nik' => $nik,
+                '_nkk' => $nkk, // temporary
+                'nama' => $nama,
+                'jenis_kelamin' => $this->mapJenisKelaminSimple((string) ($jkIdx !== false ? ($row[$jkIdx] ?? '') : '')),
+                'tempat_lahir' => (string) ($tempatLahirIdx !== false ? ($row[$tempatLahirIdx] ?? '') : ''),
+                'tanggal_lahir' => $this->parseDateSimple((string) ($ttlIdx !== false ? ($row[$ttlIdx] ?? '') : '')),
+                'agama' => $this->mapAgama((string) ($agamaIdx !== false ? ($row[$agamaIdx] ?? '') : '')),
+                'status_perkawinan' => $this->mapStatusPerkawinan((string) ($statusPerkawinanIdx !== false ? ($row[$statusPerkawinanIdx] ?? '') : '')),
+                'kedudukan_keluarga' => $this->mapKedudukanKeluarga((string) ($kedudukanKeluargaIdx !== false ? ($row[$kedudukanKeluargaIdx] ?? '') : '')),
+                'pendidikan' => $this->mapPendidikan((string) ($pendidikanIdx !== false ? ($row[$pendidikanIdx] ?? '') : '')),
+                'pekerjaan' => (string) ($pekerjaanIdx !== false ? ($row[$pekerjaanIdx] ?? '') : ''),
+                'dapat_membaca_huruf' => (string) ($dapatMembacaIdx !== false ? ($row[$dapatMembacaIdx] ?? '-') : '-'),
+                'nama_ayah' => (string) ($namaAyahIdx !== false ? ($row[$namaAyahIdx] ?? '') : ''),
+                'nama_ibu' => (string) ($namaIbuIdx !== false ? ($row[$namaIbuIdx] ?? '') : ''),
+                'golongan_darah' => (string) ($golonganDarahIdx !== false ? ($row[$golonganDarahIdx] ?? '') : ''),
+                'warganegara' => (string) ($warganegaraIdx !== false ? ($row[$warganegaraIdx] ?? 'WNI') : 'WNI'),
+                'no_akta_lahir' => (string) ($noAktaLahirIdx !== false ? ($row[$noAktaLahirIdx] ?? '') : ''),
+                'status_pendidikan' => (string) ($statusPendidikanIdx !== false ? ($row[$statusPendidikanIdx] ?? '') : ''),
+                'telepon' => (string) ($teleponIdx !== false ? ($row[$teleponIdx] ?? '') : ''),
+                'cacat_type' => (string) ($cacatTypeIdx !== false ? ($row[$cacatTypeIdx] ?? '') : ''),
+                'sakit_menahun' => (string) ($sakitMenahunIdx !== false ? ($row[$sakitMenahunIdx] ?? '') : ''),
+                'status_asuransi' => (string) ($statusAsuransiIdx !== false ? ($row[$statusAsuransiIdx] ?? '') : ''),
+                'keterangan' => (string) ($keteranganIdx !== false ? ($row[$keteranganIdx] ?? '') : ''),
+                'deleted_at' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
             ];
 
-            if ($isNew) $summary['imported']++;
-            else $summary['updated']++;
+            if ($isNew) {
+                $summary['imported']++;
+            } else {
+                $summary['updated']++;
+            }
         }
 
         // Batch Insert KK Baru
         DB::beginTransaction();
         try {
             foreach (array_chunk(array_values($newKksBatch), 200) as $chunk) {
-                KartuKeluarga::withoutEvents(fn() => KartuKeluarga::insertOrIgnore($chunk));
+                KartuKeluarga::withoutEvents(fn () => KartuKeluarga::insertOrIgnore($chunk));
             }
 
             // Reload KK cache
@@ -464,10 +513,12 @@ class ImportService
 
             // Batch Upsert Penduduk
             $pendudukInsert = [];
-            $affectedKkIds  = [];
+            $affectedKkIds = [];
             foreach ($pendudukRows as $nik => $data) {
                 $kk = $freshKkMap[$data['_nkk']] ?? null;
-                if (!$kk) continue;
+                if (! $kk) {
+                    continue;
+                }
                 $affectedKkIds[] = $kk->id;
                 unset($data['_nkk']);
                 $data['kartu_keluarga_id'] = $kk->id;
@@ -475,15 +526,14 @@ class ImportService
             }
 
             foreach (array_chunk($pendudukInsert, 200) as $chunk) {
-                Penduduk::withoutEvents(fn() =>
-                    Penduduk::upsert(
-                        $chunk,
-                        ['nik'],
-                        [
-                            'nama', 'kartu_keluarga_id', 'jenis_kelamin', 'tanggal_lahir', 'deleted_at', 'updated_at',
-                            'golongan_darah', 'warganegara', 'no_akta_lahir', 'status_pendidikan', 'telepon', 'cacat_type', 'sakit_menahun', 'status_asuransi', 'dapat_membaca_huruf', 'keterangan'
-                        ]
-                    )
+                Penduduk::withoutEvents(fn () => Penduduk::upsert(
+                    $chunk,
+                    ['nik'],
+                    [
+                        'nama', 'kartu_keluarga_id', 'jenis_kelamin', 'tanggal_lahir', 'deleted_at', 'updated_at',
+                        'golongan_darah', 'warganegara', 'no_akta_lahir', 'status_pendidikan', 'telepon', 'cacat_type', 'sakit_menahun', 'status_asuransi', 'dapat_membaca_huruf', 'keterangan',
+                    ]
+                )
                 );
             }
 
@@ -495,7 +545,7 @@ class ImportService
             DB::commit();
 
             // Batch Recalculate — gunakan method batch recalculateMultiple
-            $kkService = app(\App\Services\Kependudukan\KartuKeluargaService::class);
+            $kkService = app(KartuKeluargaService::class);
             $kkService->recalculateMultiple(array_unique($affectedKkIds));
 
             return $summary;
@@ -515,12 +565,12 @@ class ImportService
             'umkm' => 'template_umkm.xlsx',
         ];
 
-        if (!isset($templates[$type])) {
+        if (! isset($templates[$type])) {
             throw new \Exception('Template tidak ditemukan!');
         }
 
-        $templatePath = storage_path('app/templates/' . $templates[$type]);
-        if (!file_exists($templatePath)) {
+        $templatePath = Storage::disk('local')->path('templates/'.$templates[$type]);
+        if (! file_exists($templatePath)) {
             throw new \Exception('File template tidak ditemukan!');
         }
 
@@ -531,7 +581,8 @@ class ImportService
 
     private function normalizeKodeWilayah($value): ?string
     {
-        $clean = preg_replace('/\D+/', '', (string)$value);
+        $clean = preg_replace('/\D+/', '', (string) $value);
+
         return $clean ? str_pad(substr($clean, 0, 3), 3, '0', STR_PAD_LEFT) : null;
     }
 
@@ -539,15 +590,19 @@ class ImportService
     {
         $rwKode = $this->normalizeKodeWilayah($rwRaw);
         $rtKode = $this->normalizeKodeWilayah($rtRaw);
-        
+
         $rw = $rwKode ? Rw::where('kode', $rwKode)->first() : Rw::where('nama', 'like', "%{$rwRaw}%")->first();
         if ($rw) {
             $rt = $rtKode ? Rt::where('kode', $rtKode)->where('rw_id', $rw->id)->first() : Rt::where('nama', 'like', "%{$rtRaw}%")->where('rw_id', $rw->id)->first();
-            if ($rt) return $this->formatResolveResult($rw, $rt);
+            if ($rt) {
+                return $this->formatResolveResult($rw, $rt);
+            }
         }
 
         $rtGlobal = $rtKode ? Rt::with('rw')->where('kode', $rtKode)->first() : Rt::with('rw')->where('nama', 'like', "%{$rtRaw}%")->first();
-        if ($rtGlobal) return $this->formatResolveResult($rtGlobal->rw, $rtGlobal, "RT '{$rtRaw}' terdeteksi di RW {$rtGlobal->rw->kode}");
+        if ($rtGlobal) {
+            return $this->formatResolveResult($rtGlobal->rw, $rtGlobal, "RT '{$rtRaw}' terdeteksi di RW {$rtGlobal->rw->kode}");
+        }
 
         return ['status' => 'conflict', 'reason' => "Wilayah Baru: RT '{$rtRaw}' / RW '{$rwRaw}' belum terdaftar."];
     }
@@ -562,51 +617,62 @@ class ImportService
             'rw_kode' => $rw->kode,
             'rt_kode' => $rt->kode,
             'dusun_nama' => optional($rt->dusun)->nama,
-            'warning' => $warning
+            'warning' => $warning,
         ];
     }
 
     private function mapJenisKelaminSimple(string $value): string
     {
         $v = strtoupper(trim($value));
-        if (in_array($v, ['P', 'PEREMPUAN', 'FEMALE', 'WANITA', 'PR'])) return 'PEREMPUAN';
+        if (in_array($v, ['P', 'PEREMPUAN', 'FEMALE', 'WANITA', 'PR'])) {
+            return 'PEREMPUAN';
+        }
+
         return 'LAKI-LAKI';
     }
 
     private function parseDateSimple(string $value): ?string
     {
         $value = trim($value);
-        if ($value === '' || $value === '-') return null;
+        if ($value === '' || $value === '-') {
+            return null;
+        }
         try {
             if (is_numeric($value)) {
-                $excelDate = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($value);
+                $excelDate = Date::excelToDateTimeObject($value);
+
                 return $excelDate->format('Y-m-d');
             }
-            if (strpos($value, '/') !== false) return \Carbon\Carbon::createFromFormat('d/m/Y', $value)->format('Y-m-d');
-            return \Carbon\Carbon::parse($value)->format('Y-m-d');
-        } catch (\Throwable $e) { return null; }
+            if (strpos($value, '/') !== false) {
+                return Carbon::createFromFormat('d/m/Y', $value)->format('Y-m-d');
+            }
+
+            return Carbon::parse($value)->format('Y-m-d');
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     private function buildIssueRow(string $batchId, string $sourceFile, string $issueType, string $reason, int $rowNumber, string $nik, string $nama, string $nkk, string $rwRaw, string $rtRaw, string $dusunRaw, string $now, array $assocRow = []): array
     {
         return [
-            'batch_id'    => $batchId,
+            'batch_id' => $batchId,
             'source_file' => $sourceFile,
-            'sheet_name'  => 'Sheet1',
-            'row_number'  => $rowNumber,
-            'nik'         => $nik ?: null,
-            'nama'        => $nama ?: null,
-            'nkk'         => $nkk ?: null,
-            'rw_raw'      => $rwRaw ?: null,
-            'rt_raw'      => $rtRaw ?: null,
-            'dusun_raw'   => $dusunRaw ?: null,
-            'reason'      => $reason,
-            'issue_type'  => $issueType,
-            'status'      => 'pending',
-            'meta'        => json_encode([]),
+            'sheet_name' => 'Sheet1',
+            'row_number' => $rowNumber,
+            'nik' => $nik ?: null,
+            'nama' => $nama ?: null,
+            'nkk' => $nkk ?: null,
+            'rw_raw' => $rwRaw ?: null,
+            'rt_raw' => $rtRaw ?: null,
+            'dusun_raw' => $dusunRaw ?: null,
+            'reason' => $reason,
+            'issue_type' => $issueType,
+            'status' => 'pending',
+            'meta' => json_encode([]),
             'payload_raw' => json_encode($assocRow),
-            'created_at'  => $now,
-            'updated_at'  => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
         ];
     }
 
@@ -617,6 +683,7 @@ class ImportService
             'islam' => 'Islam', 'kristen' => 'Kristen', 'katolik' => 'Katolik',
             'hindu' => 'Hindu', 'buddha' => 'Buddha', 'khonghucu' => 'Khonghucu', 'konghucu' => 'Khonghucu',
         ];
+
         return $agamaMap[$value] ?? 'Islam';
     }
 
@@ -627,6 +694,7 @@ class ImportService
             'belum kawin' => 'Belum Kawin', 'kawin' => 'Kawin',
             'cerai hidup' => 'Cerai Hidup', 'cerai mati' => 'Cerai Mati',
         ];
+
         return $statusMap[$value] ?? 'Belum Kawin';
     }
 
@@ -638,6 +706,7 @@ class ImportService
             'menantu' => 'Menantu', 'cucu' => 'Cucu', 'orang tua' => 'Orang Tua',
             'mertua' => 'Mertua', 'famili lain' => 'Famili Lain', 'pembantu' => 'Pembantu', 'lainnya' => 'Lainnya',
         ];
+
         return $kedudukanMap[$value] ?? 'Anak';
     }
 
@@ -650,6 +719,7 @@ class ImportService
             'diploma i/ii' => 'Diploma I/II', 'akademi/diploma iii/s.muda' => 'Akademi/Diploma III/S.Muda',
             'diploma iv/strata i' => 'Diploma IV/Strata I', 'strata ii' => 'Strata II', 'strata iii' => 'Strata III',
         ];
+
         return $pendidikanMap[$value] ?? 'Tidak/Belum Sekolah';
     }
 }

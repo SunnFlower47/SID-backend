@@ -57,6 +57,13 @@ export default function Show({ auth, suratPengajuan, statusList, suratType, bsre
                             external: true,
                             variant: 'white'
                         } : null,
+                        p.file_balasan_admin ? {
+                            label: 'UNDUH BALASAN',
+                            icon: Download,
+                            href: route('admin.surat-pengajuan.balasan', p.id),
+                            external: true,
+                            variant: 'white'
+                        } : null,
                         (!p.is_tte) ? {
                             label: 'EDIT DATA',
                             icon: Edit,

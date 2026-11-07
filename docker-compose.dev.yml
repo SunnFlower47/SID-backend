@@ -7,7 +7,7 @@ services:
             MYSQL_ROOT_PASSWORD: '${DB_PASSWORD}'
             MYSQL_ROOT_HOST: '%'
             MYSQL_DATABASE: '${DB_DATABASE}'
-            MYSQL_USER: '${DB_USERNAME}'
+            MYSQL_USER: '${DB_USER:-cibatu}'
             MYSQL_PASSWORD: '${DB_PASSWORD}'
             MYSQL_ALLOW_EMPTY_PASSWORD: 1
         volumes:
@@ -32,17 +32,21 @@ services:
         networks:
             - dev-network
 
-    minio:
-        image: 'minio/minio:latest'
+    seaweedfs:
+        image: 'chrislusf/seaweedfs:3.79'
         ports:
-            - '${FORWARD_MINIO_PORT:-9000}:9000'            # S3 API (Laravel connect ke sini)
-            - '${FORWARD_MINIO_DASHBOARD_PORT:-8900}:8900'  # Web UI (buka di browser)
-        environment:
-            MINIO_ROOT_USER: '${MINIO_ROOT_USER:-desadmin}'
-            MINIO_ROOT_PASSWORD: '${MINIO_ROOT_PASSWORD:-desadmin123}'
+            - '127.0.0.1:${FORWARD_SEAWEEDFS_S3_PORT:-8333}:8333'
+            - '127.0.0.1:${FORWARD_SEAWEEDFS_MASTER_PORT:-9333}:9333'
+        command: server -dir=/data -s3 -filer -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
         volumes:
-            - 'sistem-desa-cibatu_sail-minio:/data'
-        command: server /data --console-address ":8900"
+            - 'sistem-desa-cibatu_sail-seaweedfs:/data'
+            - './docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro'
+        healthcheck:
+            test: ['CMD', 'wget', '-q', '-O', '-', 'http://127.0.0.1:9333/cluster/status']
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 10s
         networks:
             - dev-network
 
@@ -55,5 +59,5 @@ volumes:
         external: true
     sistem-desa-cibatu_sail-redis:
         external: true
-    sistem-desa-cibatu_sail-minio:
+    sistem-desa-cibatu_sail-seaweedfs:
         driver: local
