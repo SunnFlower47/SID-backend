@@ -45,3 +45,14 @@ Dokumen ini mencatat seluruh perubahan pada branch `fix/security-phase-1`.
 - Dampak/risiko: Pengguna dengan hak akses viewer atau staf biasa tidak bisa lagi menghapus surat, merestore database, atau menghapus log audit.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Jalankan `php artisan migrate` di server produksi saat deployment agar permission granular terpasang.
+
+---
+
+## [23:50] security — Pengamanan prosedur restore database & validasi integritas backup zip
+- Ringkasan: Menambahkan validasi integritas berkas backup zip sebelum diekstrak (memastikan arsip valid dan memuat berkas SQL), mencegah eksploitasi path traversal pada nama berkas backup, dan secara otomatis membuat snapshot backup cadangan database terbaru (`pre_restore_safety_*`) sebelum proses penulisan/DROP TABLE database dilakukan. Apabila pembuatan backup pengaman gagal, operasi restore langsung dibatalkan demi keamanan data.
+- File: `app/Services/System/BackupService.php`, `tests/Feature/BackupSafetyTest.php`
+- Commit: `d49eaa6`
+- Test: `php artisan test --filter=BackupSafetyTest` (5 passed, 9 assertions)
+- Dampak/risiko: Prosedur restore kini aman dari kegagalan parsial; jika berkas zip rusak atau backup pengaman gagal, data produksi yang ada tetap utuh.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
