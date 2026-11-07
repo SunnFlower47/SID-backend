@@ -3,15 +3,19 @@
 namespace App\Http\Controllers\Tenant\Kependudukan;
 
 use App\Http\Controllers\Controller;
-
+use App\Http\Requests\Mutasi\StoreMutasiRequest;
+use App\Models\DesaSetting;
+use App\Models\KartuKeluarga;
 use App\Models\Mutasi;
 use App\Models\Penduduk;
-use App\Models\DesaSetting;
+use App\Models\SuratPengajuan;
+use App\Services\Kependudukan\MutasiService;
+use App\Services\Kependudukan\VillageStatisticsService;
+use App\Services\Pelayanan\SuratPengajuanService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
-use App\Services\Kependudukan\MutasiService;
 use Inertia\Inertia;
 
 class MutasiController extends Controller
@@ -30,7 +34,7 @@ class MutasiController extends Controller
     {
         Gate::authorize('mutasi.view');
 
-        $query = Mutasi::with(['penduduk' => function($q) {
+        $query = Mutasi::with(['penduduk' => function ($q) {
             $q->withTrashed();
         }]);
 
@@ -39,7 +43,7 @@ class MutasiController extends Controller
             $query->where(function ($main) use ($search) {
                 $main->whereHas('penduduk', function ($q) use ($search) {
                     $q->where('nama', 'like', "%{$search}%")
-                      ->orWhere('nik', 'like', "%{$search}%");
+                        ->orWhere('nik', 'like', "%{$search}%");
                 })->orWhere('alasan', 'like', "%{$search}%");
             });
         }
@@ -56,9 +60,9 @@ class MutasiController extends Controller
 
         // Optimization: Use once() to avoid redundant service calls in deferred props
         return Inertia::render('Tenant/Mutasi/Index', [
-            'mutasis' => Inertia::defer(fn() => $mutasis),
+            'mutasis' => Inertia::defer(fn () => $mutasis),
             'filters' => $request->only(['search', 'jenis_mutasi', 'kategori_mutasi']),
-            'stats' => Inertia::defer(fn() => once(fn() => app(\App\Services\Kependudukan\VillageStatisticsService::class)->getDashboardStats())['mutasi'])
+            'stats' => Inertia::defer(fn () => once(fn () => app(VillageStatisticsService::class)->getDashboardStats())['mutasi']),
         ]);
     }
 
@@ -70,14 +74,14 @@ class MutasiController extends Controller
         Gate::authorize('mutasi.create');
 
         return Inertia::render('Tenant/Mutasi/Create', [
-            'wilayahTree' => $this->mutasiService->getWilayahTree()
+            'wilayahTree' => $this->mutasiService->getWilayahTree(),
         ]);
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(\App\Http\Requests\Mutasi\StoreMutasiRequest $request)
+    public function store(StoreMutasiRequest $request)
     {
         Gate::authorize('mutasi.create');
 
@@ -134,11 +138,11 @@ class MutasiController extends Controller
                     break;
             }
 
-            if (($request->ajax() || $request->wantsJson()) && !$request->header('X-Inertia')) {
+            if (($request->ajax() || $request->wantsJson()) && ! $request->header('X-Inertia')) {
                 return response()->json([
                     'success' => true,
                     'message' => $message,
-                    'redirect' => route('mutasi.data.index')
+                    'redirect' => route('mutasi.data.index'),
                 ]);
             }
 
@@ -148,19 +152,18 @@ class MutasiController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
-            if (($request->ajax() || $request->wantsJson()) && !$request->header('X-Inertia')) {
+            if (($request->ajax() || $request->wantsJson()) && ! $request->header('X-Inertia')) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Error: ' . $e->getMessage()
+                    'message' => 'Error: '.$e->getMessage(),
                 ], 422);
             }
 
             return redirect()->back()
-                ->with('error', 'Error: ' . $e->getMessage())
+                ->with('error', 'Error: '.$e->getMessage())
                 ->withInput();
         }
     }
-
 
     /**
      * Display the specified resource.
@@ -169,11 +172,29 @@ class MutasiController extends Controller
     {
         Gate::authorize('mutasi.view', $mutasi);
 
-        $mutasi->load(['penduduk' => fn($q) => $q->withWilayah()]);
-        
-        return \Inertia\Inertia::render('Tenant/Mutasi/Show', [
-            'mutasi' => $mutasi
+        $mutasi->load(['penduduk' => fn ($q) => $q->withWilayah()]);
+
+        return Inertia::render('Tenant/Mutasi/Show', [
+            'mutasi' => $mutasi,
         ]);
+    }
+
+    /**
+     * Download or view scanned supporting document securely from private disk.
+     */
+    public function downloadDokumen(Mutasi $mutasi)
+    {
+        Gate::authorize('mutasi.view', $mutasi);
+
+        if (! $mutasi->dokumen_pendukung) {
+            abort(404, 'Dokumen pendukung tidak ditemukan.');
+        }
+
+        if (! Storage::disk('local')->exists($mutasi->dokumen_pendukung)) {
+            abort(404, 'Berkas dokumen fisik tidak ditemukan di penyimpanan privat.');
+        }
+
+        return Storage::disk('local')->response($mutasi->dokumen_pendukung);
     }
 
     /**
@@ -183,10 +204,10 @@ class MutasiController extends Controller
     {
         Gate::authorize('mutasi.edit');
 
-        return \Inertia\Inertia::render('Tenant/Mutasi/Edit', [
-            'mutasi' => $mutasi->load(['penduduk' => fn($q) => $q->withWilayah()]),
+        return Inertia::render('Tenant/Mutasi/Edit', [
+            'mutasi' => $mutasi->load(['penduduk' => fn ($q) => $q->withWilayah()]),
             'masterRwOptions' => $this->mutasiService->getMasterRwOptions(),
-            'wilayahTree' => $this->mutasiService->getWilayahTree()
+            'wilayahTree' => $this->mutasiService->getWilayahTree(),
         ]);
     }
 
@@ -242,9 +263,10 @@ class MutasiController extends Controller
 
         try {
             $this->mutasiService->updateMutasi($mutasi, $validated, $request->file('dokumen_pendukung'));
+
             return redirect()->route('mutasi.data.index')->with('success', 'Data berhasil diperbarui.');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Gagal memperbarui data: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal memperbarui data: '.$e->getMessage());
         }
     }
 
@@ -255,30 +277,33 @@ class MutasiController extends Controller
     {
         Gate::authorize('mutasi.cancel', $mutasi);
 
-        $wantsJson = ($request->expectsJson() || $request->wantsJson() || $request->ajax()) && !$request->header('X-Inertia');
+        $wantsJson = ($request->expectsJson() || $request->wantsJson() || $request->ajax()) && ! $request->header('X-Inertia');
 
         try {
             $this->mutasiService->cancelMutasi($mutasi);
+
             return $wantsJson
                 ? response()->json(['success' => true, 'message' => 'Mutasi berhasil dibatalkan.'])
                 : redirect()->route('mutasi.data.index')->with('success', 'Mutasi berhasil dibatalkan.');
         } catch (\Exception $e) {
-            $message = 'Gagal membatalkan mutasi: ' . $e->getMessage();
+            $message = 'Gagal membatalkan mutasi: '.$e->getMessage();
+
             return $wantsJson
                 ? response()->json(['success' => false, 'message' => $message], 422)
                 : redirect()->route('mutasi.data.index')->with('error', $message);
         }
     }
-    
+
     // Search helper methods
-    public function searchKK(Request $request) {
+    public function searchKK(Request $request)
+    {
         $search = $request->get('query');
-        $kks = \App\Models\KartuKeluarga::withWilayah()
-                ->where(function($q) use ($search) {
-                    $q->where('nkk', 'like', "%{$search}%")
-                      ->orWhere('nama_kepala_keluarga', 'like', "%{$search}%");
-                })
-                ->limit(10)->get();
+        $kks = KartuKeluarga::withWilayah()
+            ->where(function ($q) use ($search) {
+                $q->where('nkk', 'like', "%{$search}%")
+                    ->orWhere('nama_kepala_keluarga', 'like', "%{$search}%");
+            })
+            ->limit(10)->get();
 
         $result = $kks->map(function ($kk) {
             return [
@@ -296,40 +321,43 @@ class MutasiController extends Controller
                 'jumlah_anggota' => $kk->anggota_aktif,
             ];
         })->values();
-        
+
         return response()->json($result);
     }
 
-    public function searchPenduduk(Request $request) {
+    public function searchPenduduk(Request $request)
+    {
         $search = $request->get('query');
         $penduduks = Penduduk::withWilayah()
-                ->select('id', 'nik', 'nama', 'kartu_keluarga_id', 'agama', 'jenis_kelamin', 'tanggal_lahir')
-                ->where(function($q) use ($search) {
-                    $q->where('nik', 'like', "%{$search}%")
-                      ->orWhere('nama', 'like', "%{$search}%");
-                })
-                ->limit(10)->get()
-                ->map(function($p) {
-                    $p->rt_label = optional($p->rtMaster)->kode;
-                    $p->rw_label = optional($p->rwMaster)->kode;
-                    $p->dusun_label = optional($p->dusunMaster)->nama;
-                    // Ensure address is also from source of truth
-                    $p->alamat = $p->alamat; 
-                    return $p;
-                });
+            ->select('id', 'nik', 'nama', 'kartu_keluarga_id', 'agama', 'jenis_kelamin', 'tanggal_lahir')
+            ->where(function ($q) use ($search) {
+                $q->where('nik', 'like', "%{$search}%")
+                    ->orWhere('nama', 'like', "%{$search}%");
+            })
+            ->limit(10)->get()
+            ->map(function ($p) {
+                $p->rt_label = optional($p->rtMaster)->kode;
+                $p->rw_label = optional($p->rwMaster)->kode;
+                $p->dusun_label = optional($p->dusunMaster)->nama;
+                // Ensure address is also from source of truth
+                $p->alamat = $p->alamat;
+
+                return $p;
+            });
 
         return response()->json($penduduks);
     }
-    
-    public function checkNKKExists(Request $request) {
+
+    public function checkNKKExists(Request $request)
+    {
         $nkk = $request->get('nkk');
 
-        if (!$nkk) {
+        if (! $nkk) {
             return response()->json(['exists' => false, 'data' => null]);
         }
 
         // 1. Search in Source of Truth (kartu_keluargas table)
-        $kk = \App\Models\KartuKeluarga::where('nkk', $nkk)->first();
+        $kk = KartuKeluarga::where('nkk', $nkk)->first();
 
         if ($kk) {
             return response()->json([
@@ -344,19 +372,19 @@ class MutasiController extends Controller
                     'rt' => $kk->rt_label,
                     'rw' => $kk->rw_label,
                     'dusun' => $kk->dusun_label,
-                ]
+                ],
             ]);
         }
 
         // 2. Fallback to Penduduk table (Legacy/Search mode)
         $pendudukKK = Penduduk::withWilayah()
-            ->whereHas('kartuKeluarga', function($q) use ($nkk) {
+            ->whereHas('kartuKeluarga', function ($q) use ($nkk) {
                 $q->where('nkk', $nkk);
             })
             ->whereIn('kedudukan_keluarga', ['KEPALA KELUARGA', 'Kepala Keluarga', 'kepala keluarga'])
             ->first();
 
-        if (!$pendudukKK) {
+        if (! $pendudukKK) {
             return response()->json(['exists' => false, 'data' => null]);
         }
 
@@ -372,23 +400,25 @@ class MutasiController extends Controller
                 'rt' => $pendudukKK->rt_label,
                 'rw' => $pendudukKK->rw_label,
                 'dusun' => $pendudukKK->dusun_label,
-            ]
+            ],
         ]);
     }
-    
+
     public function undo(Request $request, Mutasi $mutasi)
     {
         Gate::authorize('mutasi.undo', $mutasi);
 
-        $wantsJson = ($request->expectsJson() || $request->wantsJson() || $request->ajax()) && !$request->header('X-Inertia');
+        $wantsJson = ($request->expectsJson() || $request->wantsJson() || $request->ajax()) && ! $request->header('X-Inertia');
 
         try {
             $this->mutasiService->undoMutasi($mutasi);
+
             return $wantsJson
                 ? response()->json(['success' => true, 'message' => 'Undo mutasi berhasil.'])
                 : redirect()->route('mutasi.data.index')->with('success', 'Undo mutasi berhasil.');
         } catch (\Exception $e) {
-            $message = 'Gagal undo mutasi: ' . $e->getMessage();
+            $message = 'Gagal undo mutasi: '.$e->getMessage();
+
             return $wantsJson
                 ? response()->json(['success' => false, 'message' => $message], 500)
                 : redirect()->route('mutasi.data.index')->with('error', $message);
@@ -405,26 +435,27 @@ class MutasiController extends Controller
 
         // Cari surat pengajuan yang digenerate otomatis dari mutasi ini
         $suratId = $mutasi->detail_tambahan['surat_pengajuan_id'] ?? null;
-        if (!$suratId) {
+        if (! $suratId) {
             return redirect()->back()->with('error', 'Surat kematian belum digenerate atau tidak ditemukan.');
         }
 
-        $suratPengajuan = \App\Models\SuratPengajuan::find($suratId);
-        if (!$suratPengajuan) {
+        $suratPengajuan = SuratPengajuan::find($suratId);
+        if (! $suratPengajuan) {
             return redirect()->back()->with('error', 'Data surat kematian tidak ditemukan di menu Layanan Surat.');
         }
 
         try {
-            $suratService = app(\App\Services\Pelayanan\SuratPengajuanService::class);
+            $suratService = app(SuratPengajuanService::class);
+
             return $suratService->generateDocument($suratPengajuan);
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Gagal mencetak surat: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal mencetak surat: '.$e->getMessage());
         }
     }
 
     private function generateNomorSuratKematian()
     {
-        return \App\Models\DesaSetting::generateNomorSurat('kematian');
+        return DesaSetting::generateNomorSurat('kematian');
     }
 
     public function getAnggotaKeluarga(Request $request)
@@ -432,12 +463,14 @@ class MutasiController extends Controller
         $nkk = $request->query('nkk');
         $excludeId = $request->query('exclude_id');
 
-        if (!$nkk) {
+        if (! $nkk) {
             return response()->json([]);
         }
 
-        $kk = \App\Models\KartuKeluarga::where('nkk', $nkk)->first();
-        if (!$kk) return response()->json([]);
+        $kk = KartuKeluarga::where('nkk', $nkk)->first();
+        if (! $kk) {
+            return response()->json([]);
+        }
 
         $anggota = Penduduk::where('kartu_keluarga_id', $kk->id)
             ->when($excludeId, function ($query, $excludeId) {

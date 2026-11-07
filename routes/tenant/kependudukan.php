@@ -1,10 +1,14 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Tenant\Kependudukan\PendudukController;
-use App\Http\Controllers\Tenant\Kependudukan\MutasiController;
 use App\Http\Controllers\Tenant\Kependudukan\KartuKeluargaController;
+use App\Http\Controllers\Tenant\Kependudukan\MutasiController;
+use App\Http\Controllers\Tenant\Kependudukan\PendudukController;
 use App\Http\Controllers\Tenant\Kependudukan\PendudukDomisiliController;
+use App\Models\Dusun;
+use App\Models\Rt;
+use App\Models\Rw;
+use App\Services\Kependudukan\MutasiService;
+use Illuminate\Support\Facades\Route;
 
 // MODULE 1: Kependudukan
 Route::middleware([])->group(function () {
@@ -12,12 +16,13 @@ Route::middleware([])->group(function () {
     Route::prefix('penduduk')->name('penduduk.')->controller(PendudukController::class)->group(function () {
         Route::get('/export/excel', 'exportExcel')->name('export.excel');
         Route::get('/export-dinamis', function () {
-            $mutasiService = app(\App\Services\Kependudukan\MutasiService::class);
+            $mutasiService = app(MutasiService::class);
+
             return inertia('Tenant/Penduduk/ExportDinamis', [
                 'wilayahTree' => $mutasiService->getWilayahTree(),
-                'rtList'    => \App\Models\Rt::orderBy('kode')->get(),
-                'rwList'    => \App\Models\Rw::orderBy('kode')->get(),
-                'dusunList' => \App\Models\Dusun::orderBy('nama')->get(),
+                'rtList' => Rt::orderBy('kode')->get(),
+                'rwList' => Rw::orderBy('kode')->get(),
+                'dusunList' => Dusun::orderBy('nama')->get(),
             ]);
         })->name('export-dinamis.index');
         Route::get('/check-nik', 'checkNIKExists')->name('check-nik');
@@ -37,6 +42,7 @@ Route::middleware([])->group(function () {
         Route::post('/undo/{mutasi}', 'undo')->name('undo');
         Route::delete('/cancel/{mutasi}', 'cancel')->name('cancel');
         Route::get('/{mutasi}/print-kematian', 'printSuratKematian')->name('print-kematian');
+        Route::get('/{mutasi}/dokumen', 'downloadDokumen')->name('dokumen');
 
         Route::resource('data', MutasiController::class)
             ->parameters(['data' => 'mutasi'])

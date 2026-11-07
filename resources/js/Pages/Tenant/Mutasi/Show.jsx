@@ -341,7 +341,7 @@ export default function Show({ auth, mutasi }) {
                                         </div>
                                     </div>
                                     <a 
-                                        href={`/storage/${mutasi.dokumen_pendukung}`}
+                                        href={route('mutasi.dokumen', mutasi.id)}
                                         target="_blank"
                                         rel="noreferrer"
                                         className="w-full sm:w-auto px-10 py-4 bg-white border border-gray-200 rounded-[20px] text-[10px] font-black text-gray-600 hover:text-blue-600 hover:border-blue-200 transition-all shadow-md active:scale-95 uppercase tracking-widest text-center"

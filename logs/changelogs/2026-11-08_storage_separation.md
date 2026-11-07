@@ -79,8 +79,19 @@ Dokumen ini mencatat seluruh perbaikan bertahap pada branch `chore/storage-separ
 ## [00:57] feat — Kunci bukti kuitansi APBDes ke disk private dengan nama UUID dan unduhan terotorisasi
 - Ringkasan: Mengunci penyimpanan berkas bukti pengeluaran APBDes pada `AnggaranService` ke disk privat `'local'` dengan penamaan UUID acak, membersihkan fallback disk publik/s3 pada controller `AnggaranController::downloadBukti`, menegakkan otorisasi `Gate::authorize('anggaran.view')`, serta menambahkan test feature pengujian izin unduh kuitansi kas desa.
 - File: `app/Services/Keuangan/AnggaranService.php`, `app/Http/Controllers/Tenant/Keuangan/AnggaranController.php`, `tests/Feature/Storage/KuitansiAnggaranStorageTest.php`
-- Commit: `162f4c7`
+- Commit: `845797b`
 - Test: `php artisan test --filter=KuitansiAnggaranStorageTest` (4 passed)
 - Dampak/risiko: Berkas sensitif keuangan desa (nota/kuitansi kas) terlindungi secara ketat di disk lokal dan hanya dapat diakses staf dengan izin `anggaran.view`.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
+
+---
+
+## [01:00] feat — Kunci dokumen mutasi kependudukan ke disk private dengan nama UUID dan unduhan terotorisasi
+- Ringkasan: Mengunci penyimpanan berkas pindaian dokumen pendukung mutasi kependudukan (`dokumen_pendukung`) pada `MutasiService` ke disk privat `'local'` dengan penamaan UUID acak, menyediakan endpoint unduh terotorisasi `GET /mutasi/{mutasi}/dokumen` dengan otorisasi `Gate::authorize('mutasi.view', $mutasi)`, memperbarui tautan unduhan pada frontend `Show.jsx`, dan menambahkan test feature otorisasi pengunduhan serta upload dokumen mutasi.
+- File: `app/Services/Kependudukan/MutasiService.php`, `app/Http/Controllers/Tenant/Kependudukan/MutasiController.php`, `routes/tenant/kependudukan.php`, `resources/js/Pages/Tenant/Mutasi/Show.jsx`, `tests/Feature/Storage/MutasiStorageTest.php`
+- Commit: `2c92b34`
+- Test: `php artisan test --filter=MutasiStorageTest` (4 passed)
+- Dampak/risiko: Berkas kependudukan sensitif (akta lahir, surat pindah, surat nikah/cerai) tidak lagi diakses via URL publik `/storage/`, akses terkontrol oleh permission `mutasi.view`.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.
