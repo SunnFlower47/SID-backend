@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Tenant\Sekretariat;
 
 use App\Http\Controllers\Controller;
-use App\Models\KeputusanKades;
 use App\Http\Requests\Sekretariat\KeputusanKadesRequest;
+use App\Models\KeputusanKades;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Inertia\Inertia;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
 
 class KeputusanKadesController extends Controller
 {
@@ -24,9 +25,9 @@ class KeputusanKadesController extends Controller
             ->orderBy('tanggal_ditetapkan', 'desc');
 
         if ($request->has('search') && $request->search != '') {
-            $query->where(function($q) use ($request) {
+            $query->where(function ($q) use ($request) {
                 $q->where('nomor_keputusan', 'like', "%{$request->search}%")
-                  ->orWhere('judul_keputusan', 'like', "%{$request->search}%");
+                    ->orWhere('judul_keputusan', 'like', "%{$request->search}%");
             });
         }
 
@@ -34,7 +35,7 @@ class KeputusanKadesController extends Controller
 
         return Inertia::render('Tenant/Sekretariat/KeputusanKades/Index', [
             'keputusan_kades' => $keputusan_kades,
-            'filters' => $request->only(['search'])
+            'filters' => $request->only(['search']),
         ]);
     }
 
@@ -46,8 +47,8 @@ class KeputusanKadesController extends Controller
         Gate::authorize('keputusan_kades.create');
 
         return Inertia::render('Tenant/Sekretariat/KeputusanKades/Form', [
-            'keputusan' => new KeputusanKades(),
-            'is_edit' => false
+            'keputusan' => new KeputusanKades,
+            'is_edit' => false,
         ]);
     }
 
@@ -62,7 +63,10 @@ class KeputusanKadesController extends Controller
         $data['author_id'] = auth()->id();
 
         if ($request->hasFile('file_dokumen')) {
-            $data['file_dokumen'] = $request->file('file_dokumen')->store('sekretariat/keputusan_kades');
+            $file = $request->file('file_dokumen');
+            $ext = $file->getClientOriginalExtension() ?: 'pdf';
+            $filename = (string) Str::uuid().'.'.$ext;
+            $data['file_dokumen'] = $file->storeAs('sekretariat/keputusan_kades', $filename, 'local');
         }
 
         KeputusanKades::create($data);
@@ -82,7 +86,7 @@ class KeputusanKadesController extends Controller
 
         return Inertia::render('Tenant/Sekretariat/KeputusanKades/Form', [
             'keputusan' => $keputusan,
-            'is_edit' => true
+            'is_edit' => true,
         ]);
     }
 
@@ -98,10 +102,13 @@ class KeputusanKadesController extends Controller
 
         if ($request->hasFile('file_dokumen')) {
             // Delete old file if exists
-            if ($keputusan->file_dokumen) {
-                \App\Helpers\StorageHelper::deleteFile($keputusan->file_dokumen);
+            if ($keputusan->file_dokumen && Storage::disk('local')->exists($keputusan->file_dokumen)) {
+                Storage::disk('local')->delete($keputusan->file_dokumen);
             }
-            $data['file_dokumen'] = $request->file('file_dokumen')->store('sekretariat/keputusan_kades');
+            $file = $request->file('file_dokumen');
+            $ext = $file->getClientOriginalExtension() ?: 'pdf';
+            $filename = (string) Str::uuid().'.'.$ext;
+            $data['file_dokumen'] = $file->storeAs('sekretariat/keputusan_kades', $filename, 'local');
         }
 
         $keputusan->update($data);
@@ -118,12 +125,34 @@ class KeputusanKadesController extends Controller
         Gate::authorize('keputusan_kades.delete');
 
         $keputusan = KeputusanKades::findOrFail($id);
-        
+
         // Soft delete will keep the file, if we want to physically delete the file we can do it here,
         // but typically soft delete keeps files. We will just delete the record.
         $keputusan->delete();
 
         return redirect()->route('sekretariat.keputusan-kades.index')
             ->with('success', 'Keputusan Kepala Desa berhasil dihapus.');
+    }
+
+    /**
+     * Download or view SK Kades document securely from private disk.
+     */
+    public function downloadDokumen($id)
+    {
+        Gate::authorize('keputusan_kades.view');
+
+        $keputusan = KeputusanKades::findOrFail($id);
+        if (! $keputusan->file_dokumen) {
+            abort(404, 'Dokumen keputusan kepala desa tidak ditemukan.');
+        }
+
+        if (! Storage::disk('local')->exists($keputusan->file_dokumen)) {
+            abort(404, 'Berkas fisik dokumen tidak ditemukan di penyimpanan privat.');
+        }
+
+        return Storage::disk('local')->response(
+            $keputusan->file_dokumen,
+            basename($keputusan->file_dokumen)
+        );
     }
 }

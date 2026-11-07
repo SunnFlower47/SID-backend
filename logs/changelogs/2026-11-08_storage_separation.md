@@ -90,8 +90,19 @@ Dokumen ini mencatat seluruh perbaikan bertahap pada branch `chore/storage-separ
 ## [01:00] feat — Kunci dokumen mutasi kependudukan ke disk private dengan nama UUID dan unduhan terotorisasi
 - Ringkasan: Mengunci penyimpanan berkas pindaian dokumen pendukung mutasi kependudukan (`dokumen_pendukung`) pada `MutasiService` ke disk privat `'local'` dengan penamaan UUID acak, menyediakan endpoint unduh terotorisasi `GET /mutasi/{mutasi}/dokumen` dengan otorisasi `Gate::authorize('mutasi.view', $mutasi)`, memperbarui tautan unduhan pada frontend `Show.jsx`, dan menambahkan test feature otorisasi pengunduhan serta upload dokumen mutasi.
 - File: `app/Services/Kependudukan/MutasiService.php`, `app/Http/Controllers/Tenant/Kependudukan/MutasiController.php`, `routes/tenant/kependudukan.php`, `resources/js/Pages/Tenant/Mutasi/Show.jsx`, `tests/Feature/Storage/MutasiStorageTest.php`
-- Commit: `2c92b34`
+- Commit: `147e402`
 - Test: `php artisan test --filter=MutasiStorageTest` (4 passed)
 - Dampak/risiko: Berkas kependudukan sensitif (akta lahir, surat pindah, surat nikah/cerai) tidak lagi diakses via URL publik `/storage/`, akses terkontrol oleh permission `mutasi.view`.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
+
+---
+
+## [01:02] feat — Kunci dokumen SK Kepala Desa ke disk private dengan nama UUID dan unduhan terotorisasi
+- Ringkasan: Mengunci penyimpanan berkas SK Kepala Desa (`sekretariat/keputusan_kades`) ke disk privat `'local'` dengan penamaan UUID acak, membuat endpoint unduh terotorisasi `GET /sekretariat/keputusan-kades/{id}/download` dengan `Gate::authorize('keputusan_kades.view')`, memperbarui tautan unduh tabel `Index.jsx`, dan menambahkan test feature pengujian otorisasi unduhan dan upload SK Kades.
+- File: `app/Http/Controllers/Tenant/Sekretariat/KeputusanKadesController.php`, `routes/tenant/sekretariat.php`, `resources/js/Pages/Tenant/Sekretariat/KeputusanKades/Index.jsx`, `tests/Feature/Storage/KeputusanKadesStorageTest.php`
+- Commit: `9e76642`
+- Test: `php artisan test --filter=KeputusanKadesStorageTest` (4 passed)
+- Dampak/risiko: Berkas SK Kepala Desa tersimpan di disk lokal tanpa eksposur URL publik langsung; unduhan hanya dapat diakses staf berizin.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.
