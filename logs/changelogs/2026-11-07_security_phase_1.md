@@ -100,3 +100,25 @@ Dokumen ini mencatat seluruh perubahan pada branch `fix/security-phase-1`.
 - Dampak/risiko: Menutup celah keamanan XSS, Prototype Pollution, dan Arbitrary File Disclosure pada pustaka aset frontend.
 - Rollback: `git checkout HEAD~1 package-lock.json`
 - Tindakan manual: Jalankan `composer update dompdf/dompdf --with-dependencies` di server produksi saat tersambung stabil ke repo Packagist.
+
+---
+
+## [01:52] security — Pembatasan izin backup.download khusus untuk Super Admin
+- Ringkasan: Memperketat penugasan hak akses pada `RolesAndPermissionsSeeder.php` dengan mengecualikan `backup.download` dari role 'Admin Desa', sehingga hak mengunduh arsip pangkalan data backup desa secara eksklusif hanya dimiliki oleh 'Super Admin' (Admin Desa hanya memiliki izin `backup.view` dan `backup.create`). Menambahkan unit feature test `BackupPermissionTest` untuk memverifikasi penegakan otorisasi HTTP 403 Forbidden bagi Admin Desa.
+- File: `database/seeders/RolesAndPermissionsSeeder.php`, `tests/Feature/BackupPermissionTest.php`
+- Commit: `67a292e`
+- Test: `php artisan test --filter=BackupPermissionTest` (3 passed, 11 assertions)
+- Dampak/risiko: Mencegah staf level Admin Desa mengunduh raw dump database desa yang memuat seluruh PII warga Cibatu.
+- Rollback: `git revert 67a292e`
+- Tindakan manual: Jalankan `php artisan db:seed --class=RolesAndPermissionsSeeder` di server agar pembaruan permission terpasang.
+
+---
+
+## [01:54] build — Perbaikan tag image FrankenPHP dan pembuatan direktori runtime di Dockerfile.prod
+- Ringkasan: Mengoreksi tag base image Dockerfile produksi dari `dunglas/frankenphp:latest-php8.4-alpine` (yang tidak tersedia di Docker Hub) menjadi `dunglas/frankenphp:php8.4-alpine`. Menambahkan pembuatan direktori runtime yang dibutuhkan Laravel (`storage/framework/cache/data`, `sessions`, `views`, `logs`, dan `bootstrap/cache`) dengan permission www-data 775, serta menyertakan `php artisan package:discover --ansi` pada tahap build image. Pengujian kontainer berhasil berjalan hingga menyajikan halaman web Laravel Inertia.
+- File: `Dockerfile.prod`
+- Commit: `606b9be`
+- Test: `docker build -f Dockerfile.prod -t desa-cibatu-prod .` (exit 0), `docker run -d --name test-cibatu-prod -p 8088:80 ...` (berhasil melayani respon HTML Inertia)
+- Dampak/risiko: Image Docker produksi dapat di-build mandiri secara reproducible tanpa mengandalkan volume mount host.
+- Rollback: `git revert 606b9be`
+- Tindakan manual: Tidak ada.
