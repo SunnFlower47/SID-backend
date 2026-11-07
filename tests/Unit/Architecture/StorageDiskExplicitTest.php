@@ -7,19 +7,14 @@ use Tests\TestCase;
 class StorageDiskExplicitTest extends TestCase
 {
     /**
-     * Whitelist berkas/kelas yang diizinkan memanggil store() tanpa disk eksplisit
-     * karena menggunakan default disk publik (misal wrapper FileUploadService).
+     * Whitelist berkas publik spesifik yang diizinkan memanggil store() tanpa disk eksplisit
+     * karena ditujukan untuk aset publik (logo, kontak desa, dll.) pada disk default (s3 / public).
      */
     protected array $allowedPublicFiles = [
-        'app/Services/System/FileUploadService.php',
-        // Modul publik yang memang diunggah ke disk default (s3 / public)
-        'app/Http/Controllers/Tenant/Konten/BeritaController.php',
         'app/Http/Controllers/Tenant/Admin/DesaSettingsController.php',
         'app/Http/Controllers/Tenant/Admin/VillageProfileController.php',
-        'app/Http/Controllers/Tenant/Pelayanan/StrukturDesaController.php',
-        'app/Http/Controllers/Tenant/Pelayanan/FasilitasDesaController.php',
         'app/Http/Controllers/Tenant/Pelayanan/KontakDesaController.php',
-        'app/Http/Controllers/Tenant/Pelayanan/UmkmController.php',
+        'app/Services/System/FileUploadService.php',
     ];
 
     /**

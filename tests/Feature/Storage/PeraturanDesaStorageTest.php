@@ -113,6 +113,27 @@ class PeraturanDesaStorageTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_authenticated_user_without_permission_cannot_preview_draft_peraturan_desa()
+    {
+        $user = User::factory()->create(); // login, tapi tanpa permission peraturan_desa.view atau anggaran.view
+
+        $filename = 'sekretariat/peraturan_desa/test-uuid-unauthorized-draft.pdf';
+        Storage::disk('local')->put($filename, '%PDF-1.4 secret draft');
+
+        $peraturan = PeraturanDesa::create([
+            'jenis_peraturan' => 'Lainnya',
+            'tahun_anggaran' => 2026,
+            'judul' => 'Rancangan Perdes Internal',
+            'status' => 'draft',
+            'file_dokumen' => $filename,
+        ]);
+
+        $response = $this->actingAs($user)
+            ->get(route('peraturan-desa.download', $peraturan->id));
+
+        $response->assertStatus(404);
+    }
+
     public function test_store_and_upload_dokumen_stores_in_private_disk_with_uuid()
     {
         $user = User::factory()->create();

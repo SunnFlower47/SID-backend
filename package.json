@@ -22,7 +22,6 @@
     },
     "dependencies": {
         "@inertiajs/react": "^3.0.3",
-        "@tinymce/tinymce-react": "^6.3.0",
         "clsx": "^2.1.1",
         "date-fns": "^4.1.0",
         "dayjs": "^1.11.20",
@@ -40,7 +39,6 @@
         "react-quill-new": "^3.8.3",
         "recharts": "^3.8.1",
         "sweetalert2": "^11.26.24",
-        "tailwind-merge": "^3.5.0",
-        "tinymce": "^8.5.0"
+        "tailwind-merge": "^3.5.0"
     }
 }

@@ -20,7 +20,7 @@ class SeaweedFsIntegrationTest extends TestCase
         // Cek apakah SeaweedFS kontainer berjalan di port 8333
         $connection = @fsockopen('127.0.0.1', 8333, $errno, $errstr, 0.5);
         if (! is_resource($connection)) {
-            $this->markTestSkipped('SeaweedFS container is not running on 127.0.0.1:8333');
+            $this->markTestSkipped('SeaweedFS container is not running on 127.0.0.1:8333 (offline/no Docker). Integration test skipped gracefully.');
         }
         fclose($connection);
 
@@ -34,6 +34,14 @@ class SeaweedFsIntegrationTest extends TestCase
                 'secret' => 'seaweed_dev_secret_change_me',
             ],
         ]);
+
+        try {
+            if (! $this->s3Client->doesBucketExist($this->bucket)) {
+                $this->markTestSkipped("SeaweedFS S3 is reachable, but bucket '{$this->bucket}' has not been initialized. Run scripts/init-seaweedfs.bat first.");
+            }
+        } catch (\Throwable $e) {
+            $this->markTestSkipped("SeaweedFS S3 is not ready: {$e->getMessage()}");
+        }
     }
 
     public function test_authenticated_laravel_can_write_and_read_public_file_in_seaweedfs()

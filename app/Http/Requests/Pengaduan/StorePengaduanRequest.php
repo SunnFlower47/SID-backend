@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Pengaduan;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StorePengaduanRequest extends FormRequest
@@ -17,22 +18,23 @@ class StorePengaduanRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
             'nama_pelapor' => ['required', 'string', 'max:255'],
-            'nik_pelapor'  => ['nullable', 'string', 'size:16'],
-            'telepon'      => ['nullable', 'string', 'max:20'],
-            'email'        => ['nullable', 'email', 'max:255'],
-            'alamat'       => ['required', 'string', 'max:500'],
-            'kategori'     => ['required', 'string', 'in:infrastruktur,keamanan,kebersihan,administrasi,lainnya'],
-            'judul'        => ['required', 'string', 'max:255'],
-            'deskripsi'    => ['required', 'string'],
-            'lokasi'       => ['nullable', 'string', 'max:255'],
-            'foto.*'       => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif', 'max:2048'],
-            'prioritas'    => ['required', 'in:rendah,sedang,tinggi,darurat'],
+            'nik_pelapor' => ['nullable', 'string', 'size:16'],
+            'telepon' => ['nullable', 'string', 'max:20'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'alamat' => ['required', 'string', 'max:500'],
+            'kategori' => ['required', 'string', 'in:infrastruktur,keamanan,kebersihan,administrasi,lainnya'],
+            'judul' => ['required', 'string', 'max:255'],
+            'deskripsi' => ['required', 'string'],
+            'lokasi' => ['nullable', 'string', 'max:255'],
+            'foto' => ['nullable', 'array', 'max:5'],
+            'foto.*' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif', 'max:2048'],
+            'prioritas' => ['required', 'in:rendah,sedang,tinggi,darurat'],
         ];
     }
 
@@ -45,16 +47,16 @@ class StorePengaduanRequest extends FormRequest
     {
         return [
             'nama_pelapor' => 'Nama Pelapor',
-            'nik_pelapor'  => 'NIK Pelapor',
-            'telepon'      => 'Nomor Telepon',
-            'email'        => 'Email',
-            'alamat'       => 'Alamat Lengkap',
-            'kategori'     => 'Kategori Aduan',
-            'judul'        => 'Judul Aduan',
-            'deskripsi'    => 'Deskripsi Aduan',
-            'lokasi'       => 'Detail Lokasi',
-            'foto.*'       => 'Foto Bukti',
-            'prioritas'    => 'Prioritas',
+            'nik_pelapor' => 'NIK Pelapor',
+            'telepon' => 'Nomor Telepon',
+            'email' => 'Email',
+            'alamat' => 'Alamat Lengkap',
+            'kategori' => 'Kategori Aduan',
+            'judul' => 'Judul Aduan',
+            'deskripsi' => 'Deskripsi Aduan',
+            'lokasi' => 'Detail Lokasi',
+            'foto.*' => 'Foto Bukti',
+            'prioritas' => 'Prioritas',
         ];
     }
 }

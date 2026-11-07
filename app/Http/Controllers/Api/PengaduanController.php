@@ -43,6 +43,7 @@ class PengaduanController extends Controller
             'judul' => 'required|string|max:255',
             'deskripsi' => 'required|string',
             'lokasi' => 'nullable|string|max:255',
+            'foto' => 'nullable|array|max:5',
             'foto.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'prioritas' => 'required|in:rendah,sedang,tinggi,darurat',
         ]);

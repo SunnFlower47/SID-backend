@@ -132,4 +132,60 @@ class PengaduanStorageTest extends TestCase
         $this->assertStringNotContainsString('bukti_rusak', $basename);
         $this->assertMatchesRegularExpression('/^[0-9a-fA-F-]{36}\.jpg$/', $basename);
     }
+
+    public function test_api_submit_pengaduan_rejects_non_image_or_oversized_file()
+    {
+        // 1. File text / php terlarang
+        $fakePhp = UploadedFile::fake()->create('exploit.php', 10, 'application/x-php');
+
+        $payload = [
+            'nama_pelapor' => 'Attacker',
+            'alamat' => 'Unknown',
+            'kategori' => 'infrastruktur',
+            'judul' => 'Uji Validasi Mime',
+            'deskripsi' => 'Testing upload.',
+            'prioritas' => 'rendah',
+            'foto' => [$fakePhp],
+        ];
+
+        $response = $this->withoutMiddleware()
+            ->postJson('/api/v1/pengaduan/submit', $payload);
+
+        $response->assertStatus(400);
+        $response->assertJsonValidationErrors(['foto.0']);
+
+        // 2. File gambar melebihi batas 2048 KB (misal 3000 KB)
+        $oversized = UploadedFile::fake()->image('huge.jpg')->size(3000);
+        $payload['foto'] = [$oversized];
+
+        $response2 = $this->withoutMiddleware()
+            ->postJson('/api/v1/pengaduan/submit', $payload);
+
+        $response2->assertStatus(400);
+        $response2->assertJsonValidationErrors(['foto.0']);
+    }
+
+    public function test_api_submit_pengaduan_rejects_more_than_5_photos()
+    {
+        $photos = [];
+        for ($i = 0; $i < 6; $i++) {
+            $photos[] = UploadedFile::fake()->image("foto_{$i}.jpg", 200, 200);
+        }
+
+        $payload = [
+            'nama_pelapor' => 'Spammer',
+            'alamat' => 'Unknown',
+            'kategori' => 'infrastruktur',
+            'judul' => 'Uji Batas Jumlah File',
+            'deskripsi' => 'Testing file count.',
+            'prioritas' => 'rendah',
+            'foto' => $photos,
+        ];
+
+        $response = $this->withoutMiddleware()
+            ->postJson('/api/v1/pengaduan/submit', $payload);
+
+        $response->assertStatus(400);
+        $response->assertJsonValidationErrors(['foto']);
+    }
 }

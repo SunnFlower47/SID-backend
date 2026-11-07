@@ -130,3 +130,14 @@ Dokumen ini mencatat seluruh perbaikan bertahap pada branch `chore/storage-separ
 - Dampak/risiko: Menyediakan penyimpanan object storage S3 lokal yang ringan, sepenuhnya open-source, dan aman tanpa lisensi berbayar; izin akses anonim dan laravel-app terisolasi dengan ketat.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Jalankan `scripts\init-seaweedfs.bat` untuk menjalankan SeaweedFS lokal saat development.
+
+---
+
+## [01:45] chore — Finalisasi pemisahan storage, perketat whitelist arsitektur, dan hapus dependensi TinyMCE
+- Ringkasan: Memperketat whitelist `StorageDiskExplicitTest` dari folder luas menjadi 4 file publik spesifik. Memperkuat validasi server pada upload pengaduan publik dengan pembatasan array maksimal 5 berkas. Mempertegas otorisasi pratinjau draf Perdes agar memerlukan permission staf `peraturan_desa.view` atau `anggaran.view` (menolak user non-staf dengan 404). Memperbarui `SeaweedFsIntegrationTest` agar aman di-skip secara graceful saat offline tanpa Docker. Menghapus paket dependensi mati `tinymce` dan `@tinymce/tinymce-react` via npm uninstall.
+- File: `tests/Unit/Architecture/StorageDiskExplicitTest.php`, `app/Http/Controllers/Api/PengaduanController.php`, `app/Http/Requests/Pengaduan/StorePengaduanRequest.php`, `tests/Feature/Storage/PengaduanStorageTest.php`, `tests/Feature/Storage/PeraturanDesaStorageTest.php`, `tests/Feature/Storage/SeaweedFsIntegrationTest.php`, `package.json`, `package-lock.json`
+- Commit: `999f84d`
+- Test: `php artisan test tests/Feature/Storage tests/Unit/Architecture` (34 passed), `npm run build` (success 1.71s), `./vendor/bin/pint --test --dirty` (passed)
+- Dampak/risiko: Arsitektur terlindungi dari folder luas, ketergantungan paket frontend berkurang, upload foto pengaduan dibatasi kuota aman.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
