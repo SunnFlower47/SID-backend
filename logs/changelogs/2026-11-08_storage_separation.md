@@ -29,3 +29,14 @@ Dokumen ini mencatat seluruh perbaikan bertahap pada branch `chore/storage-separ
 - Dampak/risiko: Menghilangkan endpoint rentan tanpa mengganggu modul aktif.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.
+
+---
+
+## [00:47] security — Hardening disk local dengan menonaktifkan HTTP direct serving ('serve' => false)
+- Ringkasan: Mengubah opsi `'serve' => false` pada disk `'local'` (`config/filesystems.php`). Telah diverifikasi melalui pemindaian kode bahwa tidak ada pemanggilan `temporaryUrl()` maupun `Storage::disk('local')->url()` di seluruh `app/` dan `resources/`. Mencegah disk privat dilayani langsung oleh server tanpa kontrol otorisasi controller.
+- File: `config/filesystems.php`
+- Commit: `12ad946`
+- Test: Verifikasi grep 0 temuan direct URL, `php artisan config:clear`
+- Dampak/risiko: Memastikan berkas di `storage/app/private` hanya dapat diakses melalui controller terotorisasi.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
