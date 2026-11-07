@@ -18,3 +18,14 @@ Dokumen ini mencatat seluruh perbaikan bertahap pada branch `chore/storage-separ
 - Dampak/risiko: Tidak ada dampak runtime, menjadi guard rail arsitektur codebase.
 - Rollback: `git rm tests/Unit/Architecture/StorageDiskExplicitTest.php`
 - Tindakan manual: Tidak ada.
+
+---
+
+## [00:45] refactor — Hapus route unduh generik tidak aman /file/download/{path}
+- Ringkasan: Menghapus route generik `/file/download/{path}` pada `routes/web.php` dan fungsi pembantu `StorageHelper::downloadFile` setelah diverifikasi secara menyeluruh bahwa tidak ada kode frontend, backend, blade, email, atau export yang menggunakannya. Menutup celah pengunduhan berkas privat via encoding base64 tanpa otorisasi.
+- File: `routes/web.php`, `app/Helpers/StorageHelper.php`
+- Commit: `98f8068`
+- Test: Grep verifikasi 0 pemanggil, `php artisan route:list`
+- Dampak/risiko: Menghilangkan endpoint rentan tanpa mengganggu modul aktif.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
