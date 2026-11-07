@@ -12,11 +12,15 @@ return new class extends Migration
 
         // 2. Ubah struktur kolom ENUM menjadi 5 opsi baku
         // Karena MariaDB/MySQL sering bermasalah mengubah ENUM via doctrine/dbal, kita gunakan raw SQL.
-        DB::statement("ALTER TABLE aset_inventaris MODIFY asal_usul ENUM('APBDes', 'Bantuan Pusat', 'Bantuan Provinsi', 'Bantuan Kab/Kota', 'Sumbangan') DEFAULT 'APBDes' NULL");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE aset_inventaris MODIFY asal_usul ENUM('APBDes', 'Bantuan Pusat', 'Bantuan Provinsi', 'Bantuan Kab/Kota', 'Sumbangan') DEFAULT 'APBDes' NULL");
+        }
     }
 
     public function down(): void
     {
-        DB::statement("ALTER TABLE aset_inventaris MODIFY asal_usul ENUM('APBDes', 'Bantuan Pusat', 'Bantuan Provinsi', 'Bantuan Kab/Kota', 'Sumbangan', 'Aset Asli Desa', 'Lainnya') DEFAULT 'APBDes' NULL");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE aset_inventaris MODIFY asal_usul ENUM('APBDes', 'Bantuan Pusat', 'Bantuan Provinsi', 'Bantuan Kab/Kota', 'Sumbangan', 'Aset Asli Desa', 'Lainnya') DEFAULT 'APBDes' NULL");
+        }
     }
 };

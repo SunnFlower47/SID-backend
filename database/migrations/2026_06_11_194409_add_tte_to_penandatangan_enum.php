@@ -12,7 +12,9 @@ return new class extends Migration
      */
     public function up(): void
     {
-        DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN penandatangan ENUM('kepala_desa', 'sekretaris_desa', 'tte') DEFAULT 'kepala_desa'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN penandatangan ENUM('kepala_desa', 'sekretaris_desa', 'tte') DEFAULT 'kepala_desa'");
+        }
     }
 
     /**

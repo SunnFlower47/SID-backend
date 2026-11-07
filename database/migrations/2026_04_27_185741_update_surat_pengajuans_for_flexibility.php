@@ -21,7 +21,9 @@ return new class extends Migration
         
         // Actually, let's just modify the enum. DBs usually allow adding values.
         // But to be safe and clean:
-        DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN status ENUM('pending', 'approved', 'rejected', 'completed', 'diproses', 'selesai', 'ditolak') DEFAULT 'pending'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN status ENUM('pending', 'approved', 'rejected', 'completed', 'diproses', 'selesai', 'ditolak') DEFAULT 'pending'");
+        }
         
         // Update data
         DB::table('surat_pengajuans')->where('status', 'approved')->update(['status' => 'diproses']);
@@ -29,7 +31,9 @@ return new class extends Migration
         DB::table('surat_pengajuans')->where('status', 'rejected')->update(['status' => 'ditolak']);
         
         // Finalize enum to only new values
-        DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN status ENUM('pending', 'diproses', 'selesai', 'ditolak') DEFAULT 'pending'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN status ENUM('pending', 'diproses', 'selesai', 'ditolak') DEFAULT 'pending'");
+        }
     }
 
     /**
@@ -41,6 +45,8 @@ return new class extends Migration
             $table->dropColumn(['file_lampiran', 'processed_at']);
         });
         
-        DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN status ENUM('pending', 'approved', 'rejected', 'completed') DEFAULT 'pending'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN status ENUM('pending', 'approved', 'rejected', 'completed') DEFAULT 'pending'");
+        }
     }
 };

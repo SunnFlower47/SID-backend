@@ -31,18 +31,20 @@ return new class extends Migration
         });
 
         // Update sumber_dana dari enum ke varchar(50) agar mendukung nilai baru
-        // Cek apakah kolom sudah varchar atau masih enum
-        $columnType = DB::select("
-            SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
-              AND TABLE_NAME = 'apbdes'
-              AND COLUMN_NAME = 'sumber_dana'
-        ");
+        // Cek apakah kolom sudah varchar atau masih enum (khusus MySQL)
+        if (DB::getDriverName() === 'mysql') {
+            $columnType = DB::select("
+                SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'apbdes'
+                  AND COLUMN_NAME = 'sumber_dana'
+            ");
 
-        if (!empty($columnType) && strtolower($columnType[0]->DATA_TYPE ?? '') === 'enum') {
-            Schema::table('apbdes', function (Blueprint $table) {
-                $table->string('sumber_dana', 50)->nullable()->change();
-            });
+            if (!empty($columnType) && strtolower($columnType[0]->DATA_TYPE ?? '') === 'enum') {
+                Schema::table('apbdes', function (Blueprint $table) {
+                    $table->string('sumber_dana', 50)->nullable()->change();
+                });
+            }
         }
     }
 
