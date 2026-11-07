@@ -2,12 +2,12 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
-use Spatie\Permission\Models\Permission;
 use App\Models\User;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class RolesAndPermissionsSeeder extends Seeder
 {
@@ -17,10 +17,10 @@ class RolesAndPermissionsSeeder extends Seeder
     public function run(): void
     {
         // Reset cached roles and permissions
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         $permissionGroups = config('permissions');
-        
+
         $allPermissions = [];
         // Create permissions from config
         foreach ($permissionGroups as $group => $permissions) {
@@ -39,20 +39,24 @@ class RolesAndPermissionsSeeder extends Seeder
         // Assign permissions to roles
         $superAdminRole->givePermissionTo($allPermissions);
 
-        // Define Admin Desa permissions (mostly everything except sensitive settings)
-        $adminPermissions = array_filter($allPermissions, function($p) {
-            return !in_array($p, ['settings.roles.manage', 'settings.roles.create', 'settings.roles.edit', 'settings.roles.delete', 'backup.delete']);
+        // Define Admin Desa permissions (mostly everything except sensitive settings, backup restore/delete, audit manage, and surat delete)
+        $adminPermissions = array_filter($allPermissions, function ($p) {
+            return ! in_array($p, [
+                'settings.roles.manage', 'settings.roles.create', 'settings.roles.edit', 'settings.roles.delete',
+                'backup.delete', 'backup.restore', 'audit.manage', 'surat.delete',
+            ]);
         });
         $adminRole->syncPermissions($adminPermissions);
 
-        // Define Staf Desa permissions (Pelayanan & Laporan)
-        $stafPermissions = array_filter($allPermissions, function($p) {
-            return str_starts_with($p, 'surat.') || str_starts_with($p, 'pengaduan.') || str_starts_with($p, 'bantuan_sosial.') || str_starts_with($p, 'laporan.');
+        // Define Staf Desa permissions (Pelayanan & Laporan, excluding destructive permissions)
+        $stafPermissions = array_filter($allPermissions, function ($p) {
+            return (str_starts_with($p, 'surat.') || str_starts_with($p, 'pengaduan.') || str_starts_with($p, 'bantuan_sosial.') || str_starts_with($p, 'laporan.'))
+                && $p !== 'surat.delete';
         });
         $stafRole->syncPermissions($stafPermissions);
 
         // Define Viewer permissions (Only view)
-        $viewerPermissions = array_filter($allPermissions, function($p) {
+        $viewerPermissions = array_filter($allPermissions, function ($p) {
             return str_ends_with($p, '.view') || str_ends_with($p, '.index') || str_ends_with($p, '.show');
         });
         $viewerRole->syncPermissions($viewerPermissions);
@@ -63,38 +67,38 @@ class RolesAndPermissionsSeeder extends Seeder
                 'name' => 'Super Administrator',
                 'email' => 'superadmin@desacibatu.com',
                 'password' => Hash::make('password'),
-                'role' => 'Super Admin'
+                'role' => 'Super Admin',
             ],
             [
                 'name' => 'Administrator',
                 'email' => 'admin@desacibatu.com',
                 'password' => Hash::make('password'),
-                'role' => 'Admin Desa'
+                'role' => 'Admin Desa',
             ],
             [
                 'name' => 'Sekretaris Desa',
                 'email' => 'sekretaris@desacibatu.com',
                 'password' => Hash::make('password'),
-                'role' => 'Admin Desa'
+                'role' => 'Admin Desa',
             ],
             [
                 'name' => 'Staf Pelayanan',
                 'email' => 'staf@desacibatu.com',
                 'password' => Hash::make('password'),
-                'role' => 'Staf Desa'
+                'role' => 'Staf Desa',
             ],
             [
                 'name' => 'Kepala Desa',
                 'email' => 'kepaladesa@desacibatu.com',
                 'password' => Hash::make('password'),
-                'role' => 'Viewer'
+                'role' => 'Viewer',
             ],
             [
                 'name' => 'Viewer',
                 'email' => 'viewer@desacibatu.com',
                 'password' => Hash::make('password'),
-                'role' => 'Viewer'
-            ]
+                'role' => 'Viewer',
+            ],
         ];
 
         foreach ($users as $userData) {
@@ -102,7 +106,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 ['email' => $userData['email']],
                 [
                     'name' => $userData['name'],
-                    'password' => $userData['password']
+                    'password' => $userData['password'],
                 ]
             );
 

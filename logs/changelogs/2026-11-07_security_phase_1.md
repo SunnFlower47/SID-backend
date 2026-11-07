@@ -34,3 +34,14 @@ Dokumen ini mencatat seluruh perubahan pada branch `fix/security-phase-1`.
 - Dampak/risiko: Menjadi acuan kerja AI agent berikutnya agar tidak merusak codebase atau membocorkan data warga.
 - Rollback: `git rm AGENTS.md`
 - Tindakan manual: Tidak ada.
+
+---
+
+## [23:46] security — Pembagian RBAC granular untuk Surat, Backup, dan Audit Log
+- Ringkasan: Menerapkan pemisahan hak akses granular. Mengunci penghapusan surat hanya untuk `surat.delete` (dicabut dari staf/viewer/admin biasa). Mengunci restore backup dan clear audit log hanya untuk `Super Admin` (`backup.restore`, `audit.manage`). Mengunci aksi create/download/delete backup ke permission `backup.*`. Menyediakan migrasi idempotent `2026_11_07_000001_seed_granular_rbac_permissions.php` dan seeder.
+- File: `database/migrations/2026_11_07_000001_seed_granular_rbac_permissions.php`, `config/permissions.php`, `database/seeders/RolesAndPermissionsSeeder.php`, `app/Http/Controllers/Tenant/Pelayanan/SuratPengajuanController.php`, `app/Http/Controllers/Tenant/Admin/BackupController.php`, `app/Http/Controllers/Tenant/Admin/AuditLogController.php`, `routes/tenant/admin.php`, `app/Services/Pelayanan/SuratPengajuanService.php`, `tests/Feature/AuthorizationGranularTest.php`
+- Commit: Pending commit
+- Test: `php artisan test --filter=AuthorizationGranularTest` (4 passed, 7 assertions)
+- Dampak/risiko: Pengguna dengan hak akses viewer atau staf biasa tidak bisa lagi menghapus surat, merestore database, atau menghapus log audit.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Jalankan `php artisan migrate` di server produksi saat deployment agar permission granular terpasang.

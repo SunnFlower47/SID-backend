@@ -51,7 +51,7 @@ return [
         'settings.view', 'settings.edit', 'settings.export', 'settings.import',
         'users.manage', 'users.create', 'users.edit', 'users.delete',
         'roles.manage', 'roles.create', 'roles.edit', 'roles.delete',
-        'audit_log.view', 'audit_log.export',
+        'audit_log.view', 'audit_log.export', 'audit.manage',
         'backup.view', 'backup.manage', 'backup.create', 'backup.download', 'backup.restore', 'backup.delete', 'backup.export',
-    ]
+    ],
 ];
