@@ -179,7 +179,7 @@ export default function Index({ auth, peraturans, filters }) {
                                                 </div>
                                                 {item.file_dokumen && (
                                                     <a
-                                                        href={`/storage/${item.file_dokumen}`}
+                                                        href={item.file_dokumen_url || route('peraturan-desa.download', item.id)}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
                                                         className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800 text-[10px] font-bold mt-2 bg-blue-50 px-2 py-1 rounded-md"

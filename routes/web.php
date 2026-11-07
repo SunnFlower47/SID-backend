@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Tenant\Admin\ManifestController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\ProfileController;
+use App\Http\Controllers\Tenant\Sekretariat\PeraturanDesaController;
 use App\Http\Controllers\VerifikasiSuratWebController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -18,6 +19,7 @@ Route::get('/', fn () => Inertia::render('Welcome'))->name('welcome');
 Route::get('/kebijakan-privasi', fn () => Inertia::render('PrivacyPolicy'))->name('privacy-policy');
 Route::get('/ketentuan-layanan', fn () => Inertia::render('TermsOfService'))->name('terms-of-service');
 Route::get('/verifikasi/surat/{token}', [VerifikasiSuratWebController::class, 'show'])->name('verifikasi.surat');
+Route::get('/peraturan-desa/{peraturanDesa}/download', [PeraturanDesaController::class, 'downloadPublik'])->middleware('throttle:60,1')->name('peraturan-desa.download');
 
 // PWA Manifest
 Route::get('/manifest.json', [ManifestController::class, 'manifest']);

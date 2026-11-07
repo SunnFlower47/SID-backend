@@ -164,7 +164,7 @@ export default function Form({ peraturan, is_edit }) {
                                 />
                                 {is_edit && peraturan.file_dokumen && (
                                     <div className="mt-2 text-sm text-gray-500">
-                                        File saat ini: <a href={`/storage/${peraturan.file_dokumen}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Lihat Dokumen</a>
+                                        File saat ini: <a href={peraturan.file_dokumen_url || route('peraturan-desa.download', peraturan.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Lihat Dokumen</a>
                                     </div>
                                 )}
                             </FormField>

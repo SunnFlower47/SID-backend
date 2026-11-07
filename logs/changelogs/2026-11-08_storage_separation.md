@@ -101,8 +101,20 @@ Dokumen ini mencatat seluruh perbaikan bertahap pada branch `chore/storage-separ
 ## [01:02] feat — Kunci dokumen SK Kepala Desa ke disk private dengan nama UUID dan unduhan terotorisasi
 - Ringkasan: Mengunci penyimpanan berkas SK Kepala Desa (`sekretariat/keputusan_kades`) ke disk privat `'local'` dengan penamaan UUID acak, membuat endpoint unduh terotorisasi `GET /sekretariat/keputusan-kades/{id}/download` dengan `Gate::authorize('keputusan_kades.view')`, memperbarui tautan unduh tabel `Index.jsx`, dan menambahkan test feature pengujian otorisasi unduhan dan upload SK Kades.
 - File: `app/Http/Controllers/Tenant/Sekretariat/KeputusanKadesController.php`, `routes/tenant/sekretariat.php`, `resources/js/Pages/Tenant/Sekretariat/KeputusanKades/Index.jsx`, `tests/Feature/Storage/KeputusanKadesStorageTest.php`
-- Commit: `9e76642`
+- Commit: `0cc1a36`
 - Test: `php artisan test --filter=KeputusanKadesStorageTest` (4 passed)
 - Dampak/risiko: Berkas SK Kepala Desa tersimpan di disk lokal tanpa eksposur URL publik langsung; unduhan hanya dapat diakses staf berizin.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
+
+
+---
+
+## [01:06] feat — Kunci dokumen Peraturan Desa ke disk private dan sediakan endpoint streaming publik terkontrol
+- Ringkasan: Mengunci penyimpanan dokumen Peraturan Desa pada dua controller (Sekretariat dan Keuangan) ke disk privat `'local'` dengan penamaan UUID acak, menyelaraskan perilaku penanganan berkas antar kedua controller, membuat route streaming publik `GET /peraturan-desa/{peraturanDesa}/download` dengan rate limit `throttle:60,1` yang mengecek status publikasi (status `disetujui`/`published` -> 200, status `draft` -> 404, serta izin staf admin untuk pratinjau), memperbarui accessor `file_dokumen_url` pada model `PeraturanDesa` dan tautan frontend terkait, serta menambahkan suite test lifecycle status perdes.
+- File: `app/Http/Controllers/Tenant/Sekretariat/PeraturanDesaController.php`, `app/Http/Controllers/Tenant/Keuangan/PeraturanDesaController.php`, `app/Models/PeraturanDesa.php`, `routes/web.php`, `resources/js/Pages/Tenant/Sekretariat/*`, `tests/Feature/Storage/PeraturanDesaStorageTest.php`
+- Commit: `b011429`
+- Test: `php artisan test --filter=PeraturanDesaStorageTest` (5 passed), `php artisan test --filter=StorageDiskExplicitTest` (1 passed / 0 violations)
+- Dampak/risiko: Naskah draf perdes terlindungi dari akses publik; hanya naskah yang telah sah disetujui yang dapat diakses publik melalui header stream yang aman.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.

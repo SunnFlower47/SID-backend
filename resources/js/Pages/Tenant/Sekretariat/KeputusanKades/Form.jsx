@@ -110,7 +110,7 @@ export default function Form({ keputusan, is_edit }) {
                                 />
                                 {is_edit && keputusan.file_dokumen && (
                                     <div className="mt-2 text-sm text-gray-500">
-                                        File saat ini: <a href={`/storage/${keputusan.file_dokumen}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Lihat Dokumen</a>
+                                        File saat ini: <a href={route('sekretariat.keputusan-kades.download', keputusan.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Lihat Dokumen</a>
                                     </div>
                                 )}
                             </FormField>

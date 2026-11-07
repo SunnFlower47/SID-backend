@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Storage;
-use Spatie\Activitylog\Traits\LogsActivity;
+use Illuminate\Support\Facades\Route;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class PeraturanDesa extends Model
 {
@@ -42,34 +42,22 @@ class PeraturanDesa extends Model
     /**
      * Get full URL for uploaded document
      */
-    public function getFileDokumenUrlAttribute()
+    public function getFileDokumenUrlAttribute(): ?string
     {
-        if (!$this->file_dokumen) return null;
+        if (! $this->file_dokumen) {
+            return null;
+        }
 
-        // Jika path berupa full URL, langsung kembalikan
+        // Jika path berupa full URL eksternal, langsung kembalikan
         if (filter_var($this->file_dokumen, FILTER_VALIDATE_URL)) {
             return $this->file_dokumen;
         }
 
-        // Cek di disk default
-        if (\Illuminate\Support\Facades\Storage::exists($this->file_dokumen)) {
-            return \Illuminate\Support\Facades\Storage::url($this->file_dokumen);
+        if (Route::has('peraturan-desa.download')) {
+            return route('peraturan-desa.download', $this->id);
         }
 
-        // Jika tidak ada di default disk, cek di disk s3
-        try {
-            if (config('filesystems.disks.s3.key') && \Illuminate\Support\Facades\Storage::disk('s3')->exists($this->file_dokumen)) {
-                return \Illuminate\Support\Facades\Storage::disk('s3')->url($this->file_dokumen);
-            }
-        } catch (\Throwable $e) {}
-
-        // Jika tidak ada di s3 disk, cek di disk public (local)
-        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($this->file_dokumen)) {
-            return \Illuminate\Support\Facades\Storage::disk('public')->url($this->file_dokumen);
-        }
-
-        // Fallback default
-        return \Illuminate\Support\Facades\Storage::url($this->file_dokumen);
+        return null;
     }
 
     /**
