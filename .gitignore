@@ -46,6 +46,7 @@ storage/framework/views/*
 
 # Windows debug dumps
 *.stackdump
+**/*.stackdump
 
 # Tenant storage
 /storage/tenant*/

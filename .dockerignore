@@ -1,0 +1,38 @@
+# Version control & IDE
+.git/
+.github/
+.gitignore
+.gitattributes
+.editorconfig
+.vscode/
+.idea/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+vendor/
+
+# Temporary & Cache
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/tenant*/
+bootstrap/cache/*.php
+
+# Tests & Dev files
+tests/
+scratch/
+docs/
+logs/
+*.stackdump
+*.sql
+*.zip
+composer2.phar
+controller-methods.txt
+recovered_plan.json
+refactor-filter.cjs
