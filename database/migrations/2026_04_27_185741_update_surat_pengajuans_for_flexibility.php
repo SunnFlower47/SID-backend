@@ -16,20 +16,15 @@ return new class extends Migration
             $table->timestamp('processed_at')->nullable()->after('admin_id');
         });
 
-        // Map existing statuses to new ones before changing enum
-        DB::table('surat_pengajuans')->where('status', 'approved')->update(['status' => 'pending']); // temporarily move approved to pending to avoid enum error
-        
-        // Actually, let's just modify the enum. DBs usually allow adding values.
-        // But to be safe and clean:
-        DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN status ENUM('pending', 'approved', 'rejected', 'completed', 'diproses', 'selesai', 'ditolak') DEFAULT 'pending'");
-        
         // Update data
         DB::table('surat_pengajuans')->where('status', 'approved')->update(['status' => 'diproses']);
         DB::table('surat_pengajuans')->where('status', 'completed')->update(['status' => 'selesai']);
         DB::table('surat_pengajuans')->where('status', 'rejected')->update(['status' => 'ditolak']);
-        
-        // Finalize enum to only new values
-        DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN status ENUM('pending', 'diproses', 'selesai', 'ditolak') DEFAULT 'pending'");
+
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN status ENUM('pending', 'approved', 'rejected', 'completed', 'diproses', 'selesai', 'ditolak') DEFAULT 'pending'");
+            DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN status ENUM('pending', 'diproses', 'selesai', 'ditolak') DEFAULT 'pending'");
+        }
     }
 
     /**
@@ -40,7 +35,9 @@ return new class extends Migration
         Schema::table('surat_pengajuans', function (Blueprint $table) {
             $table->dropColumn(['file_lampiran', 'processed_at']);
         });
-        
-        DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN status ENUM('pending', 'approved', 'rejected', 'completed') DEFAULT 'pending'");
+
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE surat_pengajuans MODIFY COLUMN status ENUM('pending', 'approved', 'rejected', 'completed') DEFAULT 'pending'");
+        }
     }
 };

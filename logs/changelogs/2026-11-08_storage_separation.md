@@ -40,3 +40,14 @@ Dokumen ini mencatat seluruh perbaikan bertahap pada branch `chore/storage-separ
 - Dampak/risiko: Memastikan berkas di `storage/app/private` hanya dapat diakses melalui controller terotorisasi.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.
+
+---
+
+## [00:49] feat — Kunci lampiran surat ke disk private dengan nama UUID dan unduhan terotorisasi
+- Ringkasan: Mengganti penamaan berkas fisik lampiran surat pengajuan dari pola berbasis NIK menjadi UUID acak (`Str::uuid()`), mengunci penyimpanan berkas ke disk privat `'local'`, menghapus fallback disk public/s3 pada controller unduh admin, serta menambahkan test feature otorisasi unduhan lampiran (izin `surat.view`). Juga menambahkan konfigurasi SQLite in-memory dan database migration guards untuk kelancaran test suite.
+- File: `app/Http/Controllers/Api/SuratPengajuanApiController.php`, `app/Http/Controllers/Tenant/Pelayanan/SuratPengajuanController.php`, `app/Services/Pelayanan/SuratPengajuanService.php`, `phpunit.xml`, `database/migrations/*`, `tests/Feature/Storage/LampiranSuratStorageTest.php`
+- Commit: `5f35b8b`
+- Test: `php artisan test --filter=LampiranSuratStorageTest` (2 passed)
+- Dampak/risiko: Nama berkas pada storage tidak lagi mengekspos NIK pengaju; pengunduhan berkas privat terisolasi di disk local dengan perlindungan otorisasi.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.

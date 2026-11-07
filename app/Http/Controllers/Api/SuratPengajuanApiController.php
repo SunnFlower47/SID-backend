@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\SuratPengajuan;
+use App\Models\DesaSetting;
 use App\Models\Penduduk;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
-use Carbon\Carbon;
+use App\Models\SuratPengajuan;
 use App\Models\SuratType;
 use Exception;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class SuratPengajuanApiController extends Controller
 {
@@ -44,11 +45,11 @@ class SuratPengajuanApiController extends Controller
             ->get()
             ->map(function ($type) {
                 return [
-                    'id' => (string)$type->id,
+                    'id' => (string) $type->id,
                     'name' => $type->nama,
                     'description' => $type->deskripsi,
                     'persyaratan' => $type->persyaratan,
-                    'has_template' => (bool)$type->has_template,
+                    'has_template' => (bool) $type->has_template,
                     'template_code' => $type->template_code,
                     'icon' => $type->icon ?? 'fas fa-file-alt',
                     'color' => $type->color ?? 'blue',
@@ -66,7 +67,7 @@ class SuratPengajuanApiController extends Controller
     public function store(Request $request)
     {
         // Deteksi cerdas: Jika nama surat mengandung kata "domisili" (case-insensitive)
-        $isDomisili = str_contains(strtolower($request->nama_surat ?? ''), 'domisili') 
+        $isDomisili = str_contains(strtolower($request->nama_surat ?? ''), 'domisili')
                    || $request->surat_type === 'keterangan-domisili';
 
         $validator = Validator::make($request->all(), [
@@ -91,17 +92,17 @@ class SuratPengajuanApiController extends Controller
         $nikPengaju = null;
         $namaPengaju = null;
 
-        if (!$isDomisili) {
+        if (! $isDomisili) {
             // Verifikasi Ganda: Pastikan ID, NIK, dan Tanggal Lahir MATCH
             $penduduk = Penduduk::where('id', $request->penduduk_id)
                 ->where('nik', $request->nik)
                 ->where('tanggal_lahir', $request->tanggal_lahir)
                 ->first();
 
-            if (!$penduduk) {
+            if (! $penduduk) {
                 return response()->json([
-                    'success' => false, 
-                    'message' => 'Verifikasi identitas gagal. Data NIK atau Tanggal Lahir tidak sesuai dengan database kami.'
+                    'success' => false,
+                    'message' => 'Verifikasi identitas gagal. Data NIK atau Tanggal Lahir tidak sesuai dengan database kami.',
                 ], 403);
             }
             $nikPengaju = $penduduk->nik;
@@ -111,33 +112,38 @@ class SuratPengajuanApiController extends Controller
             $dataTambahan = $request->data_tambahan;
             if (is_string($dataTambahan)) {
                 $decoded = json_decode($dataTambahan, true);
-                if (json_last_error() === JSON_ERROR_NONE) $dataTambahan = $decoded;
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    $dataTambahan = $decoded;
+                }
             }
             $nikPengaju = $dataTambahan['nik'] ?? '0000000000000000';
             $namaPengaju = $dataTambahan['nama'] ?? 'Pendatang';
         }
-        
+
         try {
             $filePath = null;
             if ($request->hasFile('file_lampiran')) {
                 $file = $request->file('file_lampiran');
-                $filename = time() . '_' . $request->surat_type . '_' . $nikPengaju . '.pdf';
+                $ext = $file->getClientOriginalExtension() ?: 'pdf';
+                $filename = (string) Str::uuid().'.'.$ext;
                 $filePath = $file->storeAs('surat-pengajuan', $filename, 'local');
             }
 
             $dataTambahan = $request->data_tambahan;
             if (is_string($dataTambahan)) {
                 $decoded = json_decode($dataTambahan, true);
-                if (json_last_error() === JSON_ERROR_NONE) $dataTambahan = $decoded;
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    $dataTambahan = $decoded;
+                }
             }
 
-            $resi = 'REQ-' . date('ymd') . '-' . strtoupper(\Illuminate\Support\Str::random(4));
+            $resi = 'REQ-'.date('ymd').'-'.strtoupper(Str::random(4));
 
             $suratPengajuan = SuratPengajuan::create([
                 'jenis_surat' => $request->surat_type,
                 'penduduk_id' => $penduduk ? $penduduk->id : null,
                 'nomor_surat' => null,
-                'nomor_pengajuan'  => $resi,
+                'nomor_pengajuan' => $resi,
                 'keperluan' => $request->keperluan,
                 'tujuan' => $request->tujuan,
                 'tanggal_surat' => $request->tanggal_surat,
@@ -155,10 +161,10 @@ class SuratPengajuanApiController extends Controller
                 'success' => true,
                 'message' => 'Pengajuan surat berhasil dikirim',
                 'nomor_pengajuan' => $resi,
-                'data' => $this->formatPublicResponse($suratPengajuan)
+                'data' => $this->formatPublicResponse($suratPengajuan),
             ], 201);
 
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return response()->json(['success' => false, 'message' => 'Gagal mengirim pengajuan', 'error' => $e->getMessage()], 500);
         }
     }
@@ -182,7 +188,7 @@ class SuratPengajuanApiController extends Controller
             ->where('tanggal_lahir', $request->tanggal_lahir)
             ->exists();
 
-        if (!$exists) {
+        if (! $exists) {
             return response()->json(['success' => false, 'message' => 'Data tidak ditemukan atau tidak sesuai'], 404);
         }
 
@@ -195,10 +201,13 @@ class SuratPengajuanApiController extends Controller
          * Khusus untuk keperluan Lomba #JuaraVibeCoding agar UI Frontend terlihat dinamis
          * namun tetap menjaga kerahasiaan identitas warga.
          */
-        $mask = function($str, $keep = 2) {
+        $mask = function ($str, $keep = 2) {
             $len = strlen($str);
-            if ($len <= $keep) return $str;
-            return substr($str, 0, $keep) . str_repeat('*', $len - $keep);
+            if ($len <= $keep) {
+                return $str;
+            }
+
+            return substr($str, 0, $keep).str_repeat('*', $len - $keep);
         };
 
         return response()->json([
@@ -206,9 +215,9 @@ class SuratPengajuanApiController extends Controller
             'message' => 'Verifikasi berhasil',
             'data' => [
                 'id' => $penduduk->id,
-                'nama' => $mask($penduduk->nama, 3), 
-                'alamat' => $mask($penduduk->alamat, 5) . ', RT ' . $mask($penduduk->rt_label, 1) . '/' . $mask($penduduk->rw_label, 1)
-            ]
+                'nama' => $mask($penduduk->nama, 3),
+                'alamat' => $mask($penduduk->alamat, 5).', RT '.$mask($penduduk->rt_label, 1).'/'.$mask($penduduk->rw_label, 1),
+            ],
         ]);
     }
 
@@ -222,24 +231,24 @@ class SuratPengajuanApiController extends Controller
         $nik = $request->query('nik') ?? $request->input('nik');
 
         // C6 FIX: NIK wajib untuk mencegah enumerasi status surat orang lain
-        if (!$nomorSurat || !$nik) {
+        if (! $nomorSurat || ! $nik) {
             return response()->json(['success' => false, 'message' => 'Nomor surat dan NIK wajib diisi'], 400);
         }
 
-        $pengajuan = SuratPengajuan::where(function($q) use ($nomorSurat) {
+        $pengajuan = SuratPengajuan::where(function ($q) use ($nomorSurat) {
             $q->where('nomor_surat', $nomorSurat)
-              ->orWhere('nomor_pengajuan', $nomorSurat);
+                ->orWhere('nomor_pengajuan', $nomorSurat);
         })
-        ->where('nik_pengaju', $nik) // NIK sekarang WAJIB
-        ->first();
+            ->where('nik_pengaju', $nik) // NIK sekarang WAJIB
+            ->first();
 
-        if (!$pengajuan) {
+        if (! $pengajuan) {
             return response()->json(['success' => false, 'message' => 'Surat tidak ditemukan'], 404);
         }
 
         return response()->json([
             'success' => true,
-            'data' => [$this->formatPublicResponse($pengajuan)]
+            'data' => [$this->formatPublicResponse($pengajuan)],
         ]);
     }
 
@@ -262,7 +271,7 @@ class SuratPengajuanApiController extends Controller
             ->where('tanggal_lahir', $request->tanggal_lahir)
             ->first();
 
-        if (!$penduduk) {
+        if (! $penduduk) {
             return response()->json(['success' => false, 'message' => 'Verifikasi gagal'], 403);
         }
 
@@ -272,14 +281,15 @@ class SuratPengajuanApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $pengajuans->map(fn($p) => $this->formatPublicResponse($p))
+            'data' => $pengajuans->map(fn ($p) => $this->formatPublicResponse($p)),
         ]);
     }
 
     private function generateNomorSurat($suratType)
     {
-        $type = \App\Models\SuratType::find($suratType);
+        $type = SuratType::find($suratType);
         $kodeSurat = $type ? $type->kode : 'SK';
-        return \App\Models\DesaSetting::generateNomorSurat($kodeSurat);
+
+        return DesaSetting::generateNomorSurat($kodeSurat);
     }
 }

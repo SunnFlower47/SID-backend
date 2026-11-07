@@ -2,8 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -24,15 +24,17 @@ return new class extends Migration
 
         // 2. Update enum asal_usul di aset_inventaris (MySQL ALTER COLUMN)
         //    Tambah nilai: 'Bantuan Provinsi', 'Bantuan Kabupaten'
-        DB::statement("ALTER TABLE aset_inventaris MODIFY COLUMN asal_usul ENUM(
-            'APBDes',
-            'Hibah',
-            'Aset Asli Desa',
-            'Bantuan Pemerintah',
-            'Bantuan Provinsi',
-            'Bantuan Kabupaten',
-            'Lainnya'
-        ) NOT NULL DEFAULT 'APBDes'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE aset_inventaris MODIFY COLUMN asal_usul ENUM(
+                'APBDes',
+                'Hibah',
+                'Aset Asli Desa',
+                'Bantuan Pemerintah',
+                'Bantuan Provinsi',
+                'Bantuan Kabupaten',
+                'Lainnya'
+            ) NOT NULL DEFAULT 'APBDes'");
+        }
     }
 
     public function down(): void
@@ -41,12 +43,14 @@ return new class extends Migration
             $table->dropColumn('alasan_kurang');
         });
 
-        DB::statement("ALTER TABLE aset_inventaris MODIFY COLUMN asal_usul ENUM(
-            'APBDes',
-            'Hibah',
-            'Aset Asli Desa',
-            'Bantuan Pemerintah',
-            'Lainnya'
-        ) NOT NULL DEFAULT 'APBDes'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE aset_inventaris MODIFY COLUMN asal_usul ENUM(
+                'APBDes',
+                'Hibah',
+                'Aset Asli Desa',
+                'Bantuan Pemerintah',
+                'Lainnya'
+            ) NOT NULL DEFAULT 'APBDes'");
+        }
     }
 };
