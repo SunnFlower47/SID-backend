@@ -56,3 +56,14 @@ Dokumen ini mencatat seluruh perubahan pada branch `fix/security-phase-1`.
 - Dampak/risiko: Prosedur restore kini aman dari kegagalan parsial; jika berkas zip rusak atau backup pengaman gagal, data produksi yang ada tetap utuh.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.
+
+---
+
+## [23:54] security — Pembersihan pencatatan PII warga dari application log
+- Ringkasan: Menghapus seluruh pencatatan data pribadi sensitif (PII) dari log aplikasi Laravel. Menghapus NIK dan tanggal lahir dari debug logging `BantuanSosialController::checkByNik`, mengganti parameter NIK menjadi boolean/metadata pada `PublicApiProxyController`, masking NIK pada `BsreService`, serta mencegah pencatatan full data dump warga pada `StoreSuratAction` dan `MutasiService`.
+- File: `app/Http/Controllers/Api/BantuanSosialController.php`, `app/Http/Controllers/Api/PublicApiProxyController.php`, `app/Actions/Surat/StoreSuratAction.php`, `app/Services/BsreService.php`, `app/Services/Kependudukan/MutasiService.php`, `tests/Feature/BantuanSosialNoPiiLogTest.php`
+- Commit: `552369b`
+- Test: `php artisan test --filter=BantuanSosialNoPiiLogTest` (2 passed, 5 assertions)
+- Dampak/risiko: Berkas log aplikasi sekarang steril dari data pribadi warga (UU PDP compliance), tanpa mengurangi kemampuan observabilitas sistem.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.

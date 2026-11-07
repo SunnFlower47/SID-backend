@@ -3,21 +3,22 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\ValidationException;
 
 class PublicApiProxyController extends Controller
 {
     private $apiKey;
+
     private $baseUrl;
 
     public function __construct()
     {
         $this->apiKey = env('API_KEY', 'desa-cibatu-2024-secure-key');
-        $this->baseUrl = env('APP_URL', 'http://sistem-desa-cibatu.test') . '/api/v1';
+        $this->baseUrl = env('APP_URL', 'http://sistem-desa-cibatu.test').'/api/v1';
     }
 
     /**
@@ -31,15 +32,15 @@ class PublicApiProxyController extends Controller
                 'endpoint' => $request->path(),
                 'ip' => $request->ip(),
                 'user_agent' => $request->userAgent(),
-                'nik' => $nik,
+                'has_nik' => ! empty($nik),
             ]);
 
             // Validasi input NIK
-            if (!preg_match('/^\d{16}$/', $nik)) {
+            if (! preg_match('/^\d{16}$/', $nik)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'NIK harus berupa 16 digit angka',
-                    'data' => ['is_valid' => false]
+                    'data' => ['is_valid' => false],
                 ], 422);
             }
 
@@ -60,33 +61,33 @@ class PublicApiProxyController extends Controller
                         'is_valid' => $data['data']['is_valid'] ?? false,
                         'nama' => $data['data']['nama'] ?? null,
                         'status' => $data['data']['status'] ?? null,
-                    ]
+                    ],
                 ]);
             }
 
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal memvalidasi NIK',
-                'data' => ['is_valid' => false]
+                'data' => ['is_valid' => false],
             ], 400);
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'NIK tidak valid',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             Log::error('Public API Error - Check NIK', [
                 'error' => $e->getMessage(),
-                'nik' => $nik,
+                'has_nik' => ! empty($nik),
                 'ip' => $request->ip(),
             ]);
 
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan sistem',
-                'data' => ['is_valid' => false]
+                'data' => ['is_valid' => false],
             ], 500);
         }
     }
@@ -127,7 +128,7 @@ class PublicApiProxyController extends Controller
                     return [
                         'id' => $item['id'] ?? null,
                         'nama' => $item['nama'] ?? null,
-                        'nik' => substr($item['nik'] ?? '', 0, 4) . '****' . substr($item['nik'] ?? '', -4), // Mask NIK
+                        'nik' => substr($item['nik'] ?? '', 0, 4).'****'.substr($item['nik'] ?? '', -4), // Mask NIK
                         'jenis_kelamin' => $item['jenis_kelamin'] ?? null,
                         'tempat_lahir' => $item['tempat_lahir'] ?? null,
                         'tanggal_lahir' => $item['tanggal_lahir'] ?? null,
@@ -140,21 +141,21 @@ class PublicApiProxyController extends Controller
                 return response()->json([
                     'success' => true,
                     'data' => $safeData,
-                    'total' => $safeData->count()
+                    'total' => $safeData->count(),
                 ]);
             }
 
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mencari data penduduk',
-                'data' => []
+                'data' => [],
             ], 400);
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Data pencarian tidak valid',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             Log::error('Public API Error - Search Penduduk', [
@@ -166,7 +167,7 @@ class PublicApiProxyController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan sistem',
-                'data' => []
+                'data' => [],
             ], 500);
         }
     }
@@ -182,7 +183,7 @@ class PublicApiProxyController extends Controller
                 'endpoint' => $request->path(),
                 'ip' => $request->ip(),
                 'user_agent' => $request->userAgent(),
-                'nik' => $nik,
+                'has_nik' => ! empty($nik),
             ]);
 
             // Validasi input
@@ -215,33 +216,33 @@ class PublicApiProxyController extends Controller
                 return response()->json([
                     'success' => true,
                     'data' => $safeData,
-                    'total' => $safeData->count()
+                    'total' => $safeData->count(),
                 ]);
             }
 
             return response()->json([
                 'success' => false,
                 'message' => 'Tidak ada surat ditemukan',
-                'data' => []
+                'data' => [],
             ], 404);
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'NIK tidak valid',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             Log::error('Public API Error - Get Surat by NIK', [
                 'error' => $e->getMessage(),
-                'nik' => $nik,
+                'has_nik' => ! empty($nik),
                 'ip' => $request->ip(),
             ]);
 
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan sistem',
-                'data' => []
+                'data' => [],
             ], 500);
         }
     }
@@ -287,14 +288,14 @@ class PublicApiProxyController extends Controller
                 return response()->json([
                     'success' => true,
                     'data' => $safeData,
-                    'total' => $safeData->count()
+                    'total' => $safeData->count(),
                 ]);
             }
 
             return response()->json([
                 'success' => false,
                 'message' => 'Surat tidak ditemukan',
-                'data' => []
+                'data' => [],
             ], 404);
 
         } catch (\Exception $e) {
@@ -307,7 +308,7 @@ class PublicApiProxyController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan sistem',
-                'data' => []
+                'data' => [],
             ], 500);
         }
     }
@@ -333,6 +334,7 @@ class PublicApiProxyController extends Controller
 
             if ($response->successful()) {
                 $data = $response->json();
+
                 return response()->json($data);
             }
 
@@ -346,7 +348,7 @@ class PublicApiProxyController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil statistik',
-                'data' => []
+                'data' => [],
             ], 400);
 
         } catch (\Exception $e) {
@@ -358,7 +360,7 @@ class PublicApiProxyController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan sistem',
-                'data' => []
+                'data' => [],
             ], 500);
         }
     }
@@ -408,7 +410,7 @@ class PublicApiProxyController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil testimoni',
-                'data' => []
+                'data' => [],
             ], 400);
 
         } catch (\Exception $e) {
@@ -420,7 +422,7 @@ class PublicApiProxyController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan sistem',
-                'data' => []
+                'data' => [],
             ], 500);
         }
     }
@@ -471,7 +473,7 @@ class PublicApiProxyController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil struktur desa',
-                'data' => []
+                'data' => [],
             ], 400);
 
         } catch (\Exception $e) {
@@ -483,7 +485,7 @@ class PublicApiProxyController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan sistem',
-                'data' => []
+                'data' => [],
             ], 500);
         }
     }

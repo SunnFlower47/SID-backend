@@ -2,16 +2,17 @@
 
 namespace App\Services\Kependudukan;
 
-use App\Models\Penduduk;
+use App\Models\DesaSetting;
+use App\Models\Dusun;
 use App\Models\KartuKeluarga;
 use App\Models\Mutasi;
-use App\Services\Kependudukan\KartuKeluargaService;
+use App\Models\Penduduk;
+use App\Models\Rt;
+use App\Models\Rw;
+use App\Models\SuratPengajuan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-
-use App\Models\SuratPengajuan;
-use App\Models\DesaSetting;
 
 class MutasiService
 {
@@ -27,27 +28,27 @@ class MutasiService
      */
     public function getWilayahTree()
     {
-        $dusuns = \App\Models\Dusun::orderBy('nama')->get();
-        $rws = \App\Models\Rw::with('rts')->orderBy('kode')->get();
+        $dusuns = Dusun::orderBy('nama')->get();
+        $rws = Rw::with('rts')->orderBy('kode')->get();
 
-        return $dusuns->map(function($dusun) use ($rws) {
+        return $dusuns->map(function ($dusun) use ($rws) {
             return [
                 'id' => $dusun->id,
                 'nama' => $dusun->nama,
-                'rws' => $rws->filter(function($rw) use ($dusun) {
+                'rws' => $rws->filter(function ($rw) use ($dusun) {
                     return $rw->rts->where('dusun_id', $dusun->id)->count() > 0;
-                })->map(function($rw) use ($dusun) {
+                })->map(function ($rw) use ($dusun) {
                     return [
                         'id' => $rw->id,
                         'kode' => $rw->kode,
-                        'rts' => $rw->rts->where('dusun_id', $dusun->id)->map(function($rt) {
+                        'rts' => $rw->rts->where('dusun_id', $dusun->id)->map(function ($rt) {
                             return [
                                 'id' => $rt->id,
-                                'kode' => $rt->kode
+                                'kode' => $rt->kode,
                             ];
-                        })->values()
+                        })->values(),
                     ];
-                })->values()
+                })->values(),
             ];
         })->values();
     }
@@ -57,7 +58,8 @@ class MutasiService
      */
     public function getMasterRwOptions()
     {
-        $rws = \App\Models\Rw::with(['rts.dusun'])->orderBy('kode')->get();
+        $rws = Rw::with(['rts.dusun'])->orderBy('kode')->get();
+
         return $rws->map(function ($rw) {
             return [
                 'id' => $rw->id,
@@ -74,6 +76,7 @@ class MutasiService
             ];
         })->values();
     }
+
     /**
      * Handle Kelahiran logic
      */
@@ -81,8 +84,8 @@ class MutasiService
     {
         // Ambil data keluarga (Source of Truth)
         $kk = KartuKeluarga::where('nkk', $validated['nkk'])->first();
-        if (!$kk) {
-            throw new \Exception('Tidak ditemukan data Kartu Keluarga dengan NKK: ' . $validated['nkk']);
+        if (! $kk) {
+            throw new \Exception('Tidak ditemukan data Kartu Keluarga dengan NKK: '.$validated['nkk']);
         }
 
         // Buat penduduk baru (Hanya field unik, alamat & wilayah ikut KK)
@@ -159,13 +162,13 @@ class MutasiService
                     'hari' => $validated['hari_meninggal'],
                     'tanggal' => $validated['tanggal_mutasi'],
                     'jam' => $validated['jam_meninggal'],
-                    'bertempat_di' => $validated['bertempat_di']
+                    'bertempat_di' => $validated['bertempat_di'],
                 ],
                 'pemakaman' => [
                     'hari' => $validated['hari_pemakaman'],
                     'tanggal' => $validated['tanggal_pemakaman'],
                     'jam' => $validated['jam_pemakaman'],
-                    'lokasi' => $validated['lokasi_pemakaman']
+                    'lokasi' => $validated['lokasi_pemakaman'],
                 ],
                 'pelapor_nama' => $validated['pelapor_nama'] ?? null,
                 'pelapor_umur' => $validated['pelapor_umur'] ?? null,
@@ -179,11 +182,11 @@ class MutasiService
         try {
             $suratId = $validated['surat_pengajuan_id'] ?? null;
 
-            if (!$suratId) {
+            if (! $suratId) {
                 $suratTypeId = 'kematian';
-                $nomorSurat = \App\Models\DesaSetting::generateNomorSurat($suratTypeId);
+                $nomorSurat = DesaSetting::generateNomorSurat($suratTypeId);
 
-                $surat = \App\Models\SuratPengajuan::create([
+                $surat = SuratPengajuan::create([
                     'jenis_surat' => $suratTypeId,
                     'penduduk_id' => $penduduk->id,
                     'nomor_surat' => $nomorSurat,
@@ -196,13 +199,13 @@ class MutasiService
                             'hari' => $validated['hari_meninggal'],
                             'tanggal' => $validated['tanggal_mutasi'],
                             'jam' => $validated['jam_meninggal'],
-                            'bertempat_di' => $validated['bertempat_di']
+                            'bertempat_di' => $validated['bertempat_di'],
                         ],
                         'pemakaman' => [
                             'hari' => $validated['hari_pemakaman'],
                             'tanggal' => $validated['tanggal_pemakaman'],
                             'jam' => $validated['jam_pemakaman'],
-                            'lokasi' => $validated['lokasi_pemakaman']
+                            'lokasi' => $validated['lokasi_pemakaman'],
                         ],
                         'alasan' => $validated['alasan'],
                         'pelapor_nama' => $validated['pelapor_nama'] ?? null,
@@ -211,7 +214,7 @@ class MutasiService
                         'pelapor_alamat' => $validated['pelapor_alamat'] ?? null,
                         'pelapor_hubungan' => $validated['pelapor_hubungan'] ?? null,
                     ],
-                    'keterangan_tambahan' => 'Dibuat otomatis melalui mutasi kematian'
+                    'keterangan_tambahan' => 'Dibuat otomatis melalui mutasi kematian',
                 ]);
                 $suratId = $surat->id;
             }
@@ -221,7 +224,7 @@ class MutasiService
             $mutasi->update(['detail_tambahan' => $detailMutasi]);
 
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Gagal memproses link surat kematian: ' . $e->getMessage());
+            Log::error('Gagal memproses link surat kematian: '.$e->getMessage());
         }
 
         // Soft delete penduduk
@@ -234,8 +237,8 @@ class MutasiService
     public function handlePindahMasuk(array $validated)
     {
         return DB::transaction(function () use ($validated) {
-            $nkkToUse = !empty($validated['nkk']) ? $validated['nkk'] : ($validated['nkk_new'] ?? null);
-            
+            $nkkToUse = ! empty($validated['nkk']) ? $validated['nkk'] : ($validated['nkk_new'] ?? null);
+
             $kk = KartuKeluarga::firstOrCreate(
                 ['nkk' => $nkkToUse],
                 [
@@ -281,14 +284,16 @@ class MutasiService
                 'tanggal_mutasi' => $validated['tanggal_mutasi'],
                 'alasan' => $validated['alasan'] ?? 'Pindah masuk ke Desa Cibatu',
                 'detail_tambahan' => [
-                    'kk_option' => !empty($validated['nkk']) ? 'existing' : 'new',
-                    'family_members' => $validated['family_members'] ?? []
-                ]
+                    'kk_option' => ! empty($validated['nkk']) ? 'existing' : 'new',
+                    'family_members' => $validated['family_members'] ?? [],
+                ],
             ]);
 
             if (isset($validated['family_members']) && is_array($validated['family_members'])) {
                 foreach ($validated['family_members'] as $member) {
-                    if (empty($member['nik']) || empty($member['nama'])) continue;
+                    if (empty($member['nik']) || empty($member['nama'])) {
+                        continue;
+                    }
 
                     $newMember = Penduduk::create([
                         'kartu_keluarga_id' => $kk->id,
@@ -334,7 +339,7 @@ class MutasiService
     public function handlePindahKeluar(array $validated)
     {
         $penduduk = Penduduk::withTrashed()->findOrFail($validated['penduduk_id']);
-        
+
         $snapshotAsal = [
             'nkk' => $penduduk->kartuKeluarga->nkk ?? $penduduk->nkk,
             'alamat' => $penduduk->kartuKeluarga->alamat ?? $penduduk->alamat,
@@ -349,8 +354,8 @@ class MutasiService
 
         $anggotaPindahIds = $validated['anggota_pindah'] ?? [];
         $snapshotAnggota = [];
-        
-        if (!empty($anggotaPindahIds)) {
+
+        if (! empty($anggotaPindahIds)) {
             $anggotaPindah = Penduduk::whereIn('id', $anggotaPindahIds)->get();
             foreach ($anggotaPindah as $member) {
                 $snapshotAnggota[] = [
@@ -384,7 +389,7 @@ class MutasiService
             ],
         ]);
 
-        if (!empty($anggotaPindahIds)) {
+        if (! empty($anggotaPindahIds)) {
             foreach ($anggotaPindah as $member) {
                 Mutasi::create([
                     'penduduk_id' => $member->id,
@@ -409,7 +414,7 @@ class MutasiService
      */
     public function handlePindahRTRW(array $validated)
     {
-        if (empty($validated['nkk']) && !empty($validated['penduduk_id'])) {
+        if (empty($validated['nkk']) && ! empty($validated['penduduk_id'])) {
             $validated['nkk'] = Penduduk::withTrashed()->findOrFail($validated['penduduk_id'])->nkk;
         }
 
@@ -417,7 +422,7 @@ class MutasiService
         $anggotaKeluarga = Penduduk::where('kartu_keluarga_id', $kk->id)->get();
 
         if ($anggotaKeluarga->isEmpty()) {
-            throw new \Exception('Tidak ada anggota keluarga yang terhubung dengan Kartu Keluarga ID: ' . $kk->id);
+            throw new \Exception('Tidak ada anggota keluarga yang terhubung dengan Kartu Keluarga ID: '.$kk->id);
         }
 
         $rtIdTujuan = $validated['rt_id_tujuan'];
@@ -452,30 +457,30 @@ class MutasiService
                 'dusun_id' => $dusunIdTujuan,
                 'alamat' => $alamatTujuan,
             ]);
-            
+
             $this->kkService->recalculate($kk->id);
         }
 
         $kepalaKeluarga = $anggotaKeluarga->where('kedudukan_keluarga', 'Kepala Keluarga')->first();
 
-        $rtAsal = optional(\App\Models\Rt::find($rtIdAsal))->kode;
-        $rwAsal = optional(\App\Models\Rw::find($rwIdAsal))->kode;
-        $dusunAsal = optional(\App\Models\Dusun::find($dusunIdAsal))->nama;
-        
-        $rtTujuan = optional(\App\Models\Rt::find($rtIdTujuan))->kode;
-        $rwTujuan = optional(\App\Models\Rw::find($rwIdTujuan))->kode;
-        $dusunTujuan = optional(\App\Models\Dusun::find($dusunIdTujuan))->nama;
+        $rtAsal = optional(Rt::find($rtIdAsal))->kode;
+        $rwAsal = optional(Rw::find($rwIdAsal))->kode;
+        $dusunAsal = optional(Dusun::find($dusunIdAsal))->nama;
 
-        $asalLengkap = 'RT ' . $rtAsal . '/RW ' . $rwAsal . ' (' . ($dusunAsal ?? '-') . ')';
-        $tujuanLengkap = 'RT ' . $rtTujuan . '/RW ' . $rwTujuan . ' (' . ($dusunTujuan ?? '-') . ')';
+        $rtTujuan = optional(Rt::find($rtIdTujuan))->kode;
+        $rwTujuan = optional(Rw::find($rwIdTujuan))->kode;
+        $dusunTujuan = optional(Dusun::find($dusunIdTujuan))->nama;
+
+        $asalLengkap = 'RT '.$rtAsal.'/RW '.$rwAsal.' ('.($dusunAsal ?? '-').')';
+        $tujuanLengkap = 'RT '.$rtTujuan.'/RW '.$rwTujuan.' ('.($dusunTujuan ?? '-').')';
 
         Mutasi::create([
             'penduduk_id' => $kepalaKeluarga->id ?? $anggotaKeluarga->first()->id,
             'jenis_mutasi' => 'pindah_rt_rw',
             'kategori_mutasi' => 'dalam_desa',
-            'asal_tujuan' => $asalLengkap . ' → ' . $tujuanLengkap,
+            'asal_tujuan' => $asalLengkap.' → '.$tujuanLengkap,
             'tanggal_mutasi' => $validated['tanggal_mutasi'],
-            'alasan' => $validated['asal_tujuan'] ?? 'Pindah RT/RW satu KK (' . $anggotaKeluarga->count() . ' anggota)',
+            'alasan' => $validated['asal_tujuan'] ?? 'Pindah RT/RW satu KK ('.$anggotaKeluarga->count().' anggota)',
             'dokumen_pendukung' => null,
             'detail_tambahan' => [
                 'snapshot_asal' => [
@@ -511,11 +516,11 @@ class MutasiService
         $newNKK = null;
         $isNewFamily = false;
 
-        if ($validated['kategori_mutasi'] === 'dalam_desa' && ($validated['kk_option'] ?? '') === 'existing' && !empty($validated['nkk_existing_id'])) {
+        if ($validated['kategori_mutasi'] === 'dalam_desa' && ($validated['kk_option'] ?? '') === 'existing' && ! empty($validated['nkk_existing_id'])) {
             $newNKK = $validated['nkk_existing_id'];
             $newKK = KartuKeluarga::where('nkk', $newNKK)->first();
             $isNewFamily = false;
-        } elseif ($validated['kategori_mutasi'] === 'dalam_desa' && ($validated['kk_option'] ?? '') === 'new' && !empty($validated['nkk_baru'])) {
+        } elseif ($validated['kategori_mutasi'] === 'dalam_desa' && ($validated['kk_option'] ?? '') === 'new' && ! empty($validated['nkk_baru'])) {
             $newNKK = $validated['nkk_baru'];
             $newKK = KartuKeluarga::firstOrCreate(
                 ['nkk' => $newNKK],
@@ -552,7 +557,7 @@ class MutasiService
         $anggotaDataInput = $validated['anggota_pisah_data'] ?? [];
         $anggotaIds = collect($anggotaDataInput)->pluck('id')->toArray();
 
-        if (!empty($anggotaIds)) {
+        if (! empty($anggotaIds)) {
             $anggotaPindah = Penduduk::whereIn('id', $anggotaIds)->get();
             $anggotaPindahSnapshot = $anggotaPindah->map(function ($anggota) {
                 return [
@@ -583,16 +588,16 @@ class MutasiService
         }
 
         $movedCount = 1;
-        if (!empty($anggotaDataInput)) {
+        if (! empty($anggotaDataInput)) {
             if ($validated['kategori_mutasi'] === 'dalam_desa') {
                 foreach ($anggotaDataInput as $memberData) {
                     $mId = $memberData['id'] ?? null;
                     $mRole = $memberData['kedudukan_keluarga'] ?? 'ANGGOTA KELUARGA';
-                    
+
                     if ($mId) {
                         Penduduk::where('id', $mId)->update([
                             'kartu_keluarga_id' => $newKK ? $newKK->id : null,
-                            'kedudukan_keluarga' => $mRole
+                            'kedudukan_keluarga' => $mRole,
                         ]);
                     }
                 }
@@ -608,7 +613,7 @@ class MutasiService
             $this->kkService->recalculate($newKK->id);
         }
 
-        $asalTujuan = "";
+        $asalTujuan = '';
         if ($validated['kategori_mutasi'] === 'dalam_desa') {
             if (($validated['kk_option'] ?? '') === 'existing' && ($validated['nkk_existing'] ?? '')) {
                 $asalTujuan = "Pisah dari KK {$oldNKK} dan gabung ke KK {$newNKK} (dalam desa)";
@@ -635,7 +640,10 @@ class MutasiService
             ];
         }
 
-        Log::info('Pisah KK - Data sebelum mutasi disimpan', ['data' => $snapshotAsal]);
+        Log::info('Pisah KK - Data sebelum mutasi disimpan', [
+            'penduduk_id' => $penduduk->id,
+            'kategori' => $validated['kategori_mutasi'] ?? null,
+        ]);
 
         Mutasi::create([
             'penduduk_id' => $penduduk->id,
@@ -650,7 +658,7 @@ class MutasiService
             ],
         ]);
 
-        if (!empty($anggotaIds)) {
+        if (! empty($anggotaIds)) {
             $anggotaPindah = Penduduk::whereIn('id', $anggotaIds)->get();
             foreach ($anggotaPindah as $member) {
                 Mutasi::create([
@@ -671,7 +679,7 @@ class MutasiService
         if (in_array($validated['kategori_mutasi'], ['dalam_kota', 'luar_kota', 'luar_negeri'])) {
             $penduduk->delete();
 
-            if (!empty($anggotaIds)) {
+            if (! empty($anggotaIds)) {
                 Penduduk::whereIn('id', $anggotaIds)->delete();
             }
         }
@@ -699,8 +707,7 @@ class MutasiService
                     'lokasi' => $validated['lokasi_pemakaman'],
                 ];
                 $mutasi->asal_tujuan = $validated['bertempat_di'];
-            } 
-            elseif ($mutasi->jenis_mutasi === 'kelahiran') {
+            } elseif ($mutasi->jenis_mutasi === 'kelahiran') {
                 if ($mutasi->penduduk) {
                     $mutasi->penduduk->update([
                         'nama' => $validated['nama_bayi'],
@@ -710,19 +717,18 @@ class MutasiService
                         'tempat_lahir' => $validated['tempat_lahir'],
                     ]);
                 }
-            }
-            elseif ($mutasi->jenis_mutasi === 'pisah_kk' || $mutasi->jenis_mutasi === 'pindah_keluar') {
+            } elseif ($mutasi->jenis_mutasi === 'pisah_kk' || $mutasi->jenis_mutasi === 'pindah_keluar') {
                 $snapshot = $detailTambahan['snapshot_asal'] ?? [];
                 if (isset($validated['anggota_pisah_data'])) {
                     $snapshot['anggota_pindah'] = $validated['anggota_pisah_data'];
                 }
                 if (isset($validated['anggota_pindah'])) {
-                    $members = Penduduk::whereIn('id', $validated['anggota_pindah'])->get()->map(function($m) {
+                    $members = Penduduk::whereIn('id', $validated['anggota_pindah'])->get()->map(function ($m) {
                         return [
                             'id' => $m->id,
                             'nama' => $m->nama,
                             'nik' => $m->nik,
-                            'kedudukan' => $m->kedudukan_keluarga
+                            'kedudukan' => $m->kedudukan_keluarga,
                         ];
                     });
                     $snapshot['anggota_pindah'] = $members;
@@ -754,7 +760,7 @@ class MutasiService
     public function cancelMutasi(Mutasi $mutasi)
     {
         return DB::transaction(function () use ($mutasi) {
-            if ($mutasi->jenis_mutasi == 'pisah_kk' && !in_array($mutasi->kategori_mutasi, ['dalam_desa'])) {
+            if ($mutasi->jenis_mutasi == 'pisah_kk' && ! in_array($mutasi->kategori_mutasi, ['dalam_desa'])) {
                 throw new \Exception('Mutasi ini tidak bisa dibatalkan. Gunakan tombol Undo untuk mengembalikan data.');
             }
 
@@ -829,7 +835,7 @@ class MutasiService
             $snapshot = $mutasi->detail_tambahan['snapshot_asal'] ?? [];
             $penduduk = Penduduk::withTrashed()->find($mutasi->penduduk_id);
 
-            if (!$penduduk) {
+            if (! $penduduk) {
                 throw new \Exception('Data penduduk tidak ditemukan untuk proses Undo.');
             }
 
@@ -861,9 +867,9 @@ class MutasiService
             }
 
             // Hapus surat pengajuan jika mutasi ini menghasilkan surat
-            if (!empty($mutasi->detail_tambahan['surat_pengajuan_id'])) {
+            if (! empty($mutasi->detail_tambahan['surat_pengajuan_id'])) {
                 $suratId = $mutasi->detail_tambahan['surat_pengajuan_id'];
-                \App\Models\SuratPengajuan::where('id', $suratId)->delete();
+                SuratPengajuan::where('id', $suratId)->delete();
             }
 
             $mutasi->forceDelete();

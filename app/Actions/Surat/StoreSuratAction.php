@@ -2,48 +2,52 @@
 
 namespace App\Actions\Surat;
 
+use App\Models\DesaSetting;
 use App\Models\SuratPengajuan;
-use App\Services\Kependudukan\PendudukDomisiliService;
+use App\Models\SuratType;
 use App\Services\Kependudukan\MutasiService;
-use Illuminate\Support\Facades\DB;
+use App\Services\Kependudukan\PendudukDomisiliService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class StoreSuratAction
 {
     public function execute(array $validated)
     {
-        \Illuminate\Support\Facades\Log::info('StoreSuratAction Executing', ['data' => $validated]);
-        
+        Log::info('StoreSuratAction Executing', ['jenis_surat' => $validated['jenis_surat'] ?? null]);
+
         return DB::transaction(function () use ($validated) {
             $status = 'selesai';
             $adminId = Auth::id();
 
             // 1. Create the letter record FIRST as an archive
-            \Illuminate\Support\Facades\Log::info('Creating SuratPengajuan record');
+            Log::info('Creating SuratPengajuan record');
             $result = $this->handleNormalLetter($validated, $status, $adminId);
             $surat = $result['data'];
-            
-            \Illuminate\Support\Facades\Log::info('SuratPengajuan record created', ['id' => $surat->id ?? 'N/A']);
+
+            Log::info('SuratPengajuan record created', ['id' => $surat->id ?? 'N/A']);
 
             // 2. Handle Automations (Mutasi/Domisili) with the Surat ID
             if ($this->isManualDomicile($validated)) {
-                \Illuminate\Support\Facades\Log::info('Handling Manual Domicile');
+                Log::info('Handling Manual Domicile');
                 $this->handleManualDomicile($validated, $surat->id);
             }
 
             if ($this->isDeathLetter($validated)) {
-                \Illuminate\Support\Facades\Log::info('Handling Death Letter');
+                Log::info('Handling Death Letter');
                 $this->handleDeathLetter($validated, $surat->id);
             }
-            
+
             return $result;
         });
     }
 
     private function isManualDomicile(array $validated): bool
     {
-        return ($validated['jenis_surat'] === 'keterangan-domisili') 
-            && isset($validated['data_tambahan']) 
+        return ($validated['jenis_surat'] === 'keterangan-domisili')
+            && isset($validated['data_tambahan'])
             && empty($validated['penduduk_id']);
     }
 
@@ -59,7 +63,7 @@ class StoreSuratAction
 
     private function isDeathLetter(array $validated): bool
     {
-        return $validated['jenis_surat'] === 'kematian' && !empty($validated['penduduk_id']);
+        return $validated['jenis_surat'] === 'kematian' && ! empty($validated['penduduk_id']);
     }
 
     private function handleDeathLetter(array $validated, $suratId = null)
@@ -90,16 +94,16 @@ class StoreSuratAction
 
     private function handleNormalLetter(array $validated, string $status, int $adminId)
     {
-        $resi = 'REQ-' . date('ymd') . '-' . strtoupper(\Illuminate\Support\Str::random(4));
-        $nomorSurat = ($status === 'selesai' || $status === 'approved') 
-            ? $this->generateNomorSurat($validated['jenis_surat']) 
+        $resi = 'REQ-'.date('ymd').'-'.strtoupper(Str::random(4));
+        $nomorSurat = ($status === 'selesai' || $status === 'approved')
+            ? $this->generateNomorSurat($validated['jenis_surat'])
             : null;
 
         $pengajuan = SuratPengajuan::create([
             'jenis_surat' => $validated['jenis_surat'],
             'penduduk_id' => $validated['penduduk_id'],
             'nomor_surat' => $nomorSurat,
-            'nomor_pengajuan'  => $resi,
+            'nomor_pengajuan' => $resi,
             'keperluan' => $validated['keperluan'],
             'tujuan' => $validated['tujuan'],
             'tanggal_surat' => $validated['tanggal_surat'],
@@ -108,7 +112,7 @@ class StoreSuratAction
             'status' => $status,
             'admin_id' => $adminId,
             'penandatangan' => $validated['penandatangan'] ?? 'kepala_desa',
-            'qr_token' => (string) \Illuminate\Support\Str::uuid(),
+            'qr_token' => (string) Str::uuid(),
             'approved_at' => $status === 'selesai' || $status === 'approved' ? now() : null,
             'completed_at' => $status === 'selesai' ? now() : null,
         ]);
@@ -117,19 +121,19 @@ class StoreSuratAction
             'type' => 'success',
             'message' => 'Surat berhasil dibuat!',
             'data' => $pengajuan,
-            'nomor_pengajuan' => $resi
+            'nomor_pengajuan' => $resi,
         ];
     }
 
     private function generateNomorSurat($suratType)
     {
         // Cari berdasarkan ID atau Slug
-        $type = \App\Models\SuratType::where('id', $suratType)
+        $type = SuratType::where('id', $suratType)
             ->orWhere('id', 'LIKE', $suratType)
             ->first();
-            
+
         $kodeSurat = $type ? $type->kode : 'SK';
 
-        return \App\Models\DesaSetting::generateNomorSurat($kodeSurat);
+        return DesaSetting::generateNomorSurat($kodeSurat);
     }
 }
