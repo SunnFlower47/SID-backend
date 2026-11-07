@@ -1,0 +1,36 @@
+# Changelog — 2026-11-07 (Security Phase 1 & Agent Guidelines)
+
+Dokumen ini mencatat seluruh perubahan pada branch `fix/security-phase-1`.
+
+---
+
+## [23:28] build — Menambahkan .dockerignore dan perbaikan build Dockerfile.prod
+- Ringkasan: Membuat berkas `.dockerignore` untuk mengecualikan `.env*`, `.git`, `tests`, `scratch`, dan file sementara lainnya dari image Docker produksi. Memperbarui `Dockerfile.prod` agar menjalankan `composer install --no-dev` di dalam kontainer secara mandiri.
+- File: `.dockerignore`, `Dockerfile.prod`, `.gitignore`
+- Commit: `ebd5bc2`
+- Test: Dockerfile build syntax check
+- Dampak/risiko: Image Docker sekarang tidak menyertakan `.env` atau `.git`, aman dipush ke registry.
+- Rollback: `git revert ebd5bc2`
+- Tindakan manual: Pastikan pada build Docker produksi lokal, `.env` dipasang via environment runtime / secret manager.
+
+---
+
+## [23:31] test — Konfigurasi SQLite in-memory test runner & guard migrasi MySQL
+- Ringkasan: Menambahkan driver guard `if (DB::getDriverName() === 'mysql')` pada statement `ALTER TABLE ... MODIFY COLUMN` di 3 migrasi agar kompatibel saat diuji dengan SQLite in-memory pada PHPUnit.
+- File: `phpunit.xml`, `database/migrations/2026_04_27_185741_update_surat_pengajuans_for_flexibility.php`, `database/migrations/2026_06_03_162012_add_alasan_kurang_to_aset_mutasi_and_update_asal_usul_enum.php`, `database/migrations/2026_06_04_160841_alter_jenis_peraturan_in_peraturan_desas_table.php`, `database/migrations/2026_06_06_160836_simplify_asal_usul_enum_in_aset_inventaris.php`, `database/migrations/2026_06_11_194409_add_tte_to_penandatangan_enum.php`, `database/migrations/2026_05_18_032917_add_bidang_fields_to_apbdes_table.php`
+- Commit: `806206a`
+- Test: `php artisan test --filter=PendudukTest` (2 passed), `php artisan test --filter=KartuKeluargaTest` (3 passed)
+- Dampak/risiko: Pengujian unit dan feature dapat berjalan cepat tanpa membutuhkan server MySQL eksternal.
+- Rollback: `git revert 806206a`
+- Tindakan manual: Tidak ada.
+
+---
+
+## [23:42] docs — Menetapkan standar aturan kerja AI agent (AGENTS.md)
+- Ringkasan: Membuat berkas `AGENTS.md` di root repositori sebagai panduan operasional AI agent, mencakup alur kerja git, konvensi commit, perlindungan PII, larangan destruktif, standar kode, dan checklist Definition of Done.
+- File: `AGENTS.md`, `logs/changelogs/2026-11-07_security_phase_1.md`
+- Commit: Pending commit
+- Test: Line count verification (<150 baris: 94 baris)
+- Dampak/risiko: Menjadi acuan kerja AI agent berikutnya agar tidak merusak codebase atau membocorkan data warga.
+- Rollback: `git rm AGENTS.md`
+- Tindakan manual: Tidak ada.
