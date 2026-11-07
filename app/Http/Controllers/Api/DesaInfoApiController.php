@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\DesaSetting;
-use Illuminate\Support\Facades\Cache;
 use App\Traits\ApiResponse;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 
 class DesaInfoApiController extends Controller
 {
@@ -39,8 +40,8 @@ class DesaInfoApiController extends Controller
                         'kode_pos' => $desaInfo['kode_pos'] ?? '41151',
                         'telepon' => $desaInfo['telepon'] ?? '(0264) 123456',
                         'email' => $desaInfo['email'] ?? 'desa@cibatu.id',
-                        'website' => $desaInfo['website'] ?? 'https://cibatu.desa.id'
-                    ]
+                        'website' => $desaInfo['website'] ?? 'https://cibatu.desa.id',
+                    ],
                 ])->withHeaders([
                     'Cache-Control' => 'public, max-age=7200',
                     'X-Content-Type-Options' => 'nosniff',
@@ -60,12 +61,15 @@ class DesaInfoApiController extends Controller
             try {
                 $desaInfo = DesaSetting::getDesaInfo();
 
-                $sanitizeUrl = function($url) {
-                    if (empty($url)) return null;
-                    $parsed = parse_url($url);
-                    if (!isset($parsed['scheme']) || !in_array($parsed['scheme'], ['http', 'https'])) {
+                $sanitizeUrl = function ($url) {
+                    if (empty($url)) {
                         return null;
                     }
+                    $parsed = parse_url($url);
+                    if (! isset($parsed['scheme']) || ! in_array($parsed['scheme'], ['http', 'https'])) {
+                        return null;
+                    }
+
                     return filter_var($url, FILTER_SANITIZE_URL);
                 };
 
@@ -102,7 +106,7 @@ class DesaInfoApiController extends Controller
                             'youtube' => $sanitizeUrl(DesaSetting::getValue('link_youtube', '')),
                             'tiktok' => $sanitizeUrl(DesaSetting::getValue('link_tiktok', '')),
                         ],
-                    ]
+                    ],
                 ])->withHeaders([
                     'Cache-Control' => 'public, max-age=600',
                     'X-Content-Type-Options' => 'nosniff',
@@ -129,12 +133,13 @@ class DesaInfoApiController extends Controller
                 'kode_pos' => $desaInfo['kode_pos'] ?? '',
                 'kecamatan' => $desaInfo['kecamatan'] ?? '',
                 'kabupaten' => $desaInfo['kabupaten'] ?? '',
-                'provinsi' => $desaInfo['provinsi'] ?? ''
+                'provinsi' => $desaInfo['provinsi'] ?? '',
             ]);
         } catch (\Exception $e) {
             return $this->errorResponse('Gagal mengambil informasi kontak', $e->getMessage(), 500);
         }
     }
+
     /**
      * Get GeoJSON batas wilayah desa
      * File disimpan di storage/app/public/geojson/ atau di S3/R2 dan dibaca server-side
@@ -146,19 +151,19 @@ class DesaInfoApiController extends Controller
                 // Ambil path dari settings
                 $storedUrl = DesaSetting::getValue('batas_wilayah_geojson', null);
 
-                if (!$storedUrl) {
+                if (! $storedUrl) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'GeoJSON batas wilayah belum diupload.'
+                        'message' => 'GeoJSON batas wilayah belum diupload.',
                     ], 404);
                 }
 
                 // Resolve relative path dari URL
                 $path = parse_url($storedUrl, PHP_URL_PATH);
-                if (!$path) {
+                if (! $path) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'URL GeoJSON tidak valid.'
+                        'message' => 'URL GeoJSON tidak valid.',
                     ], 404);
                 }
 
@@ -166,8 +171,8 @@ class DesaInfoApiController extends Controller
 
                 // Hapus nama bucket S3/R2 jika ada di segmen awal path
                 $bucket = env('AWS_BUCKET');
-                if ($bucket && (str_starts_with($cleanPath, $bucket . '/') || $cleanPath === $bucket)) {
-                    $cleanPath = substr($cleanPath, strlen($bucket . '/'));
+                if ($bucket && (str_starts_with($cleanPath, $bucket.'/') || $cleanPath === $bucket)) {
+                    $cleanPath = substr($cleanPath, strlen($bucket.'/'));
                 }
 
                 // Hapus 'storage/' jika menggunakan local public storage
@@ -178,35 +183,36 @@ class DesaInfoApiController extends Controller
                 $geojsonContent = null;
 
                 // Coba ambil dari disk default
-                if (\Illuminate\Support\Facades\Storage::exists($cleanPath)) {
-                    $geojsonContent = \Illuminate\Support\Facades\Storage::get($cleanPath);
+                $defaultDisk = config('filesystems.default', 'public');
+                if (Storage::disk($defaultDisk)->exists($cleanPath)) {
+                    $geojsonContent = Storage::disk($defaultDisk)->get($cleanPath);
                 }
                 // Coba ambil dari disk public (lokal)
-                elseif (\Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath)) {
-                    $geojsonContent = \Illuminate\Support\Facades\Storage::disk('public')->get($cleanPath);
+                elseif (Storage::disk('public')->exists($cleanPath)) {
+                    $geojsonContent = Storage::disk('public')->get($cleanPath);
                 }
                 // Coba ambil dari disk s3 jika terkonfigurasi
-                elseif (config('filesystems.disks.s3') && \Illuminate\Support\Facades\Storage::disk('s3')->exists($cleanPath)) {
-                    $geojsonContent = \Illuminate\Support\Facades\Storage::disk('s3')->get($cleanPath);
+                elseif (config('filesystems.disks.s3') && Storage::disk('s3')->exists($cleanPath)) {
+                    $geojsonContent = Storage::disk('s3')->get($cleanPath);
                 }
                 // Jika semua gagal, coba ambil file secara langsung jika lokal, atau via HTTP jika URL luar
                 else {
-                    $absolutePath = storage_path('app/public/' . $cleanPath);
+                    $absolutePath = Storage::disk('public')->path($cleanPath);
                     if (file_exists($absolutePath)) {
                         $geojsonContent = file_get_contents($absolutePath);
                     } elseif (filter_var($storedUrl, FILTER_VALIDATE_URL)) {
                         // Coba ambil via HTTP client jika itu URL valid (misal Cloudflare R2 / S3 public URL)
-                        $response = \Illuminate\Support\Facades\Http::timeout(10)->get($storedUrl);
+                        $response = Http::timeout(10)->get($storedUrl);
                         if ($response->successful()) {
                             $geojsonContent = $response->body();
                         }
                     }
                 }
 
-                if (!$geojsonContent) {
+                if (! $geojsonContent) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'File GeoJSON tidak ditemukan di server penyimpanan.'
+                        'message' => 'File GeoJSON tidak ditemukan di server penyimpanan.',
                     ], 404);
                 }
 
@@ -215,13 +221,13 @@ class DesaInfoApiController extends Controller
                 if (json_last_error() !== JSON_ERROR_NONE) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'File GeoJSON tidak valid.'
+                        'message' => 'File GeoJSON tidak valid.',
                     ], 422);
                 }
 
                 return response()->json([
                     'success' => true,
-                    'data' => $geojson
+                    'data' => $geojson,
                 ])->withHeaders([
                     'Cache-Control' => 'public, max-age=3600',
                     'X-Content-Type-Options' => 'nosniff',

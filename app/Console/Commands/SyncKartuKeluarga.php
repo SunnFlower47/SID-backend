@@ -2,10 +2,9 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
 class SyncKartuKeluarga extends Command
@@ -26,7 +25,7 @@ class SyncKartuKeluarga extends Command
     public function handle()
     {
         $this->info('Starting Elite Data Cleansing & Sync (Fase 2)...');
-        
+
         $conflicts = [];
         $stats = [
             'total' => 0,
@@ -43,17 +42,18 @@ class SyncKartuKeluarga extends Command
         $bar->start();
 
         foreach ($penduduks as $p) {
-            $nkkString = trim((string)$p->nkk);
-            
+            $nkkString = trim((string) $p->nkk);
+
             if (empty($nkkString)) {
                 $bar->advance();
+
                 continue;
             }
 
             // 1. Find the correct KK record by NKK string
             $kk = KartuKeluarga::withTrashed()->where('nkk', $nkkString)->first();
 
-            if (!$kk) {
+            if (! $kk) {
                 // ORPHAN: NKK exists in Penduduk but NO record in KartuKeluarga
                 $stats['orphan']++;
                 $conflicts[] = [
@@ -65,6 +65,7 @@ class SyncKartuKeluarga extends Command
                     'correct_id' => 'NOT FOUND',
                 ];
                 $bar->advance();
+
                 continue;
             }
 
@@ -98,18 +99,18 @@ class SyncKartuKeluarga extends Command
         $this->newLine(2);
 
         // 3. Generate Report
-        $this->info("=== Sync Results ===");
+        $this->info('=== Sync Results ===');
         $this->info("Total Residents: {$stats['total']}");
         $this->info("Fixed (Data Ngaco Cleaned): {$stats['fixed']}");
         $this->info("Orphans (No KK Record Found): {$stats['orphan']}");
         $this->info("Already Correct: {$stats['already_correct']}");
 
-        if (!empty($conflicts)) {
-            $filename = 'sync-conflicts-' . now()->format('Y-m-d-His') . '.csv';
-            $path = 'public/logs/' . $filename;
-            
+        if (! empty($conflicts)) {
+            $filename = 'sync-conflicts-'.now()->format('Y-m-d-His').'.csv';
+            $path = 'public/logs/'.$filename;
+
             $header = ['NIK', 'Nama', 'NKK String', 'Issue', 'Current ID', 'Correct ID'];
-            
+
             $handle = fopen('php://temp', 'r+');
             fputcsv($handle, $header);
             foreach ($conflicts as $row) {
@@ -120,12 +121,12 @@ class SyncKartuKeluarga extends Command
             fclose($handle);
 
             Storage::disk('local')->put($path, $content);
-            
-            $this->warn("!!! FOUND " . count($conflicts) . " CONFLICTS !!!");
-            $this->warn("Conflict Log saved to: " . storage_path('app/' . $path));
-            $this->warn("Please review this file before proceeding to Fase 3.");
+
+            $this->warn('!!! FOUND '.count($conflicts).' CONFLICTS !!!');
+            $this->warn('Conflict Log saved to: '.Storage::disk('local')->path($path));
+            $this->warn('Please review this file before proceeding to Fase 3.');
         } else {
-            $this->info("Great! No conflicts found.");
+            $this->info('Great! No conflicts found.');
         }
 
         return 0;

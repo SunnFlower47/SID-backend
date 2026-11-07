@@ -2,11 +2,13 @@
 
 namespace App\Services\System;
 
-use Illuminate\Support\Facades\Storage;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Carbon\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class BackupService
 {
@@ -21,22 +23,23 @@ class BackupService
     /**
      * Get all zip backups with metadata
      */
-    public function getBackupFiles(): \Illuminate\Support\Collection
+    public function getBackupFiles(): Collection
     {
-        $backupDir   = $this->getBackupDir();
+        $backupDir = $this->getBackupDir();
         $backupFiles = collect();
 
         if (Storage::disk('local')->exists($backupDir)) {
             $files = Storage::disk('local')->files($backupDir);
 
             $backupFiles = collect($files)
-                ->filter(fn($file) => str_ends_with($file, '.zip'))
+                ->filter(fn ($file) => str_ends_with($file, '.zip'))
                 ->map(function ($file) {
                     $path = Storage::disk('local')->path($file);
+
                     return [
-                        'name'       => basename($file),
-                        'path'       => $file,
-                        'size'       => file_exists($path) ? filesize($path) : 0,
+                        'name' => basename($file),
+                        'path' => $file,
+                        'size' => file_exists($path) ? filesize($path) : 0,
                         'created_at' => file_exists($path) ? Carbon::createFromTimestamp(filemtime($path)) : null,
                     ];
                 })
@@ -53,13 +56,13 @@ class BackupService
     public function getDiskSpaceInfo(): array
     {
         $totalBytes = disk_total_space(storage_path());
-        $freeBytes  = disk_free_space(storage_path());
-        $usedBytes  = $totalBytes - $freeBytes;
+        $freeBytes = disk_free_space(storage_path());
+        $usedBytes = $totalBytes - $freeBytes;
 
         return [
-            'total'      => $totalBytes,
-            'used'       => $usedBytes,
-            'free'       => $freeBytes,
+            'total' => $totalBytes,
+            'used' => $usedBytes,
+            'free' => $freeBytes,
             'percentage' => $totalBytes > 0 ? round(($usedBytes / $totalBytes) * 100, 2) : 0,
         ];
     }
@@ -70,11 +73,12 @@ class BackupService
     public function getBackupStats(): array
     {
         $backupFiles = $this->getBackupFiles();
+
         return [
-            'total_files'    => $backupFiles->count(),
-            'total_size'     => $backupFiles->sum('size'),
-            'last_backup'    => $backupFiles->first()['created_at'] ?? null,
-            'oldest_backup'  => $backupFiles->last()['created_at'] ?? null,
+            'total_files' => $backupFiles->count(),
+            'total_size' => $backupFiles->sum('size'),
+            'last_backup' => $backupFiles->first()['created_at'] ?? null,
+            'oldest_backup' => $backupFiles->last()['created_at'] ?? null,
         ];
     }
 
@@ -83,20 +87,20 @@ class BackupService
      */
     public function createBackup(string $type, ?string $customName = null): void
     {
-        $backupName = $customName ?: 'backup_' . now()->format('Y-m-d_H-i-s');
+        $backupName = $customName ?: 'backup_'.now()->format('Y-m-d_H-i-s');
 
         switch ($type) {
             case 'database':
-                Artisan::call('backup:run', ['--only-db' => true, '--filename' => $backupName . '_database.zip']);
+                Artisan::call('backup:run', ['--only-db' => true, '--filename' => $backupName.'_database.zip']);
                 break;
             case 'files':
-                Artisan::call('backup:run', ['--only-files' => true, '--filename' => $backupName . '_files.zip']);
+                Artisan::call('backup:run', ['--only-files' => true, '--filename' => $backupName.'_files.zip']);
                 break;
             case 'full':
-                Artisan::call('backup:run', ['--filename' => $backupName . '_full.zip']);
+                Artisan::call('backup:run', ['--filename' => $backupName.'_full.zip']);
                 break;
             default:
-                throw new \InvalidArgumentException("Tipe backup tidak valid.");
+                throw new \InvalidArgumentException('Tipe backup tidak valid.');
         }
     }
 
@@ -105,10 +109,10 @@ class BackupService
      */
     public function getBackupFilePath(string $filename): string
     {
-        $file = $this->getBackupDir() . '/' . $filename;
+        $file = $this->getBackupDir().'/'.$filename;
 
-        if (!Storage::disk('local')->exists($file)) {
-            throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException('File backup tidak ditemukan');
+        if (! Storage::disk('local')->exists($file)) {
+            throw new NotFoundHttpException('File backup tidak ditemukan');
         }
 
         return Storage::disk('local')->path($file);
@@ -119,9 +123,9 @@ class BackupService
      */
     public function deleteBackup(string $filename): void
     {
-        $file = $this->getBackupDir() . '/' . $filename;
+        $file = $this->getBackupDir().'/'.$filename;
 
-        if (!Storage::disk('local')->exists($file)) {
+        if (! Storage::disk('local')->exists($file)) {
             throw new \Exception('File backup tidak ditemukan');
         }
 
@@ -134,16 +138,16 @@ class BackupService
      */
     public function restoreBackup(string $filename): void
     {
-        $file = $this->getBackupDir() . '/' . $filename;
+        $file = $this->getBackupDir().'/'.$filename;
 
-        if (!Storage::disk('local')->exists($file)) {
-            throw new \Exception('File backup tidak ditemukan: ' . $filename);
+        if (! Storage::disk('local')->exists($file)) {
+            throw new \Exception('File backup tidak ditemukan: '.$filename);
         }
 
-        $zipPath     = Storage::disk('local')->path($file);
-        $extractPath = storage_path('app/temp_restore_' . time());
+        $zipPath = Storage::disk('local')->path($file);
+        $extractPath = Storage::disk('local')->path('temp_restore_'.time());
 
-        Log::info('[Restore] Starting restore from: ' . $filename);
+        Log::info('[Restore] Starting restore from: '.$filename);
 
         // ── 1. Extract zip ───────────────────────────────────────────────────
         $zip = new \ZipArchive;
@@ -153,33 +157,37 @@ class BackupService
         $zip->extractTo($extractPath);
         $zip->close();
 
-        Log::info('[Restore] Extracted to: ' . $extractPath);
+        Log::info('[Restore] Extracted to: '.$extractPath);
 
         try {
             // ── 2. Find .sql or .sql.gz file (recursive, cross-platform) ────
-            $sqlPath   = null;
+            $sqlPath = null;
             $sqlGzPath = null;
 
             $iter = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($extractPath));
             foreach ($iter as $f) {
-                if (!$f->isFile()) continue;
+                if (! $f->isFile()) {
+                    continue;
+                }
                 $lower = strtolower($f->getFilename());
-                if (!$sqlPath && str_ends_with($lower, '.sql')) {
+                if (! $sqlPath && str_ends_with($lower, '.sql')) {
                     $sqlPath = $f->getPathname();
                 }
-                if (!$sqlGzPath && str_ends_with($lower, '.sql.gz')) {
+                if (! $sqlGzPath && str_ends_with($lower, '.sql.gz')) {
                     $sqlGzPath = $f->getPathname();
                 }
-                if ($sqlPath) break; // prefer .sql over .gz
+                if ($sqlPath) {
+                    break;
+                } // prefer .sql over .gz
             }
 
-            if (!$sqlPath && !$sqlGzPath) {
+            if (! $sqlPath && ! $sqlGzPath) {
                 throw new \Exception('File SQL tidak ditemukan di dalam backup. Pastikan ini adalah file backup database.');
             }
 
             // Decompress .sql.gz jika tidak ada .sql
-            if (!$sqlPath && $sqlGzPath) {
-                $sqlPath     = $extractPath . '/dump.sql';
+            if (! $sqlPath && $sqlGzPath) {
+                $sqlPath = $extractPath.'/dump.sql';
                 $decompressed = gzdecode(file_get_contents($sqlGzPath));
                 if ($decompressed === false) {
                     throw new \Exception('Gagal decompress file .sql.gz dari backup.');
@@ -187,13 +195,13 @@ class BackupService
                 file_put_contents($sqlPath, $decompressed);
             }
 
-            Log::info('[Restore] SQL file: ' . $sqlPath . ' (' . number_format(filesize($sqlPath)) . ' bytes)');
+            Log::info('[Restore] SQL file: '.$sqlPath.' ('.number_format(filesize($sqlPath)).' bytes)');
 
             // ── 3. Try mysql CLI (most reliable for large dumps) ─────────────
             $mysqlBin = $this->findMysqlBinary();
 
             if ($mysqlBin) {
-                Log::info('[Restore] Using mysql CLI binary: ' . $mysqlBin);
+                Log::info('[Restore] Using mysql CLI binary: '.$mysqlBin);
                 $this->restoreViaCli($mysqlBin, $sqlPath, $extractPath);
             } else {
                 Log::info('[Restore] mysql CLI not found, falling back to PDO.');
@@ -206,7 +214,7 @@ class BackupService
             // Always clean temp dir
             if (is_dir($extractPath)) {
                 $this->deleteDirectory($extractPath);
-                Log::info('[Restore] Cleaned up temp dir: ' . $extractPath);
+                Log::info('[Restore] Cleaned up temp dir: '.$extractPath);
             }
         }
     }
@@ -215,16 +223,16 @@ class BackupService
 
     private function restoreViaCli(string $mysqlBin, string $sqlPath, string $tmpDir): void
     {
-        $cfg  = config('database.connections.' . config('database.default'));
+        $cfg = config('database.connections.'.config('database.default'));
         $host = $cfg['host'];
         $port = $cfg['port'] ?? 3306;
-        $db   = $cfg['database'];
+        $db = $cfg['database'];
         $user = $cfg['username'];
         $pass = $cfg['password'];
 
         // Write password to temp file (avoid password in shell command)
-        $myCnf = $tmpDir . DIRECTORY_SEPARATOR . '.my.cnf';
-        file_put_contents($myCnf, "[client]\npassword=" . addslashes($pass) . "\n");
+        $myCnf = $tmpDir.DIRECTORY_SEPARATOR.'.my.cnf';
+        file_put_contents($myCnf, "[client]\npassword=".addslashes($pass)."\n");
         @chmod($myCnf, 0600);
 
         $cmd = sprintf(
@@ -238,7 +246,7 @@ class BackupService
             escapeshellarg($sqlPath)
         );
 
-        $output     = [];
+        $output = [];
         $returnCode = 0;
         exec($cmd, $output, $returnCode);
 
@@ -246,11 +254,11 @@ class BackupService
 
         if ($returnCode !== 0) {
             $err = implode("\n", $output);
-            Log::error('[Restore] CLI failed (exit ' . $returnCode . '): ' . $err);
-            throw new \Exception('Restore via mysql CLI gagal: ' . $err);
+            Log::error('[Restore] CLI failed (exit '.$returnCode.'): '.$err);
+            throw new \Exception('Restore via mysql CLI gagal: '.$err);
         }
 
-        Log::info('[Restore] CLI restore completed, exit code: ' . $returnCode);
+        Log::info('[Restore] CLI restore completed, exit code: '.$returnCode);
     }
 
     private function restoreViaPdo(string $sqlPath): void
@@ -261,11 +269,11 @@ class BackupService
 
         try {
             // Drop all existing tables
-            $dbName   = DB::connection()->getDatabaseName();
-            $tables   = DB::select('SHOW FULL TABLES WHERE Table_type = "BASE TABLE"');
-            $tableKey = 'Tables_in_' . $dbName;
+            $dbName = DB::connection()->getDatabaseName();
+            $tables = DB::select('SHOW FULL TABLES WHERE Table_type = "BASE TABLE"');
+            $tableKey = 'Tables_in_'.$dbName;
             foreach ($tables as $tbl) {
-                DB::statement('DROP TABLE IF EXISTS `' . $tbl->$tableKey . '`');
+                DB::statement('DROP TABLE IF EXISTS `'.$tbl->$tableKey.'`');
             }
             Log::info('[Restore] Dropped all existing tables.');
 
@@ -276,12 +284,15 @@ class BackupService
             $result = $pdo->exec($sqlContent);
             if ($result === false) {
                 $err = $pdo->errorInfo();
-                throw new \Exception('PDO exec gagal: ' . ($err[2] ?? 'Unknown PDO error'));
+                throw new \Exception('PDO exec gagal: '.($err[2] ?? 'Unknown PDO error'));
             }
 
-            Log::info('[Restore] PDO exec completed. Affected rows/result: ' . $result);
+            Log::info('[Restore] PDO exec completed. Affected rows/result: '.$result);
         } finally {
-            try { DB::statement('SET FOREIGN_KEY_CHECKS=1'); } catch (\Exception $e) {}
+            try {
+                DB::statement('SET FOREIGN_KEY_CHECKS=1');
+            } catch (\Exception $e) {
+            }
         }
     }
 
@@ -299,7 +310,7 @@ class BackupService
         ];
 
         foreach ($candidates as $candidate) {
-            $test = @shell_exec(escapeshellarg($candidate) . ' --version 2>&1');
+            $test = @shell_exec(escapeshellarg($candidate).' --version 2>&1');
             if ($test && str_contains(strtolower($test), 'mysql')) {
                 return $candidate;
             }
@@ -310,7 +321,9 @@ class BackupService
 
     private function deleteDirectory(string $dir): void
     {
-        if (!is_dir($dir)) return;
+        if (! is_dir($dir)) {
+            return;
+        }
         $items = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($dir, \RecursiveDirectoryIterator::SKIP_DOTS),
             \RecursiveIteratorIterator::CHILD_FIRST

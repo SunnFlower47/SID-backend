@@ -7,14 +7,16 @@ use Tests\TestCase;
 class StorageDiskExplicitTest extends TestCase
 {
     /**
-     * Whitelist berkas publik spesifik yang diizinkan memanggil store() tanpa disk eksplisit
-     * karena ditujukan untuk aset publik (logo, kontak desa, dll.) pada disk default (s3 / public).
+     * Whitelist berkas publik spesifik yang diizinkan memanggil operasi storage publik (logo, berita publik, dsb.)
      */
     protected array $allowedPublicFiles = [
         'app/Http/Controllers/Tenant/Admin/DesaSettingsController.php',
         'app/Http/Controllers/Tenant/Admin/VillageProfileController.php',
         'app/Http/Controllers/Tenant/Pelayanan/KontakDesaController.php',
         'app/Services/System/FileUploadService.php',
+        'app/Helpers/StorageHelper.php',
+        'app/Models/Berita.php',
+        'app/Models/StrukturDesa.php',
     ];
 
     /**
@@ -44,13 +46,10 @@ class StorageDiskExplicitTest extends TestCase
                 }
             }
 
-            // Lewati whitelist publik resmi
-            if (in_array($relativePath, $this->allowedPublicFiles)) {
-                continue;
-            }
-
             $content = file_get_contents($file->getPathname());
             $lines = explode("\n", $content);
+
+            $isWhitelistedPublicFile = in_array($relativePath, $this->allowedPublicFiles, true);
 
             foreach ($lines as $index => $line) {
                 $lineNum = $index + 1;
@@ -61,28 +60,49 @@ class StorageDiskExplicitTest extends TestCase
                     continue;
                 }
 
-                // Cek Storage::put tanpa disk eksplisit (misal bukan Storage::disk(...)->put)
-                if (preg_match('/Storage::put\s*\(/', $line)) {
-                    $violations[] = "{$relativePath}:{$lineNum} memanggil Storage::put() tanpa disk eksplisit.";
+                // Cek storage_path('app/...') langsung di seluruh app/
+                if (preg_match('#storage_path\s*\(\s*[\'"]app[/\'"]#i', $line)) {
+                    $violations[] = "{$relativePath}:{$lineNum} memanggil storage_path('app/...') langsung alih-alih Storage::disk(...)->path(...).";
                 }
 
-                // Cek $file->store(...) tanpa parameter disk kedua
-                // store('folder') -> 1 argumen, store('folder', 'disk') -> 2 argumen
-                if (preg_match('/->store\s*\(\s*[\'"][^\'"]+[\'"]\s*\)/', $line)) {
-                    $violations[] = "{$relativePath}:{$lineNum} memanggil ->store() tanpa parameter disk eksplisit.";
-                }
+                // Rule-rule berikut dicek untuk file di luar allowlist publik
+                if (! $isWhitelistedPublicFile) {
+                    // Cek Storage::put tanpa disk eksplisit
+                    if (preg_match('/Storage::put\s*\(/', $line)) {
+                        $violations[] = "{$relativePath}:{$lineNum} memanggil Storage::put() tanpa disk eksplisit.";
+                    }
 
-                // Cek $file->storeAs(...) tanpa parameter disk ketiga
-                // storeAs('folder', $name) -> 2 argumen, storeAs('folder', $name, 'disk') -> 3 argumen
-                if (preg_match('/->storeAs\s*\(\s*[^,]+,\s*[^,\)]+\s*\)/', $line)) {
-                    $violations[] = "{$relativePath}:{$lineNum} memanggil ->storeAs() tanpa parameter disk eksplisit.";
+                    // Cek Storage::(get|exists|delete|url|download|response) tanpa disk eksplisit
+                    if (preg_match('/Storage::(get|exists|delete|url|download|response)\s*\(/', $line)) {
+                        $violations[] = "{$relativePath}:{$lineNum} memanggil Storage facade tanpa disk eksplisit.";
+                    }
+
+                    // Cek $file->store(...) tanpa parameter disk kedua
+                    if (preg_match('/->store\s*\(\s*[\'"][^\'"]+[\'"]\s*\)/', $line)) {
+                        $violations[] = "{$relativePath}:{$lineNum} memanggil ->store() tanpa parameter disk eksplisit.";
+                    }
+
+                    // Cek $file->storeAs(...) tanpa parameter disk ketiga
+                    if (preg_match('/->storeAs\s*\(\s*[^,]+,\s*[^,\)]+\s*\)/', $line)) {
+                        $violations[] = "{$relativePath}:{$lineNum} memanggil ->storeAs() tanpa parameter disk eksplisit.";
+                    }
+
+                    // Cek $file->putFile(...) tanpa parameter disk kedua
+                    if (preg_match('/->putFile\s*\(\s*[\'"][^\'"]+[\'"]\s*,\s*[^,\)]+\s*\)/', $line)) {
+                        $violations[] = "{$relativePath}:{$lineNum} memanggil ->putFile() tanpa disk eksplisit.";
+                    }
+
+                    // Cek $file->putFileAs(...) tanpa parameter disk ketiga
+                    if (preg_match('/->putFileAs\s*\(\s*[^,]+,\s*[^,]+,\s*[^,\)]+\s*\)/', $line)) {
+                        $violations[] = "{$relativePath}:{$lineNum} memanggil ->putFileAs() tanpa disk eksplisit.";
+                    }
                 }
             }
         }
 
         $this->assertEmpty(
             $violations,
-            "Ditemukan pemanggilan penyimpanan berkas tanpa disk eksplisit:\n".implode("\n", $violations)
+            "Ditemukan pelanggaran penegakan penyimpanan berkas:\n".implode("\n", $violations)
         );
     }
 }

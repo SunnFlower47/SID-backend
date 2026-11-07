@@ -2,8 +2,9 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Helpers\StorageHelper;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Storage;
 
 class CheckStorageLink extends Command
 {
@@ -30,12 +31,12 @@ class CheckStorageLink extends Command
 
         // Cek storage link
         $isLinked = StorageHelper::isStorageLinked();
-        $this->line('Storage Link Status: ' . ($isLinked ? '<fg=green>LINKED</>' : '<fg=red>NOT LINKED</>'));
+        $this->line('Storage Link Status: '.($isLinked ? '<fg=green>LINKED</>' : '<fg=red>NOT LINKED</>'));
 
         if ($isLinked) {
             $this->info('✅ Storage link sudah aktif');
-            $this->line('Public storage path: ' . public_path('storage'));
-            $this->line('Target path: ' . storage_path('app/public'));
+            $this->line('Public storage path: '.public_path('storage'));
+            $this->line('Target path: '.Storage::disk('public')->path(''));
         } else {
             $this->warn('❌ Storage link belum aktif');
             $this->line('Ini akan menyebabkan logo dan file upload tidak bisa diakses');
@@ -69,11 +70,11 @@ class CheckStorageLink extends Command
         // Cek file backup
         $this->line('');
         $this->info('=== CHECK BACKUP FILES ===');
-        $backupDir = storage_path('app/private/Laravel');
+        $backupDir = Storage::disk('local')->path('Laravel');
 
         if (is_dir($backupDir)) {
-            $files = glob($backupDir . '/*.zip');
-            $this->line('Backup files found: ' . count($files));
+            $files = glob($backupDir.'/*.zip');
+            $this->line('Backup files found: '.count($files));
 
             foreach ($files as $file) {
                 $filename = basename($file);
@@ -81,7 +82,7 @@ class CheckStorageLink extends Command
                 $this->line("- {$filename} ({$size} KB)");
             }
         } else {
-            $this->warn('Backup directory tidak ditemukan: ' . $backupDir);
+            $this->warn('Backup directory tidak ditemukan: '.$backupDir);
         }
 
         // Cek permission
@@ -90,14 +91,14 @@ class CheckStorageLink extends Command
         $storagePath = storage_path();
         $publicPath = public_path();
 
-        $this->line('Storage writable: ' . (is_writable($storagePath) ? '<fg=green>YES</>' : '<fg=red>NO</>'));
-        $this->line('Public writable: ' . (is_writable($publicPath) ? '<fg=green>YES</>' : '<fg=red>NO</>'));
+        $this->line('Storage writable: '.(is_writable($storagePath) ? '<fg=green>YES</>' : '<fg=red>NO</>'));
+        $this->line('Public writable: '.(is_writable($publicPath) ? '<fg=green>YES</>' : '<fg=red>NO</>'));
 
-        if (!is_writable($storagePath)) {
+        if (! is_writable($storagePath)) {
             $this->warn('Storage tidak writable! Jalankan: chmod -R 775 storage');
         }
 
-        if (!is_writable($publicPath)) {
+        if (! is_writable($publicPath)) {
             $this->warn('Public tidak writable! Jalankan: chmod -R 775 public');
         }
 

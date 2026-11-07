@@ -25,10 +25,14 @@ class StorageHelper
             return true;
         }
 
-        // Fallback: cek dengan path langsung
-        $fullPath = storage_path('app/'.$path);
+        // Fallback: cek dengan disk path
+        try {
+            $fullPath = Storage::disk($disk)->path($path);
 
-        return file_exists($fullPath);
+            return file_exists($fullPath);
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**
