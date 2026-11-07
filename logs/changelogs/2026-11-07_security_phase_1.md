@@ -67,3 +67,14 @@ Dokumen ini mencatat seluruh perubahan pada branch `fix/security-phase-1`.
 - Dampak/risiko: Berkas log aplikasi sekarang steril dari data pribadi warga (UU PDP compliance), tanpa mengurangi kemampuan observabilitas sistem.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.
+
+---
+
+## [23:56] security — Pendaftaran Security Headers ke grup middleware web
+- Ringkasan: Mendaftarkan `AdminSecurityMiddleware` ke grup middleware `web` di `bootstrap/app.php` untuk memastikan setiap respon HTTP mengembalikan security headers standar (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `X-XSS-Protection: 1; mode=block`, `Referrer-Policy: strict-origin-when-cross-origin`). Berdasarkan analisis risiko, filter string naif SQLi/XSS dinonaktifkan demi mencegah false positive pada konten editor berita (HTML) dan formulir warga, di mana perlindungan injection telah dijamin oleh Eloquent PDO Parameter Binding dan React JSX escaping.
+- File: `app/Http/Middleware/AdminSecurityMiddleware.php`, `bootstrap/app.php`, `tests/Feature/SecurityHeadersTest.php`
+- Commit: `de1c14f`
+- Test: `php artisan test --filter=SecurityHeadersTest` (1 passed, 9 assertions)
+- Dampak/risiko: Melindungi aplikasi dari serangan clickjacking, MIME confusion, dan kebocoran referrer tanpa mengganggu fungsionalitas input form atau editor konten.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
