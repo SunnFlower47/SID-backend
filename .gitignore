@@ -49,3 +49,6 @@ storage/framework/views/*
 
 # Tenant storage
 /storage/tenant*/
+
+# Local S3 secrets
+docker/seaweedfs/s3.json

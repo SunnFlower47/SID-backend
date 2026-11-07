@@ -118,3 +118,15 @@ Dokumen ini mencatat seluruh perbaikan bertahap pada branch `chore/storage-separ
 - Dampak/risiko: Naskah draf perdes terlindungi dari akses publik; hanya naskah yang telah sah disetujui yang dapat diakses publik melalui header stream yang aman.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.
+
+
+---
+
+## [01:12] chore — Integrasi SeaweedFS S3 backend untuk lingkungan development lokal
+- Ringkasan: Menggantikan MinIO dengan SeaweedFS (`chrislusf/seaweedfs:3.79`) pada `docker-compose.dev.yml` dengan port strictly loopback `127.0.0.1:8333` dan healthcheck master cluster. Menyiapkan template autentikasi S3 `docker/seaweedfs/s3.json.template` dengan izin non-admin (`Read, Write, List, Tagging`) untuk aplikasi Laravel dan pembacaan anonim bucket publik `desa-cibatu-public`. Menyediakan skrip inisialisasi idempotent `scripts/init-seaweedfs.bat` dan `.sh`, mengabaikan `docker/seaweedfs/s3.json` dari Git, memperbarui `.env.example`, serta menambahkan test integrasi S3 feature testing.
+- File: `docker-compose.dev.yml`, `docker/seaweedfs/s3.json.template`, `.gitignore`, `.env.example`, `scripts/*`, `tests/Feature/Storage/SeaweedFsIntegrationTest.php`
+- Commit: `6202f81`
+- Test: `scripts/init-seaweedfs.bat`, `php scripts/test-seaweedfs-s3.php`, `php artisan test --filter=SeaweedFsIntegrationTest` (3 passed)
+- Dampak/risiko: Menyediakan penyimpanan object storage S3 lokal yang ringan, sepenuhnya open-source, dan aman tanpa lisensi berbayar; izin akses anonim dan laravel-app terisolasi dengan ketat.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Jalankan `scripts\init-seaweedfs.bat` untuk menjalankan SeaweedFS lokal saat development.
