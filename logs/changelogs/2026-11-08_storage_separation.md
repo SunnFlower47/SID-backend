@@ -133,11 +133,51 @@ Dokumen ini mencatat seluruh perbaikan bertahap pada branch `chore/storage-separ
 
 ---
 
-## [01:45] chore — Finalisasi pemisahan storage, perketat whitelist arsitektur, dan hapus dependensi TinyMCE
-- Ringkasan: Memperketat whitelist `StorageDiskExplicitTest` dari folder luas menjadi 4 file publik spesifik. Memperkuat validasi server pada upload pengaduan publik dengan pembatasan array maksimal 5 berkas. Mempertegas otorisasi pratinjau draf Perdes agar memerlukan permission staf `peraturan_desa.view` atau `anggaran.view` (menolak user non-staf dengan 404). Memperbarui `SeaweedFsIntegrationTest` agar aman di-skip secara graceful saat offline tanpa Docker. Menghapus paket dependensi mati `tinymce` dan `@tinymce/tinymce-react` via npm uninstall.
-- File: `tests/Unit/Architecture/StorageDiskExplicitTest.php`, `app/Http/Controllers/Api/PengaduanController.php`, `app/Http/Requests/Pengaduan/StorePengaduanRequest.php`, `tests/Feature/Storage/PengaduanStorageTest.php`, `tests/Feature/Storage/PeraturanDesaStorageTest.php`, `tests/Feature/Storage/SeaweedFsIntegrationTest.php`, `package.json`, `package-lock.json`
-- Commit: `999f84d`
-- Test: `php artisan test tests/Feature/Storage tests/Unit/Architecture` (34 passed), `npm run build` (success 1.71s), `./vendor/bin/pint --test --dirty` (passed)
-- Dampak/risiko: Arsitektur terlindungi dari folder luas, ketergantungan paket frontend berkurang, upload foto pengaduan dibatasi kuota aman.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
+
+---
+
+## [02:35] feat — Penegakan allowlist direktori publik pada FileUploadService dan pengetatan test arsitektur
+- Ringkasan: Menambahkan `ALLOWED_PUBLIC_FOLDERS` dan validasi ketat pada `FileUploadService` guna memastikan hanya aset publik sah (`berita`, `fasilitas-desa`, `struktur-desa`, `umkms`, `logos`, `profil-desa`, `kontak-desa`) yang dapat disimpan di disk publik, serta menolak folder sensitif (`pengaduan`, `mutasi-documents`, `surat-balasan`) dengan `InvalidArgumentException`. Mengganti pemanggilan langsung `storage_path('app/...')` di seluruh `app/` menjadi `Storage::disk('local')->path(...)`. Memperketat `StorageDiskExplicitTest` agar menangkap `putFile`, `putFileAs`, `Storage::get/exists/delete/url/download/response`, serta `storage_path('app/...')`.
+- File: `app/Services/System/FileUploadService.php`, `tests/Unit/FileUploadServiceTest.php`, `tests/Unit/Architecture/StorageDiskExplicitTest.php`, `app/Services/Pelayanan/*`, `app/Http/Controllers/*`, `app/Console/Commands/*`
+- Commit: `25a5c83`
+- Test: `php artisan test tests/Unit/FileUploadServiceTest.php tests/Unit/Architecture/StorageDiskExplicitTest.php` (4 passed)
+- Dampak/risiko: Mencegah berkas sensitif warga diunggah ke disk publik via service generik.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
+
+---
+
+## [02:37] test — Penyelarasan pengujian warisan dan penghitungan usia SQLite untuk suite hijau penuh
+- Ringkasan: Memperbaiki kegagalan pengujian lama: (1) Mengubah `RegistrationTest` dan `EmailVerificationTest` menjadi verifikasi bahwa endpoint registrasi dan verifikasi email publik dinonaktifkan (HTTP 404). (2) Memperbaiki assertion `PasswordResetTest` agar memverifikasi `CustomPasswordResetNotification` kustom aplikasi. (3) Menambahkan `RefreshDatabase` pada `ExampleTest` agar tabel `desa_settings` termigrasi. (4) Memperbaiki namespace `KartuKeluargaService` pada `KartuKeluargaSyncTest`. (5) Menyelaraskan assertion `ProfileTest` ke redirect `settings.index?tab=profile`. (6) Menambahkan fallback penghitungan rentang tanggal lahir pada `VillageStatisticsService` untuk kompatibilitas SQLite in-memory dan MySQL.
+- File: `app/Services/Kependudukan/VillageStatisticsService.php`, `tests/Feature/Auth/*`, `tests/Feature/ExampleTest.php`, `tests/Feature/KartuKeluargaSyncTest.php`, `tests/Feature/ProfileTest.php`, `tests/TestCase.php`
+- Commit: `fbc30b6`
+- Test: `php artisan test` (82 passed, 260 assertions, 0 failures)
+- Dampak/risiko: Menjamin seluruh suite pengujian proyek 100% hijau di lingkungan development lokal tanpa error palsu.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
+
+---
+
+## [02:39] chore — Koreksi konfigurasi user MySQL development pada docker-compose
+- Ringkasan: Mengubah konfigurasi `MYSQL_USER` pada `docker-compose.dev.yml` menjadi `${DB_USER:-cibatu}` untuk mencegah crash kontainer saat environment host mendefinisikan `DB_USERNAME=root` (karena MySQL 8 menolak `MYSQL_USER=root`).
+- File: `docker-compose.dev.yml`
+- Commit: `3a78187`
+- Test: `docker compose -f docker-compose.dev.yml up -d mysql` (running & healthy)
+- Dampak/risiko: Memastikan kontainer database MySQL dev dapat dijalankan secara instan tanpa error inisialisasi.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
+
+---
+
+## [02:41] fix — Pembaruan semver aman untuk axios, dompurify, dan vite guna menambal kerentanan frontend
+- Ringkasan: Melakukan update dependensi npm semver aman (`npm update axios vite --legacy-peer-deps` dan `npm audit fix --legacy-peer-deps` tanpa `--force`). Menambal kerentanan critical/high pada `axios` (v1.21.0), `dompurify` (v3.4.17), `vite` (v8.3.6), `follow-redirects`, `browserslist`, `postcss-selector-parser`, dan `shell-quote`. Sisa 2 advisory berstatus low pada `quill` dipertahankan demi kompatibilitas React 19. Kompilasi aset `npm run build` sukses 100%.
+- File: `package-lock.json`
+- Commit: `832bee8`
+- Test: `npm run build` (✓ built in 1.91s, 5299 modules), `npm audit` (tersisa hanya 2 low)
+- Dampak/risiko: Menutup celah Prototype Pollution, SSRF, XSS, dan Command Injection pada pustaka front-end.
+- Rollback: `git checkout HEAD~1 package-lock.json && npm install --legacy-peer-deps`
+- Tindakan manual: Tidak ada.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.
