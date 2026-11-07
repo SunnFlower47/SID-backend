@@ -387,8 +387,9 @@ class SuratPengajuanService
             // Handle optional file_balasan_admin upload
             if ($request && $request->hasFile('file_balasan_admin')) {
                 $file = $request->file('file_balasan_admin');
-                $filename = time().'_balasan_'.$suratPengajuan->nomor_pengajuan.'.'.$file->getClientOriginalExtension();
-                $updateData['file_balasan_admin'] = $file->storeAs('surat-balasan', $filename);
+                $ext = $file->getClientOriginalExtension() ?: 'pdf';
+                $filename = (string) Str::uuid().'.'.$ext;
+                $updateData['file_balasan_admin'] = $file->storeAs('surat-balasan', $filename, 'local');
             }
         }
 

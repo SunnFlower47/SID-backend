@@ -57,8 +57,19 @@ Dokumen ini mencatat seluruh perbaikan bertahap pada branch `chore/storage-separ
 ## [00:52] feat — Kunci foto pengaduan warga ke disk private dengan nama UUID dan penampil foto terotorisasi
 - Ringkasan: Mengubah penyimpanan foto pengaduan (pada API publik dan Controller Tenant) agar selalu disimpan di disk privat `'local'` dengan nama file UUID acak (`Str::uuid()`), membuat endpoint terotorisasi `GET /pengaduan/{pengaduan}/foto/{index}` yang dilindungi `Gate::authorize('pengaduan.view')`, memperbarui komponen React `Show.jsx` untuk memanggil endpoint terotorisasi, serta menambahkan test feature pengujian izin akses foto dan upload UUID.
 - File: `app/Http/Controllers/Api/PengaduanController.php`, `app/Http/Controllers/Tenant/Pelayanan/PengaduanController.php`, `routes/tenant/pelayanan.php`, `resources/js/Pages/Tenant/Pengaduan/Show.jsx`, `tests/Feature/Storage/PengaduanStorageTest.php`
-- Commit: `ffe3c1a`
+- Commit: `cd2d650`
 - Test: `php artisan test --filter=PengaduanStorageTest` (4 passed)
 - Dampak/risiko: Foto pengaduan tidak lagi terekspos langsung via `/storage/` publik; seluruh akses foto wajib melalui otorisasi user berizin.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
+
+---
+
+## [00:55] feat — Kunci surat balasan admin ke disk private dengan nama UUID dan unduhan terotorisasi
+- Ringkasan: Mengubah penyimpanan file lampiran balasan surat (`file_balasan_admin`) pada `SuratPengajuanService` agar tersimpan secara eksplisit di disk privat `'local'` dengan nama UUID acak, membuat endpoint unduh terotorisasi `GET /admin/surat-pengajuan/{suratPengajuan}/balasan` dengan `Gate::authorize('surat.view')`, menambahkan tombol unduh pada halaman detail admin `Show.jsx`, dan menambahkan test feature otorisasi unduhan serta upload status 'selesai'.
+- File: `app/Http/Controllers/Tenant/Pelayanan/SuratPengajuanController.php`, `app/Services/Pelayanan/SuratPengajuanService.php`, `routes/tenant/pelayanan.php`, `resources/js/Pages/Tenant/SuratPengajuan/Show.jsx`, `tests/Feature/Storage/SuratBalasanStorageTest.php`
+- Commit: `1a30d8f`
+- Test: `php artisan test --filter=SuratBalasanStorageTest` (4 passed)
+- Dampak/risiko: Berkas surat balasan tersimpan aman di disk privat tanpa kebocoran URL publik; akses unduhan dibatasi staf berwenang.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.

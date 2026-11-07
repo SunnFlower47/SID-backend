@@ -32,6 +32,7 @@ Route::middleware([])->group(function () {
         Route::get('/surat-pengajuan/{suratPengajuan}/preview', 'preview')->name('surat-pengajuan.preview');
         Route::get('/surat-pengajuan/{suratPengajuan}/pdf', 'generatePdf')->name('surat-pengajuan.pdf');
         Route::get('/surat-pengajuan/{suratPengajuan}/lampiran', 'downloadLampiran')->name('surat-pengajuan.lampiran');
+        Route::get('/surat-pengajuan/{suratPengajuan}/balasan', 'downloadBalasan')->name('surat-pengajuan.balasan');
         Route::get('/surat-pengajuan/{suratPengajuan}/edit', 'edit')->name('surat-pengajuan.edit');
         Route::put('/surat-pengajuan/{suratPengajuan}', 'update')->name('surat-pengajuan.update');
         Route::delete('/surat-pengajuan/{id}', 'destroy')->name('surat-pengajuan.destroy');

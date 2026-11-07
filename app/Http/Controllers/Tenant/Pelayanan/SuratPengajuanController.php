@@ -329,6 +329,26 @@ class SuratPengajuanController extends Controller
     }
 
     /**
+     * Download file balasan admin secara aman dari disk local.
+     */
+    public function downloadBalasan(SuratPengajuan $suratPengajuan)
+    {
+        Gate::authorize('surat.view');
+
+        if (! $suratPengajuan->file_balasan_admin) {
+            abort(404, 'File balasan tidak ditemukan');
+        }
+
+        $path = $suratPengajuan->file_balasan_admin;
+
+        if (! Storage::disk('local')->exists($path)) {
+            abort(404, 'File balasan fisik tidak ditemukan di storage privat.');
+        }
+
+        return Storage::disk('local')->download($path);
+    }
+
+    /**
      * Generate multi-dokumen (sebagai ZIP) untuk SuratType dengan has_multi_template.
      */
     public function generateMultiPdf(Request $request, SuratPengajuan $suratPengajuan)
