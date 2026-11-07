@@ -2,19 +2,24 @@
 
 namespace App\Services\Kependudukan;
 
-use App\Models\Penduduk;
+use App\Models\AsetInventaris;
+use App\Models\AsetMutasi;
+use App\Models\BantuanSosial;
+use App\Models\Dusun;
 use App\Models\KartuKeluarga;
 use App\Models\Mutasi;
-use App\Models\SuratPengajuan;
+use App\Models\Penduduk;
 use App\Models\PendudukDomisili;
-use App\Models\Berita;
-use App\Models\Dusun;
-use App\Models\Rw;
+use App\Models\PenerimaBantuanSosial;
+use App\Models\Pengaduan;
+use App\Models\ProyekDesa;
 use App\Models\Rt;
+use App\Models\Rw;
+use App\Models\SuratPengajuan;
+use App\Models\Umkm;
 use App\Models\WilayahChangeLog;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
-use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class VillageStatisticsService
 {
@@ -22,6 +27,7 @@ class VillageStatisticsService
      * Cache Key Prefixes
      */
     const KEY_VERSION = 'village_stats_version';
+
     const KEY_WILAYAH_VERSION = 'village_wilayah_version';
 
     /**
@@ -31,6 +37,7 @@ class VillageStatisticsService
     {
         $versionKey = $type === 'wilayah' ? self::KEY_WILAYAH_VERSION : self::KEY_VERSION;
         $version = Cache::get($versionKey, 1);
+
         return "v{$version}_{$key}";
     }
 
@@ -53,10 +60,10 @@ class VillageStatisticsService
     public function getDashboardStats()
     {
         $cacheKey = $this->getVersionedKey('dashboard_main_stats');
-        
+
         return Cache::remember($cacheKey, 3600, function () {
             $today = today();
-            
+
             return [
                 'basic' => [
                     'total' => Penduduk::whereNull('deleted_at')->count(),
@@ -80,43 +87,43 @@ class VillageStatisticsService
                 'age_groups' => $this->calculateAgeGroups(),
                 'mutation_trends' => $this->calculateMutationTrends(),
                 'umkm' => [
-                    'total' => \App\Models\Umkm::count(),
-                    'aktif' => \App\Models\Umkm::where('status_usaha', 'aktif')->count(),
-                    'verified' => \App\Models\Umkm::where('is_verified', true)->count(),
+                    'total' => Umkm::count(),
+                    'aktif' => Umkm::where('status_usaha', 'aktif')->count(),
+                    'verified' => Umkm::where('is_verified', true)->count(),
                 ],
                 'pengaduan' => [
-                    'total' => \App\Models\Pengaduan::count(),
-                    'baru' => \App\Models\Pengaduan::where('status', 'baru')->count(),
-                    'diproses' => \App\Models\Pengaduan::where('status', 'diproses')->count(),
-                    'selesai' => \App\Models\Pengaduan::where('status', 'selesai')->count(),
+                    'total' => Pengaduan::count(),
+                    'baru' => Pengaduan::where('status', 'baru')->count(),
+                    'diproses' => Pengaduan::where('status', 'diproses')->count(),
+                    'selesai' => Pengaduan::where('status', 'selesai')->count(),
                 ],
                 'bansos' => [
-                    'total_program' => \App\Models\BantuanSosial::count(),
-                    'aktif' => \App\Models\BantuanSosial::aktif()->count(),
-                    'total_penerima' => \App\Models\PenerimaBantuanSosial::count(),
+                    'total_program' => BantuanSosial::count(),
+                    'aktif' => BantuanSosial::aktif()->count(),
+                    'total_penerima' => PenerimaBantuanSosial::count(),
                 ],
                 'aset' => [
-                    'total_inventaris' => \App\Models\AsetInventaris::count(),
+                    'total_inventaris' => AsetInventaris::count(),
                     'total_nilai' => (float) (
-                        \App\Models\AsetMutasi::where('jenis', 'tambah')->sum('nilai')
-                        - \App\Models\AsetMutasi::where('jenis', 'kurang')->sum('nilai')
+                        AsetMutasi::where('jenis', 'tambah')->sum('nilai')
+                        - AsetMutasi::where('jenis', 'kurang')->sum('nilai')
                     ),
                 ],
                 'proyek' => [
-                    'total' => \App\Models\ProyekDesa::count(),
-                    'pelaksanaan' => \App\Models\ProyekDesa::where('status', 'pelaksanaan')->count(),
-                    'anggaran' => (float) \App\Models\ProyekDesa::sum('anggaran'),
-                    'realisasi' => (float) \App\Models\ProyekDesa::sum('realisasi'),
+                    'total' => ProyekDesa::count(),
+                    'pelaksanaan' => ProyekDesa::where('status', 'pelaksanaan')->count(),
+                    'anggaran' => (float) ProyekDesa::sum('anggaran'),
+                    'realisasi' => (float) ProyekDesa::sum('realisasi'),
                 ],
                 'umkm_distribution' => DB::table('umkms')
                     ->select('jenis_usaha', DB::raw('COUNT(*) as total'))
                     ->whereNull('deleted_at')
                     ->groupBy('jenis_usaha')
                     ->get()
-                    ->map(function($item) {
+                    ->map(function ($item) {
                         return [
                             'name' => ucfirst($item->jenis_usaha),
-                            'value' => (int) $item->total
+                            'value' => (int) $item->total,
                         ];
                     })
                     ->toArray(),
@@ -128,10 +135,10 @@ class VillageStatisticsService
                     ->groupBy('ak.id', 'ak.nama')
                     ->having('value', '>', 0)
                     ->get()
-                    ->map(function($item) {
+                    ->map(function ($item) {
                         return [
                             'name' => $item->name,
-                            'value' => (float) $item->value
+                            'value' => (float) $item->value,
                         ];
                     })
                     ->toArray(),
@@ -159,7 +166,7 @@ class VillageStatisticsService
                     'd.nama as dusun_nama',
                     'p.status_perkawinan',
                     'p.kedudukan_keluarga',
-                    DB::raw('COUNT(*) as total')
+                    DB::raw('COUNT(*) as total'),
                 ])
                 ->whereNull('p.deleted_at')
                 ->groupBy('p.jenis_kelamin', 'rt.kode', 'rw.kode', 'd.nama', 'p.status_perkawinan', 'p.kedudukan_keluarga')
@@ -205,7 +212,7 @@ class VillageStatisticsService
                 ->whereNotNull('rw_id')
                 ->get()
                 ->groupBy('rw_id')
-                ->map(fn($rts) => $rts->first()?->dusun?->nama ?? '-');
+                ->map(fn ($rts) => $rts->first()?->dusun?->nama ?? '-');
 
             $rwBreakdown = $rws->map(function ($rw) use ($rtCounts, $pendudukRwCounts, $kkRwCounts, $dusunRwMap, $totalPenduduk) {
                 $rtCount = (int) ($rtCounts[$rw->id] ?? 0);
@@ -218,7 +225,7 @@ class VillageStatisticsService
                     'id' => $rw->id,
                     'kode' => $rw->kode,
                     'label' => $rw->kode,
-                    'nama' => $rw->nama ?: 'RW ' . $rw->kode,
+                    'nama' => $rw->nama ?: 'RW '.$rw->kode,
                     'dusun' => $dusunRwMap[$rw->id] ?? '-',
                     'total_rt' => $rtCount,
                     'total_penduduk' => $pCount,
@@ -258,7 +265,7 @@ class VillageStatisticsService
     public function getWilayahData()
     {
         $cacheKey = $this->getVersionedKey('master_wilayah_data_v2', 'wilayah');
-        
+
         return Cache::remember($cacheKey, 86400, function () {
             $dusuns = Dusun::orderBy('nama')->get();
             $rws = Rw::orderBy('kode')->get();
@@ -280,7 +287,7 @@ class VillageStatisticsService
     public function getRecentWilayahLogs()
     {
         $cacheKey = $this->getVersionedKey('wilayah_recent_logs_list_v2', 'wilayah');
-        
+
         return Cache::remember($cacheKey, 3600, function () {
             return WilayahChangeLog::query()
                 ->select(['id', 'entity_type', 'entity_id', 'action', 'user_id', 'before_payload', 'after_payload', 'affected_count', 'status', 'applied_at', 'created_at'])
@@ -298,6 +305,17 @@ class VillageStatisticsService
     protected function calculateAgeGroups()
     {
         $now = now();
+
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            return [
+                'balita' => Penduduk::whereNull('deleted_at')->whereBetween('tanggal_lahir', [$now->copy()->subYears(5)->startOfDay()->toDateString(), $now->toDateString()])->count(),
+                'anak' => Penduduk::whereNull('deleted_at')->whereBetween('tanggal_lahir', [$now->copy()->subYears(12)->startOfDay()->toDateString(), $now->copy()->subYears(6)->endOfDay()->toDateString()])->count(),
+                'remaja' => Penduduk::whereNull('deleted_at')->whereBetween('tanggal_lahir', [$now->copy()->subYears(17)->startOfDay()->toDateString(), $now->copy()->subYears(13)->endOfDay()->toDateString()])->count(),
+                'dewasa' => Penduduk::whereNull('deleted_at')->whereBetween('tanggal_lahir', [$now->copy()->subYears(59)->startOfDay()->toDateString(), $now->copy()->subYears(18)->endOfDay()->toDateString()])->count(),
+                'lansia' => Penduduk::whereNull('deleted_at')->where('tanggal_lahir', '<=', $now->copy()->subYears(60)->toDateString())->count(),
+            ];
+        }
+
         return [
             'balita' => Penduduk::whereRaw('TIMESTAMPDIFF(YEAR, tanggal_lahir, ?) BETWEEN 0 AND 5', [$now])->whereNull('deleted_at')->count(),
             'anak' => Penduduk::whereRaw('TIMESTAMPDIFF(YEAR, tanggal_lahir, ?) BETWEEN 6 AND 12', [$now])->whereNull('deleted_at')->count(),
@@ -318,12 +336,12 @@ class VillageStatisticsService
         for ($i = 5; $i >= 0; $i--) {
             $date = now()->subMonths($i);
             $data['labels'][] = $date->format('M');
-            
+
             $data['masuk'][] = Mutasi::whereIn('jenis_mutasi', ['kelahiran', 'pindah_masuk'])
                 ->whereYear('tanggal_mutasi', $date->year)
                 ->whereMonth('tanggal_mutasi', $date->month)
                 ->count();
-                
+
             $data['keluar'][] = Mutasi::whereIn('jenis_mutasi', ['kematian', 'pindah_keluar'])
                 ->whereYear('tanggal_mutasi', $date->year)
                 ->whereMonth('tanggal_mutasi', $date->month)
@@ -375,14 +393,15 @@ class VillageStatisticsService
     {
         return $stats->where($key, '!=', null)
             ->groupBy($key)
-            ->map(function($group) use ($key) {
+            ->map(function ($group) use ($key) {
                 $val = $group->first()->$key;
-                return (object)[
+
+                return (object) [
                     $key => $val,
                     'label' => $val,
                     'rt_label' => $val,
                     'rw_label' => $val,
-                    'total' => $group->sum('total')
+                    'total' => $group->sum('total'),
                 ];
             })
             ->values();

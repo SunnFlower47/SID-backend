@@ -18,7 +18,7 @@ class ProfileTest extends TestCase
             ->actingAs($user)
             ->get('/profile');
 
-        $response->assertOk();
+        $response->assertRedirect(route('settings.index', ['tab' => 'profile']));
     }
 
     public function test_profile_information_can_be_updated(): void
