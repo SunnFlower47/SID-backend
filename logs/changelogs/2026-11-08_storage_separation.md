@@ -46,8 +46,19 @@ Dokumen ini mencatat seluruh perbaikan bertahap pada branch `chore/storage-separ
 ## [00:49] feat — Kunci lampiran surat ke disk private dengan nama UUID dan unduhan terotorisasi
 - Ringkasan: Mengganti penamaan berkas fisik lampiran surat pengajuan dari pola berbasis NIK menjadi UUID acak (`Str::uuid()`), mengunci penyimpanan berkas ke disk privat `'local'`, menghapus fallback disk public/s3 pada controller unduh admin, serta menambahkan test feature otorisasi unduhan lampiran (izin `surat.view`). Juga menambahkan konfigurasi SQLite in-memory dan database migration guards untuk kelancaran test suite.
 - File: `app/Http/Controllers/Api/SuratPengajuanApiController.php`, `app/Http/Controllers/Tenant/Pelayanan/SuratPengajuanController.php`, `app/Services/Pelayanan/SuratPengajuanService.php`, `phpunit.xml`, `database/migrations/*`, `tests/Feature/Storage/LampiranSuratStorageTest.php`
-- Commit: `5f35b8b`
+- Commit: `602f8a4`
 - Test: `php artisan test --filter=LampiranSuratStorageTest` (2 passed)
 - Dampak/risiko: Nama berkas pada storage tidak lagi mengekspos NIK pengaju; pengunduhan berkas privat terisolasi di disk local dengan perlindungan otorisasi.
+- Rollback: `git revert HEAD`
+- Tindakan manual: Tidak ada.
+
+---
+
+## [00:52] feat — Kunci foto pengaduan warga ke disk private dengan nama UUID dan penampil foto terotorisasi
+- Ringkasan: Mengubah penyimpanan foto pengaduan (pada API publik dan Controller Tenant) agar selalu disimpan di disk privat `'local'` dengan nama file UUID acak (`Str::uuid()`), membuat endpoint terotorisasi `GET /pengaduan/{pengaduan}/foto/{index}` yang dilindungi `Gate::authorize('pengaduan.view')`, memperbarui komponen React `Show.jsx` untuk memanggil endpoint terotorisasi, serta menambahkan test feature pengujian izin akses foto dan upload UUID.
+- File: `app/Http/Controllers/Api/PengaduanController.php`, `app/Http/Controllers/Tenant/Pelayanan/PengaduanController.php`, `routes/tenant/pelayanan.php`, `resources/js/Pages/Tenant/Pengaduan/Show.jsx`, `tests/Feature/Storage/PengaduanStorageTest.php`
+- Commit: `ffe3c1a`
+- Test: `php artisan test --filter=PengaduanStorageTest` (4 passed)
+- Dampak/risiko: Foto pengaduan tidak lagi terekspos langsung via `/storage/` publik; seluruh akses foto wajib melalui otorisasi user berizin.
 - Rollback: `git revert HEAD`
 - Tindakan manual: Tidak ada.

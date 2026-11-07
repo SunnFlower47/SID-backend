@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\Pengaduan;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class PengaduanController extends Controller
 {
@@ -23,7 +24,7 @@ class PengaduanController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $pengaduans
+            'data' => $pengaduans,
         ]);
     }
 
@@ -43,14 +44,14 @@ class PengaduanController extends Controller
             'deskripsi' => 'required|string',
             'lokasi' => 'nullable|string|max:255',
             'foto.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
-            'prioritas' => 'required|in:rendah,sedang,tinggi,darurat'
+            'prioritas' => 'required|in:rendah,sedang,tinggi,darurat',
         ]);
 
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Data tidak valid',
-                'errors' => $validator->errors()
+                'errors' => $validator->errors(),
             ], 400);
         }
 
@@ -63,8 +64,11 @@ class PengaduanController extends Controller
             // Handle photo uploads
             if ($request->hasFile('foto')) {
                 $photos = [];
-                foreach ($request->file('foto') as $photo) {
-                    $path = $photo->store('pengaduan');
+                $files = is_array($request->file('foto')) ? $request->file('foto') : [$request->file('foto')];
+                foreach ($files as $photo) {
+                    $ext = $photo->getClientOriginalExtension() ?: 'jpg';
+                    $filename = (string) Str::uuid().'.'.$ext;
+                    $path = $photo->storeAs('pengaduan', $filename, 'local');
                     $photos[] = $path;
                 }
                 $data['foto'] = $photos;
@@ -79,9 +83,9 @@ class PengaduanController extends Controller
                 'message' => 'Pengaduan berhasil dikirim',
                 'data' => [
                     'id' => $pengaduan->id,
-                    'nomor_pengaduan' => 'PENG-' . str_pad($pengaduan->id, 6, '0', STR_PAD_LEFT),
-                    'status' => $pengaduan->status
-                ]
+                    'nomor_pengaduan' => 'PENG-'.str_pad($pengaduan->id, 6, '0', STR_PAD_LEFT),
+                    'status' => $pengaduan->status,
+                ],
             ]);
 
         } catch (\Exception $e) {
@@ -90,7 +94,7 @@ class PengaduanController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan saat mengirim pengaduan',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
