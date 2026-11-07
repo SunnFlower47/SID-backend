@@ -29,7 +29,7 @@ Dokumen ini mencatat seluruh perubahan pada branch `fix/security-phase-1`.
 ## [23:42] docs — Menetapkan standar aturan kerja AI agent (AGENTS.md)
 - Ringkasan: Membuat berkas `AGENTS.md` di root repositori sebagai panduan operasional AI agent, mencakup alur kerja git, konvensi commit, perlindungan PII, larangan destruktif, standar kode, dan checklist Definition of Done.
 - File: `AGENTS.md`, `logs/changelogs/2026-11-07_security_phase_1.md`
-- Commit: Pending commit
+- Commit: `1cee226`
 - Test: Line count verification (<150 baris: 94 baris)
 - Dampak/risiko: Menjadi acuan kerja AI agent berikutnya agar tidak merusak codebase atau membocorkan data warga.
 - Rollback: `git rm AGENTS.md`
