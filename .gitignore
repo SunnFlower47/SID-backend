@@ -48,6 +48,9 @@ storage/framework/views/*
 *.stackdump
 **/*.stackdump
 
+# Executable binaries
+*.phar
+
 # Tenant storage
 /storage/tenant*/
 
