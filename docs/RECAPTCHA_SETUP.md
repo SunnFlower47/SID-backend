@@ -32,7 +32,7 @@ RECAPTCHA_SECRET_KEY=your_recaptcha_secret_key_here
 ### 3. File yang Sudah Dimodifikasi
 - `resources/views/auth/login.blade.php` - Form login dengan reCAPTCHA
 - `config/services.php` - Konfigurasi reCAPTCHA
-- `app/Http/Middleware/RecaptchaMiddleware.php` - Middleware validasi
+- `app/Http/Middleware/VerifyRecaptcha.php` - Middleware validasi
 - `bootstrap/app.php` - Registrasi middleware
 - `routes/web.php` - Aplikasi middleware ke route login
 

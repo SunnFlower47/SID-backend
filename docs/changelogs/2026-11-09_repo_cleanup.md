@@ -34,3 +34,19 @@
 - Dampak/risiko: Nol risiko fungsional. Tidak ada rute aktif maupun modul internal yang terputus.
 - Rollback: git revert <commit_hash>
 - Tindakan manual: Tidak ada.
+
+## [02:02] chore(cleanup) -- Hapus PendudukResource, CsrfApiMiddleware, dan RecaptchaMiddleware Lama
+- Ringkasan: Menghapus 3 file kelas mati yang tidak memiliki referensi aktif setelah dibuktikan melalui grep ke seluruh repositori: (1) PendudukResource yang sebelumnya disiapkan untuk API penduduk eksternal, (2) CsrfApiMiddleware beserta pendaftaran alias 'csrf.api' pada bootstrap/app.php, dan (3) RecaptchaMiddleware lama yang telah sepenuhnya digantikan oleh VerifyRecaptcha. Memperbarui referensi dokumentasi di docs/RECAPTCHA_SETUP.md dan docs/SECURITY_DOCUMENTATION.md.
+- File:
+  - app/Http/Resources/PendudukResource.php (deleted)
+  - app/Http/Middleware/CsrfApiMiddleware.php (deleted)
+  - app/Http/Middleware/RecaptchaMiddleware.php (deleted)
+  - bootstrap/app.php
+  - docs/RECAPTCHA_SETUP.md
+  - docs/SECURITY_DOCUMENTATION.md
+  - docs/changelogs/2026-11-09_repo_cleanup.md
+- Commit: 
+- Test: php artisan test (142 passed, 531 assertions), npm run build (1.81s)
+- Dampak/risiko: Nol risiko. Seluruh kelas yang dihapus terbukti tidak lagi digunakan pada rute aktif maupun arsitektur sistem.
+- Rollback: git revert <commit_hash>
+- Tindakan manual: Tidak ada.

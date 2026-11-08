@@ -3,7 +3,6 @@
 use App\Http\Middleware\AdminSecurityMiddleware;
 use App\Http\Middleware\CaptureActivityLogData;
 use App\Http\Middleware\CspNonceMiddleware;
-use App\Http\Middleware\CsrfApiMiddleware;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PreserveIndexFiltersMiddleware;
 use App\Http\Middleware\RateLimitPersonalDataMiddleware;
@@ -43,7 +42,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'recaptcha.forgot' => RecaptchaForgotPasswordMiddleware::class,
             'recaptcha.reset' => RecaptchaResetPasswordMiddleware::class,
             'capture.activity' => CaptureActivityLogData::class,
-            'csrf.api' => CsrfApiMiddleware::class,
             'csp.nonce' => CspNonceMiddleware::class,
             'admin.security' => AdminSecurityMiddleware::class,
         ]);

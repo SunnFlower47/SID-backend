@@ -127,7 +127,7 @@ Route::middleware(['auth:sanctum', 'throttle:100,1'])
 
 ### **reCAPTCHA Protection**
 ```php
-// app/Http/Middleware/RecaptchaMiddleware.php
+// app/Http/Middleware/VerifyRecaptcha.php
 // Skip reCAPTCHA validation untuk development/local environment
 if (app()->environment('local', 'testing') || config('app.debug')) {
     return $next($request);
