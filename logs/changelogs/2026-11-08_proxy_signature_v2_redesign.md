@@ -157,3 +157,16 @@
 - Dampak/risiko: Rendah. Fitur visibilitas online jenis surat sekarang dapat diatur aktif/non-aktif secara persisten dari admin panel dan otomatis memengaruhi API publik surat.
 - Rollback: git revert <commit_hash>
 - Tindakan manual: Tidak ada.
+
+## [00:18] fix(security) -- Hapus Rahasia Hardcode Fallback Rate Limiter NIK & Wajibkan Kunci >= 32 Karakter
+- Ringkasan: Menghapus hardcoded fallback secret 'cibatu-nik-rate-limit-secret-32b' pada RateLimitPersonalDataMiddleware. Menerapkan validasi fail-closed bahwa kunci hashing HMAC NIK (baik melalui PROXY_RATE_LIMIT_NIK_SECRET maupun fallback app.key) wajib ada dan memiliki panjang minimal 32 karakter. Jika tidak memenuhi syarat, sistem langsung gagal dengan RuntimeException (HTTP 500). Menambahkan variabel PROXY_RATE_LIMIT_NIK_SECRET ke .env.example beserta petunjuk membuatnya.
+- File:
+  - app/Http/Middleware/RateLimitPersonalDataMiddleware.php
+  - .env.example
+  - tests/Feature/Security/ProxySignatureV2Test.php
+  - logs/changelogs/2026-11-08_proxy_signature_v2_redesign.md
+- Commit: PENDING_COMMIT
+- Test: php artisan test tests/Feature/Security/ProxySignatureV2Test.php (26 passed, 170 assertions)
+- Dampak/risiko: Rendah. Menghilangkan celah rahasia hardcode dan menjamin integritas HMAC rate limiter NIK.
+- Rollback: git revert <commit_hash>
+- Tindakan manual: Pastikan APP_KEY valid (>= 32 karakter) atau set PROXY_RATE_LIMIT_NIK_SECRET jika ingin kunci khusus.

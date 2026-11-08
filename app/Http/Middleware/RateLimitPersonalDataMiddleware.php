@@ -43,6 +43,9 @@ class RateLimitPersonalDataMiddleware
 
         RateLimiter::hit($ipLimiterKey, $ipDecaySeconds);
 
+        // Validasi rahasia server untuk rate limit (fail-closed jika kosong atau < 32 karakter, tanpa hardcoded fallback)
+        $nikSecret = $this->getNikRateLimitSecret();
+
         // 2. Rate Limiting per NIK (kunci cache menggunakan HMAC-SHA256 dari NIK dengan rahasia server)
         $nik = $request->input('nik');
         $cleanNik = null;
@@ -55,7 +58,6 @@ class RateLimitPersonalDataMiddleware
             $trimmed = trim($nik);
             if (strlen($trimmed) === 16 && ctype_digit($trimmed)) {
                 $cleanNik = $trimmed;
-                $nikSecret = config('proxy.rate_limit_nik_secret') ?: (config('app.key') ?: 'cibatu-nik-rate-limit-secret-32b');
                 $nikHmac = hash_hmac('sha256', $cleanNik, $nikSecret);
             }
         }
@@ -114,5 +116,29 @@ class RateLimitPersonalDataMiddleware
         }
 
         return $response;
+    }
+
+    /**
+     * Resolves and validates the HMAC secret key for NIK rate limiting.
+     *
+     * @throws \RuntimeException
+     */
+    protected function getNikRateLimitSecret(): string
+    {
+        $customSecret = config('proxy.rate_limit_nik_secret');
+        if (! empty($customSecret)) {
+            if (! is_string($customSecret) || strlen($customSecret) < 32) {
+                throw new \RuntimeException('Konfigurasi PROXY_RATE_LIMIT_NIK_SECRET tidak valid atau kurang dari 32 karakter.');
+            }
+
+            return $customSecret;
+        }
+
+        $appKey = config('app.key');
+        if (! $appKey || ! is_string($appKey) || strlen($appKey) < 32) {
+            throw new \RuntimeException('Kunci enkripsi aplikasi (app.key) tidak valid atau kurang dari 32 karakter untuk hashing NIK.');
+        }
+
+        return $appKey;
     }
 }
