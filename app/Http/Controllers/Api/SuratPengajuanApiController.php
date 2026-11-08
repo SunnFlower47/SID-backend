@@ -181,7 +181,7 @@ class SuratPengajuanApiController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return response()->json(['success' => false, 'message' => 'Data tidak lengkap'], 400);
+            return response()->json(['success' => false, 'message' => 'Format data tidak valid'], 422);
         }
 
         $exists = Penduduk::where('nik', $request->nik)
@@ -189,7 +189,8 @@ class SuratPengajuanApiController extends Controller
             ->exists();
 
         if (! $exists) {
-            return response()->json(['success' => false, 'message' => 'Data tidak ditemukan atau tidak sesuai'], 404);
+            // Pesan error seragam anti-enumerasi
+            return response()->json(['success' => false, 'message' => 'Data tidak ditemukan atau tanggal lahir tidak sesuai.'], 404);
         }
 
         $penduduk = Penduduk::where('nik', $request->nik)
@@ -222,28 +223,32 @@ class SuratPengajuanApiController extends Controller
     }
 
     /**
-     * Cek Status Berdasarkan Nomor Surat + NIK
-     * Khusus Lomba #JuaraVibeCoding: Ditambahkan verifikasi NIK untuk keamanan extra
+     * Cek Status Berdasarkan Nomor Surat + NIK (POST Body JSON + CAPTCHA)
      */
     public function checkStatus(Request $request)
     {
-        $nomorSurat = $request->query('nomor') ?? $request->input('nomor_surat');
-        $nik = $request->query('nik') ?? $request->input('nik');
+        $validator = Validator::make($request->all(), [
+            'nomor_surat' => 'required|string|max:100',
+            'nik' => 'required|string|size:16',
+        ]);
 
-        // C6 FIX: NIK wajib untuk mencegah enumerasi status surat orang lain
-        if (! $nomorSurat || ! $nik) {
-            return response()->json(['success' => false, 'message' => 'Nomor surat dan NIK wajib diisi'], 400);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => 'Nomor surat dan NIK wajib diisi sesuai format'], 422);
         }
+
+        $nomorSurat = $request->input('nomor_surat') ?? $request->input('nomor');
+        $nik = $request->input('nik');
 
         $pengajuan = SuratPengajuan::where(function ($q) use ($nomorSurat) {
             $q->where('nomor_surat', $nomorSurat)
                 ->orWhere('nomor_pengajuan', $nomorSurat);
         })
-            ->where('nik_pengaju', $nik) // NIK sekarang WAJIB
+            ->where('nik_pengaju', $nik)
             ->first();
 
         if (! $pengajuan) {
-            return response()->json(['success' => false, 'message' => 'Surat tidak ditemukan'], 404);
+            // Pesan error seragam anti-enumerasi
+            return response()->json(['success' => false, 'message' => 'Data tidak ditemukan atau tidak sesuai.'], 404);
         }
 
         return response()->json([
@@ -272,7 +277,8 @@ class SuratPengajuanApiController extends Controller
             ->first();
 
         if (! $penduduk) {
-            return response()->json(['success' => false, 'message' => 'Verifikasi gagal'], 403);
+            // Pesan error seragam anti-enumerasi
+            return response()->json(['success' => false, 'message' => 'Data tidak ditemukan atau tanggal lahir tidak sesuai.'], 404);
         }
 
         $pengajuans = SuratPengajuan::where('nik_pengaju', $request->nik)

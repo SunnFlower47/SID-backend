@@ -41,6 +41,15 @@ Authorization: Bearer {token}
 
 ---
 
+## 🛡️ Proxy Gateway V2 (Warga Portal Integration)
+Frontend Next.js warga berkomunikasi dengan backend Laravel melalui gateway `/api/proxy/v1/*` menggunakan protokol **CIBATU-PROXY-V2**.
+- Dokumentasi lengkap spesifikasi header dan kanonisasi: [docs/proxy-signature.md](file:///d:/SISTEM-DESA-CIBATU/sistem-desa-cibatu/docs/proxy-signature.md)
+- Test vectors: [docs/proxy-signature-test-vectors.json](file:///d:/SISTEM-DESA-CIBATU\sistem-desa-cibatu\docs\proxy-signature-test-vectors.json)
+- Header handshake: `X-Key-Id`, `X-Timestamp`, `X-Nonce`, `X-Client-Ip`, `X-Content-Sha256`, `X-Signature`.
+- Middleware proteksi: `proxy.signature.v2` (HMAC-SHA256, toleransi +-60s, anti-replay TTL 120s, fail-closed 401).
+
+---
+
 ## 📋 Mutasi API V3.0
 
 ### Create Mutasi
@@ -416,12 +425,20 @@ file_lampiran: (binary file PDF)
 }
 ```
 
-### Get Surat Status
+### Check Surat Status (POST)
+> **Keamanan**: Wajib menggunakan HTTP POST dengan body JSON dan token CAPTCHA. Dilindungi rate limit 5 req/menit per IP dan 10 req/jam per NIK.
 ```http
-GET /api/v1/surat-status?nomor=REQ-240115-ABCD&nik=3201234567890123
+POST /api/v1/surat-status
+Content-Type: application/json
+
+{
+  "nomor_surat": "REQ-240115-ABCD",
+  "nik": "3201234567890123",
+  "recaptcha_token": "token_recaptcha_v2_atau_v3"
+}
 ```
 
-**Response:**
+**Response (200 OK):**
 ```json
 {
   "success": true,
@@ -429,7 +446,7 @@ GET /api/v1/surat-status?nomor=REQ-240115-ABCD&nik=3201234567890123
     {
       "id": 1,
       "nomor_surat": "140/001/SKD/2024",
-      "nomor_resi": "REQ-240115-ABCD",
+      "nomor_pengajuan": "REQ-240115-ABCD",
       "jenis_surat_nama": "Surat Domisili",
       "status": "selesai",
       "keperluan": "Pembuatan Rekening Bank",
@@ -439,6 +456,14 @@ GET /api/v1/surat-status?nomor=REQ-240115-ABCD&nik=3201234567890123
       "updated_at": "2024-01-16T09:00:00.000000Z"
     }
   ]
+}
+```
+
+**Response Anti-Enumerasi (404 Not Found):**
+```json
+{
+  "success": false,
+  "message": "Data tidak ditemukan atau tidak sesuai."
 }
 ```
 

@@ -56,24 +56,24 @@ class BantuanSosialController extends Controller
 
         $penduduk = Penduduk::where('nik', $request->nik)->first();
 
+        // Pesan error seragam anti-enumerasi
         if (! $penduduk) {
             return response()->json([
                 'success' => false,
-                'message' => 'NIK tidak ditemukan dalam database',
+                'message' => 'Data tidak ditemukan atau tanggal lahir tidak sesuai.',
             ], 404);
         }
 
         // Validasi tanggal lahir - KEAMANAN PENTING!
         if ($penduduk->tanggal_lahir) {
-            // Convert database Carbon object to Y-m-d format for comparison
             $dbDate = Carbon::parse($penduduk->tanggal_lahir)->format('Y-m-d');
             $requestDate = $request->tanggal_lahir;
 
             if ($dbDate != $requestDate) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Tanggal lahir dan nik tidak sesuai dengan data yang tersimpan. Pastikan tanggal lahir dan nik sudah benar.',
-                ], 400);
+                    'message' => 'Data tidak ditemukan atau tanggal lahir tidak sesuai.',
+                ], 404);
             }
         }
 

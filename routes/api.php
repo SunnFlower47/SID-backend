@@ -1,19 +1,28 @@
 <?php
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\DesaInfoApiController;
-use App\Http\Controllers\Api\StatisticApiController;
-use App\Http\Controllers\Api\LayananApiController;
-use App\Http\Controllers\Api\PengumumanApiController;
-use App\Http\Controllers\Api\BeritaController;
-use App\Http\Controllers\Api\BantuanSosialController;
-use App\Http\Controllers\Api\PengaduanController;
-use App\Http\Controllers\Api\SuratPengajuanApiController;
-use App\Http\Controllers\Api\ContactController;
-
-use App\Http\Controllers\Api\TestimoniController;
+use App\Http\Controllers\Api\AgendaDesaController;
+use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\Api\ApiProxyController;
+use App\Http\Controllers\Api\BantuanSosialController;
+use App\Http\Controllers\Api\BeritaController;
+use App\Http\Controllers\Api\BeritaEksternalController;
+use App\Http\Controllers\Api\ContactController;
+use App\Http\Controllers\Api\DesaInfoApiController;
+use App\Http\Controllers\Api\FasilitasDesaController;
+use App\Http\Controllers\Api\KontakDesaController;
+use App\Http\Controllers\Api\PengaduanController;
+use App\Http\Controllers\Api\PengumumanApiController;
+use App\Http\Controllers\Api\ProyekDesaController;
+use App\Http\Controllers\Api\SecureSearchController;
+use App\Http\Controllers\Api\StatisticApiController;
+use App\Http\Controllers\Api\StrukturDesaController;
+use App\Http\Controllers\Api\SuratPengajuanApiController;
+use App\Http\Controllers\Api\TestimoniController;
+use App\Http\Controllers\Api\TransparansiController;
+use App\Http\Controllers\Api\UmkmController;
+use App\Http\Controllers\Api\VerifikasiSuratApiController;
+use App\Http\Controllers\Tenant\Pelayanan\ContactMessageController;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -32,7 +41,7 @@ use App\Http\Controllers\Api\ApiProxyController;
 // ========================================
 // PUBLIC API (No API Key Required)
 // ========================================
-Route::get('/v1/verifikasi/surat/{token}', [\App\Http\Controllers\Api\VerifikasiSuratApiController::class, 'verify'])->middleware('throttle:30,1');
+Route::get('/v1/verifikasi/surat/{token}', [VerifikasiSuratApiController::class, 'verify'])->middleware('throttle:30,1');
 
 Route::prefix('v1/public-statistics')->middleware(['throttle:10,1'])->group(function () {
     // Statistik umum untuk halaman welcome (tidak butuh API key)
@@ -48,130 +57,129 @@ Route::prefix('v1')->group(function () {
     // FRONTEND DATA ENDPOINTS (Private API)
     // ========================================
 
-    // Statistics & Data - Frontend routes (dengan API key untuk keamanan)
-    Route::get('/statistics', [StatisticApiController::class, 'getStatistics'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/statistics/penduduk', [StatisticApiController::class, 'getPendudukStats'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/statistics/kk', [StatisticApiController::class, 'getKKStats'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/statistics/mutasi', [StatisticApiController::class, 'getMutasiStats'])->middleware(['throttle:100,1', 'private.api']);
+    // Statistics & Data - Frontend routes
+    Route::get('/statistics', [StatisticApiController::class, 'getStatistics'])->middleware(['throttle:100,1']);
+    Route::get('/statistics/penduduk', [StatisticApiController::class, 'getPendudukStats'])->middleware(['throttle:100,1']);
+    Route::get('/statistics/kk', [StatisticApiController::class, 'getKKStats'])->middleware(['throttle:100,1']);
+    Route::get('/statistics/mutasi', [StatisticApiController::class, 'getMutasiStats'])->middleware(['throttle:100,1']);
 
+    // Testimoni Data - Frontend routes
+    Route::get('/testimoni', [TestimoniController::class, 'index'])->middleware(['throttle:100,1']);
+    Route::get('/testimoni/stats', [TestimoniController::class, 'stats'])->middleware(['throttle:100,1']);
+    Route::get('/testimoni/categories', [TestimoniController::class, 'categories'])->middleware(['throttle:100,1']);
 
-    // Testimoni Data - Frontend routes (dengan API key untuk keamanan)
-    Route::get('/testimoni', [TestimoniController::class, 'index'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/testimoni/stats', [TestimoniController::class, 'stats'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/testimoni/categories', [TestimoniController::class, 'categories'])->middleware(['throttle:100,1', 'private.api']);
+    // Struktur Desa Data - Frontend routes
+    Route::get('/struktur-desa', [StrukturDesaController::class, 'index'])->middleware(['throttle:100,1']);
+    Route::get('/perangkat-desa', [StrukturDesaController::class, 'perangkatDesa'])->middleware(['throttle:100,1']);
+    Route::get('/rt-rw', [StrukturDesaController::class, 'rtRw'])->middleware(['throttle:100,1']);
+    Route::get('/master-wilayah', [StrukturDesaController::class, 'masterWilayah'])->middleware(['throttle:100,1']);
+    Route::get('/bumdes', [StrukturDesaController::class, 'bumdes'])->middleware(['throttle:100,1']);
+    Route::get('/struktur-desa/category/{category}', [StrukturDesaController::class, 'byCategory'])->middleware(['throttle:100,1']);
 
-    // Struktur Desa Data - Frontend routes (dengan API key untuk keamanan)
-    Route::get('/struktur-desa', [\App\Http\Controllers\Api\StrukturDesaController::class, 'index'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/perangkat-desa', [\App\Http\Controllers\Api\StrukturDesaController::class, 'perangkatDesa'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/rt-rw', [\App\Http\Controllers\Api\StrukturDesaController::class, 'rtRw'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/master-wilayah', [\App\Http\Controllers\Api\StrukturDesaController::class, 'masterWilayah'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/bumdes', [\App\Http\Controllers\Api\StrukturDesaController::class, 'bumdes'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/struktur-desa/category/{category}', [\App\Http\Controllers\Api\StrukturDesaController::class, 'byCategory'])->middleware(['throttle:100,1', 'private.api']);
+    // Berita & Content - Frontend routes
+    Route::get('/berita', [BeritaController::class, 'index'])->middleware(['throttle:100,1']);
+    Route::get('/berita/{slug}', [BeritaController::class, 'show'])->middleware(['throttle:100,1']);
+    Route::get('/berita-featured', [BeritaController::class, 'featured'])->middleware(['throttle:100,1']);
+    Route::get('/berita-categories', [BeritaController::class, 'categories'])->middleware(['throttle:100,1']);
+    Route::get('/berita-latest', [BeritaController::class, 'latest'])->middleware(['throttle:100,1']);
+    Route::get('/berita-search', [BeritaController::class, 'search'])->middleware(['throttle:50,1']);
+    Route::get('/berita-by-category/{category}', [BeritaController::class, 'getByCategory'])->middleware(['throttle:300,1']);
+    Route::get('/berita-eksternal', [BeritaEksternalController::class, 'index'])->middleware(['throttle:300,1']);
+    Route::get('/berita-combined', [BeritaEksternalController::class, 'internalExternalCombined'])->middleware(['throttle:300,1']);
 
-    // Berita & Content - Frontend routes (dengan API key untuk keamanan)
-    Route::get('/berita', [BeritaController::class, 'index'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/berita/{slug}', [BeritaController::class, 'show'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/berita-featured', [BeritaController::class, 'featured'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/berita-categories', [BeritaController::class, 'categories'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/berita-latest', [BeritaController::class, 'latest'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/berita-search', [BeritaController::class, 'search'])->middleware(['throttle:50,1', 'private.api']);
-    Route::get('/berita-by-category/{category}', [BeritaController::class, 'getByCategory'])->middleware(['throttle:300,1', 'private.api']);
-    Route::get('/berita-eksternal', [\App\Http\Controllers\Api\BeritaEksternalController::class, 'index'])->middleware(['throttle:300,1', 'private.api']);
-    Route::get('/berita-combined', [\App\Http\Controllers\Api\BeritaEksternalController::class, 'internalExternalCombined'])->middleware(['throttle:300,1', 'private.api']);
-
-    // Desa Info & Services - Frontend routes (dengan API key untuk keamanan)
-    Route::get('/desa-info', [DesaInfoApiController::class, 'getDesaInfo'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/contact-info', [DesaInfoApiController::class, 'getContactInfo'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/contact/info', [ContactController::class, 'info'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/kontak-desa', [\App\Http\Controllers\Api\KontakDesaController::class, 'index'])->middleware(['throttle:100,1', 'private.api']);
+    // Desa Info & Services - Frontend routes
+    Route::get('/desa-info', [DesaInfoApiController::class, 'getDesaInfo'])->middleware(['throttle:100,1']);
+    Route::get('/contact-info', [DesaInfoApiController::class, 'getContactInfo'])->middleware(['throttle:100,1']);
+    Route::get('/contact/info', [ContactController::class, 'info'])->middleware(['throttle:100,1']);
+    Route::get('/kontak-desa', [KontakDesaController::class, 'index'])->middleware(['throttle:100,1']);
     // GeoJSON batas wilayah — dibaca server-side, file tidak langsung diekspos ke publik
-    Route::get('/geojson', [DesaInfoApiController::class, 'getGeoJson'])->middleware(['throttle:60,1', 'private.api']);
+    Route::get('/geojson', [DesaInfoApiController::class, 'getGeoJson'])->middleware(['throttle:60,1']);
 
-    // Proyek & Development - Frontend routes (dengan API key untuk keamanan)
-    Route::get('/proyek-desa', [\App\Http\Controllers\Api\ProyekDesaController::class, 'index'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/proyek-desa/{id}', [\App\Http\Controllers\Api\ProyekDesaController::class, 'show'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/proyek-desa/tahun/{year}', [\App\Http\Controllers\Api\ProyekDesaController::class, 'byYear'])->middleware(['throttle:100,1', 'private.api']);
+    // Proyek & Development - Frontend routes
+    Route::get('/proyek-desa', [ProyekDesaController::class, 'index'])->middleware(['throttle:100,1']);
+    Route::get('/proyek-desa/{id}', [ProyekDesaController::class, 'show'])->middleware(['throttle:100,1']);
+    Route::get('/proyek-desa/tahun/{year}', [ProyekDesaController::class, 'byYear'])->middleware(['throttle:100,1']);
 
-    // Announcements - Frontend routes (dengan API key untuk keamanan)
-    Route::get('/announcements', [PengumumanApiController::class, 'index'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/announcements/{id}', [PengumumanApiController::class, 'show'])->middleware(['throttle:100,1', 'private.api']);
+    // Announcements - Frontend routes
+    Route::get('/announcements', [PengumumanApiController::class, 'index'])->middleware(['throttle:100,1']);
+    Route::get('/announcements/{id}', [PengumumanApiController::class, 'show'])->middleware(['throttle:100,1']);
 
     // Bantuan Sosial
-    Route::get('/bantuan-sosial', [BantuanSosialController::class, 'index'])->middleware(['throttle:100,1', 'private.api']);
+    Route::get('/bantuan-sosial', [BantuanSosialController::class, 'index'])->middleware(['throttle:100,1']);
 
     // UMKM
-    Route::get('/umkm', [\App\Http\Controllers\Api\UmkmController::class, 'index'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/umkm/{id}', [\App\Http\Controllers\Api\UmkmController::class, 'show'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/umkm-unggulan', [\App\Http\Controllers\Api\UmkmController::class, 'unggulan'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/umkm-jenis/{jenis}', [\App\Http\Controllers\Api\UmkmController::class, 'byJenisUsaha'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/umkm-statistics', [\App\Http\Controllers\Api\UmkmController::class, 'statistics'])->middleware(['throttle:100,1', 'private.api']);
+    Route::get('/umkm', [UmkmController::class, 'index'])->middleware(['throttle:100,1']);
+    Route::get('/umkm/{id}', [UmkmController::class, 'show'])->middleware(['throttle:100,1']);
+    Route::get('/umkm-unggulan', [UmkmController::class, 'unggulan'])->middleware(['throttle:100,1']);
+    Route::get('/umkm-jenis/{jenis}', [UmkmController::class, 'byJenisUsaha'])->middleware(['throttle:100,1']);
+    Route::get('/umkm-statistics', [UmkmController::class, 'statistics'])->middleware(['throttle:100,1']);
 
     // Agenda Desa
-    Route::get('/agenda-desa', [\App\Http\Controllers\Api\AgendaDesaController::class, 'index'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/agenda-categories', [\App\Http\Controllers\Api\AgendaDesaController::class, 'categories'])->middleware(['throttle:100,1', 'private.api']);
+    Route::get('/agenda-desa', [AgendaDesaController::class, 'index'])->middleware(['throttle:100,1']);
+    Route::get('/agenda-categories', [AgendaDesaController::class, 'categories'])->middleware(['throttle:100,1']);
 
     // Transparansi
-    Route::get('/transparansi', [\App\Http\Controllers\Api\TransparansiController::class, 'index'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/apbdes', [\App\Http\Controllers\Api\TransparansiController::class, 'apbdes'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/proyek-pembangunan', [\App\Http\Controllers\Api\TransparansiController::class, 'proyekPembangunan'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/bantuan-sosial-transparansi', [\App\Http\Controllers\Api\TransparansiController::class, 'bantuanSosialTransparansi'])->middleware(['throttle:100,1', 'private.api']);
+    Route::get('/transparansi', [TransparansiController::class, 'index'])->middleware(['throttle:100,1']);
+    Route::get('/apbdes', [TransparansiController::class, 'apbdes'])->middleware(['throttle:100,1']);
+    Route::get('/proyek-pembangunan', [TransparansiController::class, 'proyekPembangunan'])->middleware(['throttle:100,1']);
+    Route::get('/bantuan-sosial-transparansi', [TransparansiController::class, 'bantuanSosialTransparansi'])->middleware(['throttle:100,1']);
 
     // Fasilitas Desa
-    Route::get('/fasilitas-desa', [\App\Http\Controllers\Api\FasilitasDesaController::class, 'index'])->middleware(['throttle:100,1', 'private.api']);
-    Route::get('/fasilitas-desa/jenis/{jenis}', [\App\Http\Controllers\Api\FasilitasDesaController::class, 'byJenis'])->middleware(['throttle:100,1', 'private.api']);
+    Route::get('/fasilitas-desa', [FasilitasDesaController::class, 'index'])->middleware(['throttle:100,1']);
+    Route::get('/fasilitas-desa/jenis/{jenis}', [FasilitasDesaController::class, 'byJenis'])->middleware(['throttle:100,1']);
 
-    Route::get('/surat-types', [SuratPengajuanApiController::class, 'index'])->middleware(['throttle:100,1', 'private.api']);
+    Route::get('/surat-types', [SuratPengajuanApiController::class, 'index'])->middleware(['throttle:100,1']);
 
-    // Search Penduduk (Verifikasi NIK - reCAPTCHA dinonaktifkan sementara untuk lomba #JuaraVibeCoding)
-    Route::post('/search-penduduk', [SuratPengajuanApiController::class, 'checkNik'])->middleware(['throttle:100,1', 'private.api']);
+    // Search Penduduk (Verifikasi NIK + Tanggal Lahir) - Dilindungi CAPTCHA & Throttle Ketat
+    Route::post('/search-penduduk', [SuratPengajuanApiController::class, 'checkNik'])->middleware(['throttle.personal', 'captcha']);
 
     // Admin Notifications (for header) — H3 FIX: tambah middleware auth
-    Route::get('/contact-messages/notifications', [\App\Http\Controllers\Tenant\Pelayanan\ContactMessageController::class, 'notifications'])->middleware(['throttle:100,1', 'private.api', 'auth']);
+    Route::get('/contact-messages/notifications', [ContactMessageController::class, 'notifications'])->middleware(['throttle:100,1', 'auth']);
 
     // ========================================
     // FORM SUBMISSIONS (Private API)
     // ========================================
 
     // Contact Form
-    Route::post('/contact/submit', [ContactController::class, 'submit'])->middleware(['throttle:100,1', 'private.api', 'captcha:v2']);
+    Route::post('/contact/submit', [ContactController::class, 'submit'])->middleware(['throttle:100,1', 'captcha:v2']);
 
     // Testimoni Form
-    Route::post('/testimoni', [TestimoniController::class, 'store'])->middleware(['throttle:100,1', 'private.api', 'captcha:v2']);
+    Route::post('/testimoni', [TestimoniController::class, 'store'])->middleware(['throttle:100,1', 'captcha:v2']);
 
     // Pengaduan Form
-    Route::get('/pengaduan', [PengaduanController::class, 'index'])->middleware(['throttle:300,1', 'private.api']);
-    Route::post('/pengaduan/submit', [PengaduanController::class, 'submit'])->middleware(['throttle:100,1', 'private.api', 'captcha:v2']);
+    Route::get('/pengaduan', [PengaduanController::class, 'index'])->middleware(['throttle:300,1']);
+    Route::post('/pengaduan/submit', [PengaduanController::class, 'submit'])->middleware(['throttle:100,1', 'captcha:v2']);
 
     // Surat Pengajuan Forms
-    Route::post('/surat-pengajuan', [SuratPengajuanApiController::class, 'store'])->middleware(['throttle:100,1', 'private.api', 'captcha:v2']);
-    Route::get('/surat-status', [SuratPengajuanApiController::class, 'checkStatus'])->middleware(['throttle:300,1', 'private.api']);
-    Route::post('/surat-history', [SuratPengajuanApiController::class, 'getHistory'])->middleware(['throttle:100,1', 'private.api']);
-    Route::post('/chat', [\App\Http\Controllers\Api\AiController::class, 'chat'])->middleware(['throttle:300,1', 'private.api']);
+    Route::post('/surat-pengajuan', [SuratPengajuanApiController::class, 'store'])->middleware(['throttle:100,1', 'captcha:v2']);
+    Route::post('/surat-status', [SuratPengajuanApiController::class, 'checkStatus'])->middleware(['throttle.personal', 'captcha']);
+    Route::post('/surat-history', [SuratPengajuanApiController::class, 'getHistory'])->middleware(['throttle.personal', 'captcha']);
+    Route::post('/chat', [AiController::class, 'chat'])->middleware(['throttle:300,1']);
 
-    // Bantuan Sosial Check
-    Route::post('/bantuan-sosial/check', [BantuanSosialController::class, 'checkByNik'])->middleware(['throttle:100,1', 'private.api', 'captcha:v2']);
+    // Bantuan Sosial Check (Dilindungi CAPTCHA & Throttle Ketat)
+    Route::post('/bantuan-sosial/check', [BantuanSosialController::class, 'checkByNik'])->middleware(['throttle.personal', 'captcha']);
 
     // CSRF Token (Hanya untuk Web Desa Resmi)
-    Route::get('/csrf-token', function() {
+    Route::get('/csrf-token', function () {
         return response()->json([
             'csrf_token' => csrf_token(),
-            'expires_at' => now()->addMinutes(config('session.lifetime'))->toIso8601String()
+            'expires_at' => now()->addMinutes(config('session.lifetime'))->toIso8601String(),
         ]);
-    })->middleware(['throttle:300,1', 'private.api']);
+    })->middleware(['throttle:300,1']);
 
     // CAPTCHA & Rate Limiting
-    Route::get('/rate-limit-status', [\App\Http\Controllers\Api\SecureSearchController::class, 'getRateLimitStatus'])->middleware(['throttle:200,1', 'private.api']);
+    Route::get('/rate-limit-status', [SecureSearchController::class, 'getRateLimitStatus'])->middleware(['throttle:200,1']);
 
 });
 
 // ========================================
-// API PROXY (Frontend → Proxy → Private API)
+// API PROXY V2 (Next.js -> Laravel via HMAC-SHA256)
 // ========================================
-Route::prefix('proxy/v1')->middleware(['throttle:300,1'])->group(function () {
+Route::prefix('proxy/v1')->middleware(['proxy.signature.v2'])->group(function () {
     // CORS preflight
     Route::options('{path?}', [ApiProxyController::class, 'options'])->where('path', '.*');
 
-    // Proxy untuk semua endpoint
+    // Proxy untuk semua endpoint dengan allowlist eksplisit
     Route::any('{path?}', [ApiProxyController::class, 'proxy'])->where('path', '.*');
 });
 

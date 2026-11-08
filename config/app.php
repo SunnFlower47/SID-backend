@@ -125,29 +125,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | API Key
-    |--------------------------------------------------------------------------
-    |
-    | This value is used for API authentication
-    |
-    */
-
-    'api_key' => env('API_KEY'),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Proxy Client Key
-    |--------------------------------------------------------------------------
-    |
-    | This value is used for internal proxy handshake authentication.
-    | MUST be set in .env — no fallback default for security.
-    |
-    */
-
-    'proxy_client_key' => env('PROXY_CLIENT_KEY'),
-
-    /*
-    |--------------------------------------------------------------------------
     | API Base URL
     |--------------------------------------------------------------------------
     |
@@ -156,7 +133,7 @@ return [
     */
 
     'api_base_url' => env('API_BASE_URL', 'https://admin-dscibatu.pemdescibatu2001.online/api/v1'),
-    
+
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
 
 ];

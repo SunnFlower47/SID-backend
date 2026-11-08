@@ -1,16 +1,15 @@
 <?php
 
 use App\Http\Middleware\AdminSecurityMiddleware;
-use App\Http\Middleware\ApiKeyMiddleware;
 use App\Http\Middleware\CaptureActivityLogData;
 use App\Http\Middleware\CspNonceMiddleware;
 use App\Http\Middleware\CsrfApiMiddleware;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PreserveIndexFiltersMiddleware;
-use App\Http\Middleware\PrivateApiMiddleware;
+use App\Http\Middleware\RateLimitPersonalDataMiddleware;
 use App\Http\Middleware\RecaptchaForgotPasswordMiddleware;
 use App\Http\Middleware\RecaptchaResetPasswordMiddleware;
-use App\Http\Middleware\SignatureValidationMiddleware;
+use App\Http\Middleware\ValidateProxySignatureV2;
 use App\Http\Middleware\VerifyRecaptcha;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -27,14 +26,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Trust all proxies (Required for local Proxy and Cloudflare/Nginx)
-        $middleware->trustProxies(at: '*');
+        // Konfigurasi eksplisit trusted proxies lewat env (default aman: localhost/loopback)
+        $trustedProxies = env('TRUSTED_PROXIES', '127.0.0.1,::1');
+        if ($trustedProxies === '*') {
+            $middleware->trustProxies(at: '*');
+        } else {
+            $middleware->trustProxies(at: array_map('trim', explode(',', $trustedProxies)));
+        }
 
         // Register custom middleware
         $middleware->alias([
-            'private.api' => PrivateApiMiddleware::class,
-            'api.key' => ApiKeyMiddleware::class,
-            'signature.validation' => SignatureValidationMiddleware::class,
+            'proxy.signature.v2' => ValidateProxySignatureV2::class,
+            'throttle.personal' => RateLimitPersonalDataMiddleware::class,
             'captcha' => VerifyRecaptcha::class,
             'recaptcha' => VerifyRecaptcha::class,
             'recaptcha.forgot' => RecaptchaForgotPasswordMiddleware::class,

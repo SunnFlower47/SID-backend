@@ -4,81 +4,146 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class ApiProxyController extends Controller
 {
-    private $apiKey;
+    /**
+     * Allowlist resmi rute proxy yang selaras dengan 20 kelompok endpoint frontend warga.
+     * Format: [HTTP_METHOD, REGEX_PATTERN]
+     */
+    private const ALLOWED_ROUTES = [
+        // Berita
+        ['GET', '#^/berita$#'],
+        ['GET', '#^/berita/[a-zA-Z0-9_-]+$#'],
+        ['GET', '#^/berita-latest$#'],
+        ['GET', '#^/berita-eksternal$#'],
+        ['GET', '#^/berita-categories$#'],
 
-    public function __construct()
-    {
-        $this->apiKey = config('app.api_key');
-    }
+        // Profil & Informasi Desa
+        ['GET', '#^/desa-info$#'],
+        ['GET', '#^/public-statistics/info-desa$#'],
+        ['GET', '#^/kontak-desa$#'],
+        ['GET', '#^/contact/info$#'],
+        ['POST', '#^/contact/submit$#'],
+        ['GET', '#^/statistics$#'],
+        ['GET', '#^/struktur-desa$#'],
+        ['GET', '#^/perangkat-desa$#'],
+        ['GET', '#^/fasilitas-desa$#'],
+        ['GET', '#^/umkm$#'],
+        ['GET', '#^/geojson$#'],
+
+        // Transparansi Keuangan & Pembangunan
+        ['GET', '#^/apbdes$#'],
+        ['GET', '#^/proyek-pembangunan$#'],
+        ['GET', '#^/bantuan-sosial-transparansi$#'],
+
+        // Layanan Warga: Bantuan Sosial
+        ['POST', '#^/bantuan-sosial/check$#'],
+
+        // Layanan Warga: Surat
+        ['GET', '#^/surat-types$#'],
+        ['GET', '#^/master-wilayah$#'],
+        ['POST', '#^/search-penduduk$#'],
+        ['POST', '#^/surat-pengajuan$#'],
+        ['POST', '#^/surat-status$#'], // Dimigrasikan ke POST + CAPTCHA
+        ['POST', '#^/surat-history$#'],
+
+        // Layanan Warga: Pengaduan
+        ['POST', '#^/pengaduan/submit$#'],
+
+        // Testimoni & AI Chat
+        ['GET', '#^/testimoni$#'],
+        ['POST', '#^/testimoni$#'],
+        ['POST', '#^/chat$#'],
+    ];
 
     /**
-     * Proxy untuk semua request ke private API
+     * Handle incoming proxy requests
      */
     public function proxy(Request $request, $path = '')
     {
-        // 0. VALIDATE HANDSHAKE (Mastikan yang minta tanda tangan adalah Frontend Resmi kita)
-        $clientKey = $request->header('X-Proxy-App-Id');
-        $serverKey = config('app.proxy_client_key');
+        $method = strtoupper($request->method());
+        $uri = $request->getRequestUri();
 
-        // Fail-safe: jika PROXY_CLIENT_KEY tidak dikonfigurasi di .env, tolak semua request
-        if (!$serverKey) {
-            Log::error('PROXY_CLIENT_KEY not configured in environment. All proxy requests rejected.');
-            return response()->json([
-                'success' => false,
-                'message' => 'Service unavailable.',
-            ], 503);
+        // 1. Ekstraksi Path Internal (setelah /proxy/v1/)
+        $pattern = '#/proxy/v1/?#';
+        $fullPath = '/';
+        if (preg_match($pattern, $uri, $matches, PREG_OFFSET_CAPTURE)) {
+            $pos = $matches[0][1] + strlen($matches[0][0]);
+            $remaining = substr($uri, $pos);
+            $pathParts = explode('?', $remaining);
+            $fullPath = '/'.ltrim($pathParts[0], '/');
         }
 
-        if (!$clientKey || $clientKey !== $serverKey) {
+        // 2. Sanitasi & Deteksi Path Traversal
+        $decodedPath = rawurldecode($fullPath);
+        if (
+            str_contains($decodedPath, '..') ||
+            str_contains($decodedPath, '//') ||
+            str_contains($decodedPath, '\\') ||
+            str_contains($fullPath, '%2e%2e') ||
+            str_contains($fullPath, '%00')
+        ) {
+            Log::warning('[ApiProxyController] Path traversal detected', [
+                'method' => $method,
+                'ip' => $request->attributes->get('proxy_client_ip', $request->ip()),
+            ]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized Access. Proxy Handshake Failed.',
-            ], 403);
+                'message' => 'Path tidak valid.',
+            ], 400);
+        }
+
+        // 3. Validasi Allowlist Eksplisit (Path + Method)
+        $isAllowed = false;
+        foreach (self::ALLOWED_ROUTES as [$allowedMethod, $regex]) {
+            if ($method === $allowedMethod && preg_match($regex, $fullPath)) {
+                $isAllowed = true;
+                break;
+            }
+        }
+
+        if (! $isAllowed) {
+            Log::warning('[ApiProxyController] Route not in allowlist', [
+                'method' => $method,
+                'path' => $fullPath,
+                'ip' => $request->attributes->get('proxy_client_ip', $request->ip()),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Endpoint tidak ditemukan dalam daftar proxy yang diizinkan.',
+            ], 404);
         }
 
         try {
-            $method = strtoupper($request->method());
-            $uri = $request->getRequestUri();
-            
-            // Industrial-grade path extraction
-            $pattern = '/proxy\/v1\/?/';
-            $fullPath = '/';
-            if (preg_match($pattern, $uri, $matches, PREG_OFFSET_CAPTURE)) {
-                $pos = $matches[0][1] + strlen($matches[0][0]);
-                $remaining = substr($uri, $pos);
-                $pathParts = explode('?', $remaining);
-                $fullPath = '/' . ltrim($pathParts[0], '/');
-            }
-
             $queryString = $request->getQueryString();
-            // Resolve base URL from config for flexibility
-            $baseUrl = config('app.url', 'http://sistem-desa-cibatu.test');
-            $internalUrl = rtrim($baseUrl, '/') . '/api/v1' . $fullPath . ($queryString ? "?{$queryString}" : '');
+            $baseUrl = config('app.url', 'http://127.0.0.1:8000');
+            $internalUrl = rtrim($baseUrl, '/').'/api/v1'.$fullPath.($queryString ? "?{$queryString}" : '');
 
-            // Signature Handshake
-            $timestamp = (string)time();
-            $signature = $this->generateSignature($method, $fullPath, $timestamp);
+            // Teruskan IP klien yang sudah terverifikasi signature-nya
+            $clientIp = $request->attributes->get('proxy_client_ip', $request->ip());
 
             $headers = [
                 'Accept' => 'application/json',
-                'X-Timestamp' => $timestamp,
-                'X-Signature' => $signature,
-                'X-Forwarded-For' => $request->ip(),
-                'User-Agent' => $request->header('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Cibatu-Proxy/1.0'),
-                'Origin' => 'http://sistem-desa-cibatu.test',
+                'X-Forwarded-For' => $clientIp,
+                'User-Agent' => $request->header('User-Agent', 'Cibatu-Next-Proxy/2.0'),
             ];
 
-            // Teruskan token-token penting
-            if ($request->header('X-Recaptcha-V3-Token')) $headers['X-Recaptcha-V3-Token'] = $request->header('X-Recaptcha-V3-Token');
-            if ($request->header('X-Recaptcha-Token')) $headers['X-Recaptcha-Token'] = $request->header('X-Recaptcha-Token');
-            if ($request->header('X-CSRF-Token')) $headers['X-CSRF-Token'] = $request->header('X-CSRF-Token');
+            // Teruskan token keamanan jika ada
+            if ($request->header('X-Recaptcha-V3-Token')) {
+                $headers['X-Recaptcha-V3-Token'] = $request->header('X-Recaptcha-V3-Token');
+            }
+            if ($request->header('X-Recaptcha-Token')) {
+                $headers['X-Recaptcha-Token'] = $request->header('X-Recaptcha-Token');
+            }
+            if ($request->header('X-CSRF-Token')) {
+                $headers['X-CSRF-Token'] = $request->header('X-CSRF-Token');
+            }
 
-            // 3. Eksekusi Request ke Internal API secara INTERNAL (Mencegah Deadlock di artisan serve)
+            // Eksekusi sub-request secara internal di dalam proses PHP
             $internalRequest = Request::create(
                 $internalUrl,
                 $method,
@@ -88,62 +153,59 @@ class ApiProxyController extends Controller
                 $request->server()
             );
 
-            // Copy header penting ke request internal
+            // Set client IP dan headers pada subrequest
+            $internalRequest->server->set('REMOTE_ADDR', $clientIp);
+            $internalRequest->attributes->set('proxy_client_ip', $clientIp);
+
             foreach ($headers as $key => $value) {
                 $internalRequest->headers->set($key, $value);
             }
 
-            // Jika ada raw body JSON, set ke content request
-            if (in_array($method, ['POST', 'PUT', 'PATCH']) && !empty($request->getContent())) {
-                // Duplicate request dengan body json
+            // Teruskan raw body jika request mutating
+            if (in_array($method, ['POST', 'PUT', 'PATCH']) && ! empty($request->getContent())) {
                 $internalRequest = $internalRequest->duplicate(
                     null, null, null, null, null, null, $request->getContent()
                 );
             }
 
-            // Handle secara internal tanpa keluar dari PHP process!
             $response = app()->handle($internalRequest);
 
-            // DEBUG LOG: Sangat membantu jika masih error
+            // Log Error: DILARANG mencatat URL dengan query string (mencegah kebocoran PII/NIK)
             if ($response->getStatusCode() >= 400) {
                 Log::error('Proxy Request Failed', [
-                    'url' => $internalUrl,
+                    'method' => $method,
+                    'path' => $fullPath,
                     'status' => $response->getStatusCode(),
-                    'response' => $response->getContent()
                 ]);
             }
 
             return $response;
 
         } catch (\Exception $e) {
-            Log::error('Proxy Critical Error', ['msg' => $e->getMessage()]);
+            Log::error('Proxy Internal Error', [
+                'method' => $method,
+                'path' => $fullPath,
+                'msg' => $e->getMessage(),
+            ]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Terjadi kesalahan pada koneksi internal.',
-                'error' => $e->getMessage()
+                'message' => 'Terjadi kesalahan pada layanan internal desa.',
             ], 500);
         }
     }
 
+    /**
+     * Handle CORS preflight options request
+     */
     public function options(Request $request)
     {
         return response('', 200)
             ->withHeaders([
                 'Access-Control-Allow-Origin' => $request->header('Origin', '*'),
-                'Access-Control-Allow-Methods' => 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-                'Access-Control-Allow-Headers' => 'Content-Type, Accept, Origin, User-Agent, X-Recaptcha-V3-Token, X-Recaptcha-Token, X-CSRF-Token, X-Proxy-App-Id',
-                'Access-Control-Allow-Credentials' => 'true',
+                'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS',
+                'Access-Control-Allow-Headers' => 'Content-Type, Accept, Origin, User-Agent, X-Key-Id, X-Timestamp, X-Nonce, X-Client-Ip, X-Content-Sha256, X-Signature, X-Recaptcha-V3-Token, X-Recaptcha-Token, X-CSRF-Token',
                 'Access-Control-Max-Age' => '86400',
             ]);
-    }
-
-    /**
-     * Generate secure HMAC signature for internal handshake
-     */
-    private function generateSignature($method, $fullPath, $timestamp)
-    {
-        $signaturePath = 'api/v1' . $fullPath;
-        $message = $timestamp . $method . $signaturePath;
-        return hash_hmac('sha256', $message, $this->apiKey);
     }
 }

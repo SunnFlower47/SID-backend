@@ -53,7 +53,11 @@ class BantuanSosialNoPiiLogTest extends TestCase
                 'tanggal_lahir' => '1995-12-12',
             ]);
 
-        $response->assertStatus(400);
+        $response->assertStatus(404);
+        $response->assertJson([
+            'success' => false,
+            'message' => 'Data tidak ditemukan atau tanggal lahir tidak sesuai.',
+        ]);
 
         Log::shouldNotHaveReceived('info', function ($message, $context = []) {
             return is_array($context) && (isset($context['nik']) || isset($context['db_tanggal_lahir']));
