@@ -20,9 +20,13 @@ Route::prefix('sekretariat')->name('sekretariat.')->group(function () {
     Route::resource('buku-ekspedisi', BukuEkspedisiController::class);
     Route::resource('tanah-di-desa', TanahDiDesaController::class);
     Route::post('tanah-di-desa/{tanah_di_desa}/mutasi', [TanahDiDesaController::class, 'storeMutasi'])->name('tanah-di-desa.mutasi');
-    Route::get('kader-pemberdayaan/api/check-nik', [KaderPemberdayaanController::class, 'checkNik'])->name('kader-pemberdayaan.check-nik');
+    Route::get('kader-pemberdayaan/api/check-nik', [KaderPemberdayaanController::class, 'checkNik'])
+        ->middleware('can:kader_pemberdayaan.view')
+        ->name('kader-pemberdayaan.check-nik');
     Route::resource('kader-pemberdayaan', KaderPemberdayaanController::class);
 
-    Route::get('anggota-bpd/api/check-nik', [AnggotaBpdController::class, 'checkNik'])->name('anggota-bpd.check-nik');
+    Route::get('anggota-bpd/api/check-nik', [AnggotaBpdController::class, 'checkNik'])
+        ->middleware('can:anggota_bpd.view')
+        ->name('anggota-bpd.check-nik');
     Route::resource('anggota-bpd', AnggotaBpdController::class);
 });

@@ -170,3 +170,18 @@
 - Dampak/risiko: Rendah. Menghilangkan celah rahasia hardcode dan menjamin integritas HMAC rate limiter NIK.
 - Rollback: git revert <commit_hash>
 - Tindakan manual: Pastikan APP_KEY valid (>= 32 karakter) atau set PROXY_RATE_LIMIT_NIK_SECRET jika ingin kunci khusus.
+
+## [00:21] fix(security) -- Wajibkan Permission Otorisasi pada Endpoint Check-NIK Sekretariat & Rekonsiliasi Audit Rute PII
+- Ringkasan: Menambahkan proteksi otorisasi berbasis izin Spatie (can:kader_pemberdayaan.view dan can:anggota_bpd.view) serta pemeriksaan lapis kedua Gate::authorize() pada endpoint check-nik internal Sekretariat (sebelumnya hanya login auth). Merekonsiliasi dokumen audit docs/api-route-audit.md: menjelaskan bahwa 10 baris pada route:list merepresentasikan 9 endpoint URI unik (karena preflight OPTIONS proxy gateway terdaftar sebagai baris terpisah), dan menginventarisasi seluruh 9 endpoint secara eksplisit.
+- File:
+  - routes/tenant/sekretariat.php
+  - app/Http/Controllers/Tenant/Sekretariat/KaderPemberdayaanController.php
+  - app/Http/Controllers/Tenant/Sekretariat/AnggotaBpdController.php
+  - tests/Feature/SekretariatCheckNikPermissionTest.php
+  - docs/api-route-audit.md
+  - logs/changelogs/2026-11-08_proxy_signature_v2_redesign.md
+- Commit: PENDING_COMMIT
+- Test: php artisan test tests/Feature/SekretariatCheckNikPermissionTest.php (6 passed, 10 assertions)
+- Dampak/risiko: Rendah. Menutup celah pengaksesan NIK oleh pengguna internal non-otoritas di modul Sekretariat.
+- Rollback: git revert <commit_hash>
+- Tindakan manual: Tidak ada.

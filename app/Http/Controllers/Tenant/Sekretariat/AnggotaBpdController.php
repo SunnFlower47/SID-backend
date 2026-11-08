@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Tenant\Sekretariat;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant\Sekretariat\AnggotaBpd;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class AnggotaBpdController extends Controller
@@ -18,9 +18,9 @@ class AnggotaBpdController extends Controller
         $query = AnggotaBpd::query()->orderBy('created_at', 'desc');
 
         if ($request->has('search') && $request->search != '') {
-            $query->where('nama', 'like', '%' . $request->search . '%')
-                  ->orWhere('jabatan', 'like', '%' . $request->search . '%')
-                  ->orWhere('nik', 'like', '%' . $request->search . '%');
+            $query->where('nama', 'like', '%'.$request->search.'%')
+                ->orWhere('jabatan', 'like', '%'.$request->search.'%')
+                ->orWhere('nik', 'like', '%'.$request->search.'%');
         }
 
         if ($request->has('status') && $request->status != '') {
@@ -40,8 +40,8 @@ class AnggotaBpdController extends Controller
         Gate::authorize('anggota_bpd.create');
 
         return Inertia::render('Tenant/Sekretariat/AnggotaBPD/Form', [
-            'anggota' => new AnggotaBpd(),
-            'is_edit' => false
+            'anggota' => new AnggotaBpd,
+            'is_edit' => false,
         ]);
     }
 
@@ -95,7 +95,7 @@ class AnggotaBpdController extends Controller
 
         return Inertia::render('Tenant/Sekretariat/AnggotaBPD/Form', [
             'anggota' => $anggotaBpd,
-            'is_edit' => true
+            'is_edit' => true,
         ]);
     }
 
@@ -144,6 +144,8 @@ class AnggotaBpdController extends Controller
 
     public function checkNik(Request $request)
     {
+        Gate::authorize('anggota_bpd.view');
+
         $nik = $request->query('nik');
         $ignoreId = $request->query('ignore_id');
 

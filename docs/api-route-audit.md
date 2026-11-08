@@ -11,7 +11,7 @@ Dokumen ini merupakan hasil audit komprehensif terhadap seluruh rute API yang te
 | Indikator | Nilai | Catatan |
 |---|:---:|---|
 | **Total Endpoint API** | `68` | Seluruh rute dengan prefix `api/*` dan sub-rute API internal |
-| **Rute Menyentuh Data Kependudukan (PII)** | `10` | Mencakup verifikasi NIK, riwayat surat, bansos, pengaduan, dan proxy gateway |
+| **Rute Menyentuh Data Kependudukan (PII)** | `10` | 10 baris rute pada `route:list` (9 endpoint URI unik, termasuk gateway proxy V2) |
 | **Rute PII Tanpa Signature / Auth** | **`0`** | **NOL Pelanggaran**. Seluruh rute PII terlindungi 100% |
 | **Rute Agregat Publik** | `8` | Hanya menyajikan hitungan angka agregat (count) tanpa identitas personal |
 | **Rute Publik Informasi/Konten** | `50` | Berita, profil desa, struktur, UMKM, transparansi keuangan APBDes |
@@ -89,43 +89,64 @@ Dokumen ini merupakan hasil audit komprehensif terhadap seluruh rute API yang te
 | `GET` | `/api/v1/umkm-unggulan` | `api, throttle:100,1` | TIDAK | **Publik (Non-PII)** | Aman |
 | `GET` | `/api/v1/umkm/{id}` | `api, throttle:100,1` | TIDAK | **Publik (Non-PII)** | Aman |
 | `GET` | `/api/v1/verifikasi/surat/{token}` | `api, throttle:30,1` | TIDAK | **Publik (Non-PII)** | Aman |
-| `GET` | `/sekretariat/anggota-bpd/api/check-nik` | `web, auth` | YA (PII Personal) | **Session Auth** | Aman |
-| `GET` | `/sekretariat/kader-pemberdayaan/api/check-nik` | `web, auth` | YA (PII Personal) | **Session Auth** | Aman |
+| `GET` | `/sekretariat/anggota-bpd/api/check-nik` | `web, auth, can:anggota_bpd.view` | YA (PII Personal) | **Session Auth + RBAC Gate** | Aman |
+| `GET` | `/sekretariat/kader-pemberdayaan/api/check-nik` | `web, auth, can:kader_pemberdayaan.view` | YA (PII Personal) | **Session Auth + RBAC Gate** | Aman |
 
 ---
 
-## 3. Analisis Endpoint Kependudukan Sensitif (PII)
+## 3. Analisis & Rekonsiliasi Endpoint Kependudukan Sensitif (PII)
 
-1. `POST /api/v1/search-penduduk`:
-   - Middleware: `ValidateProxySignatureV2`, `RateLimitPersonalDataMiddleware`, `VerifyRecaptcha`
-   - Mengembalikan ID penduduk tersamar untuk pengajuan layanan warga.
+> **Catatan Rekonsiliasi Jumlah**:  
+> - Pada `php artisan route:list`, rute PII tercatat sebanyak **10 baris**, karena rute Gateway Proxy V2 `/api/proxy/v1/{path?}` terdaftar dua kali (metode preflight `OPTIONS` dan metode agregat `GET|POST|PUT|PATCH|DELETE|OPTIONS`).
+> - Dari segi resource aplikasi, terdapat **9 endpoint URI unik** yang menyentuh data kependudukan sensitif. Seluruh 9 endpoint ini terproteksi 100% oleh tanda tangan digital proxy V2 atau autentikasi sesi + izin RBAC.
+
+Berikut inventaris rinci ke-9 endpoint unik tersebut:
+
+1. `ANY /api/proxy/v1/{path?}` (Gateway Proxy Protokol V2)
+   - Metode: `OPTIONS`, `GET`, `POST`, `PUT`, `PATCH`, `DELETE`
+   - Middleware: `api`, `proxy.signature.v2`
+   - Peran: Pintu gerbang utama server-to-server Next.js ke seluruh layanan warga dengan verifikasi digital signature HMAC-SHA256, hash raw body/multipart, timestamp $\pm 60$ detik, dan anti-replay nonce 120 detik.
+   - **Status**: Terproteksi ketat (Fail-closed 401).
+
+2. `POST /api/v1/search-penduduk`:
+   - Middleware: `api`, `proxy.signature.v2`, `throttle.personal`, `captcha`
+   - Mengembalikan data verifikasi penduduk tersamar untuk pengajuan layanan warga.
    - **Status**: Terproteksi ketat lewat proxy V2, rate limit IP, rate limit HMAC NIK, dan CAPTCHA.
 
-2. `POST /api/v1/bantuan-sosial/check`:
-   - Middleware: `ValidateProxySignatureV2`, `RateLimitPersonalDataMiddleware`, `VerifyRecaptcha`
-   - Menampilkan status penerimaan bansos warga.
+3. `POST /api/v1/bantuan-sosial/check`:
+   - Middleware: `api`, `proxy.signature.v2`, `throttle.personal`, `captcha`
+   - Menampilkan status penerimaan bansos warga berdasarkan NIK.
    - **Status**: Terproteksi ketat lewat proxy V2, rate limit IP, rate limit HMAC NIK, dan CAPTCHA.
 
-3. `POST /api/v1/surat-status`:
-   - Middleware: `ValidateProxySignatureV2`, `RateLimitPersonalDataMiddleware`, `VerifyRecaptcha`
-   - Menggunakan HTTP POST body JSON (mencegah pencatatan NIK pada query log).
+4. `POST /api/v1/surat-status`:
+   - Middleware: `api`, `proxy.signature.v2`, `throttle.personal`, `captcha`
+   - Memeriksa progres surat menggunakan HTTP POST body JSON (mencegah pencatatan NIK pada query log server).
    - **Status**: Terproteksi ketat lewat proxy V2, rate limit IP, rate limit HMAC NIK, dan CAPTCHA.
 
-4. `POST /api/v1/surat-history`:
-   - Middleware: `ValidateProxySignatureV2`, `RateLimitPersonalDataMiddleware`, `VerifyRecaptcha`
+5. `POST /api/v1/surat-history`:
+   - Middleware: `api`, `proxy.signature.v2`, `throttle.personal`, `captcha`
+   - Menampilkan riwayat permohonan surat warga.
    - **Status**: Terproteksi ketat lewat proxy V2, rate limit IP, rate limit HMAC NIK, dan CAPTCHA.
 
-5. `POST /api/v1/surat-pengajuan`:
-   - Middleware: `ValidateProxySignatureV2`, `throttle:100,1`, `VerifyRecaptcha:v2`
-   - Dilengkapi validasi Anti-IDOR pada controller (memverifikasi kesesuaian `penduduk_id` dengan NIK dan DOB).
+6. `POST /api/v1/surat-pengajuan`:
+   - Middleware: `api`, `proxy.signature.v2`, `throttle:100,1`, `VerifyRecaptcha:v2`
+   - Dilengkapi validasi Anti-IDOR pada controller (memverifikasi kesesuaian `penduduk_id` dengan NIK dan tanggal lahir).
    - **Status**: Terproteksi ketat.
 
-6. `POST /api/v1/pengaduan/submit`:
-   - Middleware: `ValidateProxySignatureV2`, `throttle:100,1`, `VerifyRecaptcha:v2`
+7. `POST /api/v1/pengaduan/submit`:
+   - Middleware: `api`, `proxy.signature.v2`, `throttle:100,1`, `VerifyRecaptcha:v2`
+   - Menerima laporan warga beserta bukti foto multipart.
    - **Status**: Terproteksi ketat.
 
-7. `GET /sekretariat/anggota-bpd/api/check-nik` dan `GET /sekretariat/kader-pemberdayaan/api/check-nik`:
-   - Middleware: `web`, `auth`
-   - Endpoint AJAX internal untuk modul administrasi desa pada dashboard admin terotentikasi.
-   - **Status**: Terproteksi penuh oleh sesi autentikasi dan policy otorisasi Laravel.
+8. `GET /sekretariat/kader-pemberdayaan/api/check-nik`:
+   - Middleware: `web`, `auth`, `can:kader_pemberdayaan.view`
+   - Controller Gate: `Gate::authorize('kader_pemberdayaan.view')`
+   - Endpoint AJAX internal untuk modul administrasi desa pada dashboard admin.
+   - **Status**: Terproteksi penuh oleh sesi autentikasi dan otorisasi izin Spatie (bukan sekadar login).
+
+9. `GET /sekretariat/anggota-bpd/api/check-nik`:
+   - Middleware: `web`, `auth`, `can:anggota_bpd.view`
+   - Controller Gate: `Gate::authorize('anggota_bpd.view')`
+   - Endpoint AJAX internal untuk modul administrasi BPD pada dashboard admin.
+   - **Status**: Terproteksi penuh oleh sesi autentikasi dan otorisasi izin Spatie (bukan sekadar login).
 
