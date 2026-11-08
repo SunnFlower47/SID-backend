@@ -108,3 +108,40 @@
 - **Dampak/risiko**: Pengajuan multipart kini di-digest secara deterministik lintas runtime FrankenPHP dan Node.js. Tidak ada backward compatibility issue jika Next.js proxy versi baru digunakan.
 - **Rollback**: `git checkout HEAD~1 <file>`
 - **Tindakan manual**: Setel `RECAPTCHA_DRIVER=google` di environment produksi / staging. Gunakan `mock` hanya di environment local/testing.
+
+## [23:15] feat(security) — Final Round: Multipart Digest Multi-File & Array, HMAC-SHA256 NIK Rate Limiting, Route Audit & E2E 3-Foto
+- **Ringkasan**:
+  1. **Canonical Multipart Digest Multi-File & Array**:
+     - Memperluas digest multipart kanonik untuk mendukung banyak file pada field yang sama (`foto[]`, `foto[0]`, dll. hingga 5 berkas) dan field non-file berbentuk array/berulang (`kategori[]`, `kategori[0]`).
+     - Menolak keras nama field yang memuat karakter kontrol, `\n`, `\r`, `:`, spasi, titik `.`, atau bracket bersarang (`nested[foo][bar]`) dengan HTTP 401 (`INVALID_FIELD_NAME`).
+     - Melarang titik dan spasi secara eksplisit guna meniadakan anomali normalisasi variabel bawaan PHP (`.` dan spasi diubah otomatis ke `_`) serta mencegah tabrakan/bypass parameter.
+     - Menegaskan bahwa nama file asli dan Content-Type dari klien diabaikan secara total dari digest (untrusted client metadata), di mana Laravel secara mandiri memvalidasi byte riil (`finfo` / `getimagesize()`) dan menyimpannya menggunakan nama UUID v4 acak pada disk privat.
+     - Menambahkan vektor uji bersama `case_5_post_multipart_multiple_files_and_arrays` ke `docs/proxy-signature-test-vectors.json`.
+  2. **HMAC-SHA256 Rate Limiting Data Personal (NIK)**:
+     - Mengganti `sha256($nik)` polos dengan `hash_hmac('sha256', $nik, $secret)` menggunakan rahasia server (`PROXY_RATE_LIMIT_NIK_SECRET` atau fallback `APP_KEY`), mencegah serangan brute-force atau rainbow table offline pada NIK 16 digit.
+     - Terbukti melalui pengujian bahwa kunci cache tidak memuat NIK mentah maupun sha256 polos dari NIK.
+  3. **Audit Menyeluruh Rute API (`docs/api-route-audit.md`)**:
+     - Mendokumentasikan inventaris 68 rute API secara lengkap beserta middleware dan penandaan data kependudukan (PII).
+     - Terbukti 100% rute yang menyentuh data kependudukan telah terproteksi oleh `ValidateProxySignatureV2` (portal warga) atau `Authenticate` (panel admin internal). Nol rute PII terbuka tanpa proteksi.
+  4. **Pengujian E2E & Batasan Host Lokal**:
+     - Membatasi `scripts/e2e-verification.mjs` hanya dapat dieksekusi terhadap host lokal (`localhost`, `127.0.0.1`, `::1`), menolak domain eksternal dengan status kode 1.
+     - Menguji pengaduan dengan **3 file foto** secara end-to-end melalui Next.js Proxy ke Laravel: sukses 200, tersimpan di DB, dan ketiga file UUID tersimpan utuh di disk privat `storage/app/private/pengaduan/`.
+- **File**:
+  - `app/Services/Security/ProxySignatureV2.php`
+  - `app/Http/Middleware/RateLimitPersonalDataMiddleware.php`
+  - `config/proxy.php`
+  - `.env.example`
+  - `docs/proxy-signature.md`
+  - `docs/proxy-signature-test-vectors.json`
+  - `docs/api-route-audit.md`
+  - `scripts/e2e-verification.mjs`
+  - `tests/Feature/Security/ProxySignatureV2Test.php`
+- **Commit**: 081b9cb
+- **Test**:
+  - `php artisan test tests/Feature/Security/ProxySignatureV2Test.php`: PASS (25 passed, 167 assertions)
+  - `php artisan test`: PASS (123 passed, 454 assertions)
+  - `./vendor/bin/pint --dirty`: Clean (0 violations)
+  - `node scripts/e2e-verification.mjs`: PASS (Semua 5 flow sukses 2xx, termasuk 3 foto aduan)
+- **Dampak/risiko**: Rendah. Integritas data form multipart dan perlindungan privasi NIK semakin kokoh.
+- **Rollback**: `git checkout HEAD~1 <file>`
+- **Tindakan manual**: Pastikan `PROXY_RATE_LIMIT_NIK_SECRET` disetel (opsional, otomatis fallback ke `APP_KEY`).

@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class ProxySignatureV2Test extends TestCase
@@ -859,5 +860,190 @@ class ProxySignatureV2Test extends TestCase
         $verifyDowngrade = ProxySignatureV2::verify($reqDowngrade, [$this->testKeyId => $this->testSecretKey]);
         $this->assertFalse($verifyDowngrade['valid'], 'Downgrade attack dengan X-Body-Mode: raw pada payload multipart wajib ditolak');
         $this->assertSame('INVALID_BODY_MODE', $verifyDowngrade['reason']);
+    }
+
+    /**
+     * 21. Penolakan nama field multipart yang memuat titik, spasi, kolon, newline, atau karakter kontrol
+     */
+    public function test_multipart_rejects_malicious_field_names(): void
+    {
+        $maliciousNames = [
+            'field:colon',
+            "field\nnewline",
+            "field\rcarriage_return",
+            'field with space',
+            'field.with.dot',
+            "field\x00null_byte",
+            'nested[foo][bar]',
+        ];
+
+        foreach ($maliciousNames as $badName) {
+            $headers = $this->generateHeaders('POST', '/api/proxy/v1/pengaduan/submit', [], '', null, null, '203.0.113.50', null, null, 'multipart');
+            $headers['CONTENT_TYPE'] = 'multipart/form-data';
+
+            $req = Request::create(
+                '/api/proxy/v1/pengaduan/submit',
+                'POST',
+                [$badName => 'some_value'],
+                [],
+                [],
+                $headers
+            );
+
+            $result = ProxySignatureV2::verify($req, [$this->testKeyId => $this->testSecretKey]);
+            $this->assertFalse($result['valid'], "Field name '{$badName}' seharusnya ditolak");
+            $this->assertSame('INVALID_FIELD_NAME', $result['reason']);
+        }
+    }
+
+    /**
+     * 22. Resistansi terhadap tabrakan digest (collision resistance): dua body berbeda tidak pernah menghasilkan digest sama
+     */
+    public function test_multipart_collision_resistance_two_different_bodies(): void
+    {
+        $digestA = ProxySignatureV2::buildMultipartDigest(
+            ['tag' => ['a', 'b'], 'title' => 'test'],
+            [['field' => 'foto', 'index' => 0, 'size' => 10, 'sha256' => hash('sha256', '1')]]
+        );
+
+        // Body B: Urutan elemen array dibalik
+        $digestB = ProxySignatureV2::buildMultipartDigest(
+            ['tag' => ['b', 'a'], 'title' => 'test'],
+            [['field' => 'foto', 'index' => 0, 'size' => 10, 'sha256' => hash('sha256', '1')]]
+        );
+
+        // Body C: Ukuran file berbeda
+        $digestC = ProxySignatureV2::buildMultipartDigest(
+            ['tag' => ['a', 'b'], 'title' => 'test'],
+            [['field' => 'foto', 'index' => 0, 'size' => 11, 'sha256' => hash('sha256', '1')]]
+        );
+
+        // Body D: Nilai string berbeda
+        $digestD = ProxySignatureV2::buildMultipartDigest(
+            ['tag' => ['a', 'b'], 'title' => 'test2'],
+            [['field' => 'foto', 'index' => 0, 'size' => 10, 'sha256' => hash('sha256', '1')]]
+        );
+
+        $this->assertNotEquals($digestA, $digestB, 'Urutan array berbeda harus menghasilkan digest berbeda');
+        $this->assertNotEquals($digestA, $digestC, 'Ukuran file berbeda harus menghasilkan digest berbeda');
+        $this->assertNotEquals($digestA, $digestD, 'Nilai scalar berbeda harus menghasilkan digest berbeda');
+    }
+
+    /**
+     * 23. Bukti nama file asli dan Content-Type dari klien tidak dipercaya dan tidak mengubah digest
+     */
+    public function test_multipart_untrusted_client_filename_and_content_type(): void
+    {
+        $tmpFile = tempnam(sys_get_temp_dir(), 'test_content_');
+        file_put_contents($tmpFile, 'Sama persis 100% isi konten file.');
+        $fileHash = hash_file('sha256', $tmpFile);
+        $fileSize = filesize($tmpFile);
+
+        // Upload A: nama file aman 'foto.jpg', MIME 'image/jpeg'
+        $uploadA = new UploadedFile($tmpFile, 'foto.jpg', 'image/jpeg', null, true);
+        // Upload B: nama file berbahaya '../../../etc/passwd.php', MIME 'application/x-php'
+        $uploadB = new UploadedFile($tmpFile, '../../../etc/passwd.php', 'application/x-php', null, true);
+
+        $reqA = Request::create('/test', 'POST', ['judul' => 'Uji'], [], ['foto' => $uploadA]);
+        $reqB = Request::create('/test', 'POST', ['judul' => 'Uji'], [], ['foto' => $uploadB]);
+
+        [$fieldsA, $filesA] = ProxySignatureV2::extractMultipartFromRequest($reqA);
+        [$fieldsB, $filesB] = ProxySignatureV2::extractMultipartFromRequest($reqB);
+
+        $digestA = ProxySignatureV2::buildMultipartDigest($fieldsA, $filesA);
+        $digestB = ProxySignatureV2::buildMultipartDigest($fieldsB, $filesB);
+
+        // Digest HARUS identik karena hanya mengikat nama field, indeks, ukuran, dan hash isi konten
+        $this->assertSame($digestA, $digestB, 'Nama file dan Content-Type dari klien tidak boleh mempengaruhi digest');
+        $this->assertSame('foto', $filesA[0]['field']);
+        $this->assertSame(0, $filesA[0]['index']);
+        $this->assertSame($fileSize, $filesA[0]['size']);
+        $this->assertSame($fileHash, $filesA[0]['sha256']);
+    }
+
+    /**
+     * 24. Mendukung beberapa file pada field yang sama (foto[] sampai 5 file) dan field array non-file
+     */
+    public function test_multipart_supports_multiple_files_on_same_field_and_array_fields(): void
+    {
+        $tmp1 = tempnam(sys_get_temp_dir(), 'photo1_');
+        $tmp2 = tempnam(sys_get_temp_dir(), 'photo2_');
+        $tmp3 = tempnam(sys_get_temp_dir(), 'photo3_');
+        file_put_contents($tmp1, 'photo_content_1');
+        file_put_contents($tmp2, 'photo_content_2');
+        file_put_contents($tmp3, 'photo_content_3');
+
+        $f1 = new UploadedFile($tmp1, 'p1.png', 'image/png', null, true);
+        $f2 = new UploadedFile($tmp2, 'p2.png', 'image/png', null, true);
+        $f3 = new UploadedFile($tmp3, 'p3.png', 'image/png', null, true);
+
+        $fields = [
+            'judul' => 'Laporan Kerusakan Fasilitas',
+            'kategori' => ['infrastruktur', 'fasilitas-umum'],
+            'lokasi' => 'Dusun Cibatu RT 01 RW 02',
+        ];
+
+        // Format foto[] dalam request
+        $req = Request::create('/test', 'POST', $fields, [], ['foto' => [$f1, $f2, $f3]]);
+        [$extractedFields, $extractedFiles] = ProxySignatureV2::extractMultipartFromRequest($req);
+
+        $this->assertCount(3, $extractedFiles);
+        $this->assertSame(0, $extractedFiles[0]['index']);
+        $this->assertSame(1, $extractedFiles[1]['index']);
+        $this->assertSame(2, $extractedFiles[2]['index']);
+        $this->assertSame('foto', $extractedFiles[0]['field']);
+
+        $digest = ProxySignatureV2::buildMultipartDigest($extractedFields, $extractedFiles);
+        $this->assertNotEmpty($digest);
+        $this->assertSame(64, strlen($digest));
+    }
+
+    /**
+     * 25. Rate limit personal data menggunakan HMAC-SHA256 (bukan raw NIK atau sha256 polos)
+     */
+    public function test_rate_limit_nik_uses_hmac_sha256_and_does_not_contain_raw_nik_or_plain_sha256(): void
+    {
+        $dummyNik = '3201010101900001';
+        $plainSha256 = hash('sha256', $dummyNik);
+        $secret = 'mock-test-nik-secret-key-32chars';
+        Config::set('proxy.rate_limit_nik_secret', $secret);
+
+        $expectedHmac = hash_hmac('sha256', $dummyNik, $secret);
+
+        $headers = $this->generateHeaders(
+            'POST',
+            '/api/proxy/v1/search-penduduk',
+            [],
+            json_encode(['nik' => $dummyNik, 'tanggal_lahir' => '1990-01-01', 'recaptcha_token' => 'mock-token'])
+        );
+
+        $response = $this->postJson('/api/proxy/v1/search-penduduk', [
+            'nik' => $dummyNik,
+            'tanggal_lahir' => '1990-01-01',
+            'recaptcha_token' => 'mock-token',
+        ], $headers);
+
+        // Verifikasi bahwa rate limit key dibentuk menggunakan HMAC
+        $expectedFailedKey = 'personal_data_nik_failed:'.$expectedHmac;
+        $expectedSuccessKey = 'personal_data_nik_success:'.$expectedHmac;
+
+        // Ambil limiter attempts
+        $attemptsFailed = RateLimiter::attempts($expectedFailedKey);
+        $attemptsSuccess = RateLimiter::attempts($expectedSuccessKey);
+        $totalAttemptsOnHmac = $attemptsFailed + $attemptsSuccess;
+
+        $this->assertGreaterThan(0, $totalAttemptsOnHmac, 'Rate limiter harus merekam hit pada kunci HMAC-SHA256');
+
+        // Pastikan tidak ada hit pada plain SHA-256
+        $plainFailedKey = 'personal_data_nik_failed:'.$plainSha256;
+        $plainSuccessKey = 'personal_data_nik_success:'.$plainSha256;
+        $this->assertSame(0, RateLimiter::attempts($plainFailedKey), 'Kunci cache tidak boleh memakai plain SHA-256');
+        $this->assertSame(0, RateLimiter::attempts($plainSuccessKey), 'Kunci cache tidak boleh memakai plain SHA-256');
+
+        // Pastikan tidak ada hit pada raw NIK
+        $rawFailedKey = 'personal_data_nik_failed:'.$dummyNik;
+        $rawSuccessKey = 'personal_data_nik_success:'.$dummyNik;
+        $this->assertSame(0, RateLimiter::attempts($rawFailedKey), 'Kunci cache tidak boleh memuat NIK mentah');
+        $this->assertSame(0, RateLimiter::attempts($rawSuccessKey), 'Kunci cache tidak boleh memuat NIK mentah');
     }
 }

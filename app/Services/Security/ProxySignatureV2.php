@@ -41,8 +41,16 @@ class ProxySignatureV2
     }
 
     /**
+     * Validasi nama field multipart (mencegah injeksi karakter kontrol, newline, colon, dot, dan spasi)
+     */
+    public static function isValidFieldName(string $name): bool
+    {
+        return (bool) preg_match('/^[a-zA-Z0-9_-]+(?:\[[0-9]*\])?$/', $name);
+    }
+
+    /**
      * Hitung Canonical Multipart Digest dari form fields dan file upload:
-     * - Field non-file: hash nilai, urut nama
+     * - Field non-file: hash nilai (scalar atau per-indeks array), urut nama ASCII
      * - File: nama field, ukuran, SHA-256 isi, urut nama+indeks
      * Digabung dengan newline dan di-hash SHA-256
      */
@@ -53,9 +61,16 @@ class ProxySignatureV2
         // 1. Non-file fields: hash nilai, urut nama
         ksort($fields, SORT_STRING);
         foreach ($fields as $key => $val) {
-            $valStr = is_array($val) ? json_encode($val) : (string) $val;
-            $valHash = hash('sha256', $valStr);
-            $lines[] = "field:{$key}:{$valHash}";
+            if (is_array($val)) {
+                ksort($val, SORT_NUMERIC);
+                foreach ($val as $vIdx => $vItem) {
+                    $vHash = hash('sha256', (string) $vItem);
+                    $lines[] = "field:{$key}:{$vIdx}:{$vHash}";
+                }
+            } else {
+                $valHash = hash('sha256', (string) $val);
+                $lines[] = "field:{$key}:{$valHash}";
+            }
         }
 
         // 2. Files: nama field, ukuran, SHA-256 isi, urut nama+indeks
@@ -84,15 +99,32 @@ class ProxySignatureV2
     /**
      * Ekstraksi fields dan file upload dari instance Request Laravel
      *
-     * @return array{0: array<string, mixed>, 1: array<int, array{field: string, index: int, size: int, sha256: string}>}
+     * @return array{0: array<string, mixed>|null, 1: array<int, array{field: string, index: int, size: int, sha256: string}>|null, 2: string|null}
      */
     public static function extractMultipartFromRequest(Request $request): array
     {
         $fields = $request->except(array_keys($request->allFiles()));
 
+        // Validasi ketat nama field non-file (tolak karakter kontrol, titik, spasi, kolon, newline)
+        foreach ($fields as $key => $val) {
+            if (! self::isValidFieldName((string) $key)) {
+                return [null, null, 'INVALID_FIELD_NAME'];
+            }
+            if (is_array($val)) {
+                foreach (array_keys($val) as $vIdx) {
+                    if (! ctype_digit((string) $vIdx)) {
+                        return [null, null, 'INVALID_FIELD_NAME'];
+                    }
+                }
+            }
+        }
+
         $files = [];
         foreach ($request->allFiles() as $fieldKey => $uploaded) {
-            $cleanKey = preg_replace('/\[\]$/', '', $fieldKey);
+            if (! self::isValidFieldName((string) $fieldKey)) {
+                return [null, null, 'INVALID_FIELD_NAME'];
+            }
+            $cleanKey = preg_replace('/\[[0-9]*\]$/', '', $fieldKey);
             if (is_array($uploaded)) {
                 foreach ($uploaded as $idx => $file) {
                     if ($file instanceof UploadedFile && $file->isValid()) {
@@ -114,7 +146,7 @@ class ProxySignatureV2
             }
         }
 
-        return [$fields, $files];
+        return [$fields, $files, null];
     }
 
     /**
@@ -292,7 +324,15 @@ class ProxySignatureV2
         }
 
         if ($bodyMode === 'multipart') {
-            [$fields, $files] = self::extractMultipartFromRequest($request);
+            [$fields, $files, $fieldError] = self::extractMultipartFromRequest($request);
+            if ($fieldError) {
+                Log::warning('[ProxySignatureV2] Invalid multipart field name rejected', [
+                    'path' => $request->path(),
+                    'reason' => $fieldError,
+                ]);
+
+                return ['valid' => false, 'reason' => $fieldError];
+            }
             $calculatedBodyHash = self::buildMultipartDigest($fields, $files);
         } else {
             $actualBody = $request->getContent();

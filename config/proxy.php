@@ -53,6 +53,9 @@ return [
     'rate_limit_ip_max' => (int) env('PROXY_RATE_LIMIT_IP_MAX', 30),
     'rate_limit_ip_decay' => (int) env('PROXY_RATE_LIMIT_IP_DECAY', 60),
 
+    // Rahasia HMAC untuk hashing NIK pada rate limiting (opsional, fallback ke APP_KEY)
+    'rate_limit_nik_secret' => env('PROXY_RATE_LIMIT_NIK_SECRET', null),
+
     // Pemisahan counter gagal vs sukses per NIK
     'rate_limit_nik_max' => (int) env('PROXY_RATE_LIMIT_NIK_MAX', 10), // Deprecated alias
     'rate_limit_nik_failed_max' => (int) env('PROXY_RATE_LIMIT_NIK_FAILED_MAX', 10),

@@ -43,10 +43,10 @@ class RateLimitPersonalDataMiddleware
 
         RateLimiter::hit($ipLimiterKey, $ipDecaySeconds);
 
-        // 2. Rate Limiting per NIK (kunci cache menggunakan SHA-256 hash dari NIK)
+        // 2. Rate Limiting per NIK (kunci cache menggunakan HMAC-SHA256 dari NIK dengan rahasia server)
         $nik = $request->input('nik');
         $cleanNik = null;
-        $nikHash = null;
+        $nikHmac = null;
         $failedLimiterKey = null;
         $successLimiterKey = null;
         $nikDecaySeconds = (int) config('proxy.rate_limit_nik_decay', 3600);
@@ -55,13 +55,14 @@ class RateLimitPersonalDataMiddleware
             $trimmed = trim($nik);
             if (strlen($trimmed) === 16 && ctype_digit($trimmed)) {
                 $cleanNik = $trimmed;
-                $nikHash = hash('sha256', $cleanNik);
+                $nikSecret = config('proxy.rate_limit_nik_secret') ?: (config('app.key') ?: 'cibatu-nik-rate-limit-secret-32b');
+                $nikHmac = hash_hmac('sha256', $cleanNik, $nikSecret);
             }
         }
 
-        if ($nikHash) {
-            $failedLimiterKey = 'personal_data_nik_failed:'.$nikHash;
-            $successLimiterKey = 'personal_data_nik_success:'.$nikHash;
+        if ($nikHmac) {
+            $failedLimiterKey = 'personal_data_nik_failed:'.$nikHmac;
+            $successLimiterKey = 'personal_data_nik_success:'.$nikHmac;
 
             $maxNikFailed = (int) ($endpointConfig['nik_failed_max'] ?? config('proxy.rate_limit_nik_failed_max', config('proxy.rate_limit_nik_max', 10)));
             $maxNikSuccess = (int) ($endpointConfig['nik_success_max'] ?? config('proxy.rate_limit_nik_success_max', 60));
@@ -92,7 +93,7 @@ class RateLimitPersonalDataMiddleware
         $response = $next($request);
 
         // Evaluasi respon jika request memiliki identitas NIK
-        if ($nikHash && $failedLimiterKey && $successLimiterKey) {
+        if ($nikHmac && $failedLimiterKey && $successLimiterKey) {
             $statusCode = $response->getStatusCode();
             $isFailed = false;
 
