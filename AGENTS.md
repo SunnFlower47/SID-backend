@@ -13,40 +13,44 @@ Dokumen ini adalah instruksi operasional wajib bagi AI agent yang bekerja di rep
 ---
 
 ## B. Alur Kerja Wajib
-1. **Branch Terpisah**: Selalu buat dan bekerja di branch fitur/perbaikan (`fix/*` atau `feat/*`). Dilarang keras push atau commit langsung ke branch `main`.
+1. **Branch Terpisah**: Selalu buat dan bekerja di branch fitur/perbaikan (`fix/*`, `feat/*`, `chore/*`). Dilarang keras push atau commit langsung ke branch `main`.
 2. **Commit Kecil & Rapi**: Terapkan *1 perubahan logis = 1 commit kecil* menggunakan format [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `refactor:`, `chore:`, `test:`, `docs:`).
-3. **Persetujuan Perubahan Kritis**: Rencanakan dan tampilkan rencana perubahan terlebih dahulu sebelum menyentuh autentikasi, RBAC/permission, skema database, atau penanganan berkas warga. Tunggu persetujuan user.
-4. **Verifikasi Pengujian Nyata**: Jalankan `php artisan test` sebelum menyatakan pekerjaan selesai. Laporkan hasil aktual (jumlah pass/fail/duration). Dilarang mengklaim tes berhasil tanpa menjalankannya.
-5. **Prinsip Berhenti & Tanya**: Jika instruksi ambigu, ada potensi konflik data, atau berisiko mengunci akses admin, **berhenti segera dan tanyakan kepada user**.
+3. **Persetujuan Perubahan Kritis**: Rencanakan dan tampilkan rencana perubahan terlebih dahulu sebelum menyentuh autentikasi, RBAC/permission, skema database, penanganan storage/berkas warga, atau arsitektur proxy. Tunggu persetujuan user.
+4. **Kontrak Lintas Repo**: Perubahan pada protokol proxy V2 atau API publik portal wajib diterapkan di kedua repositori (`sistem-desa-cibatu` & `cibatu-vibe-ai`) pada branch bernama sama. Sumber kebenaran tunggal spesifikasi adalah [docs/proxy-signature.md](file:///d:/SISTEM-DESA-CIBATU/sistem-desa-cibatu/docs/proxy-signature.md) dan test vectors.
+5. **Integritas Pengujian**: Dilarang melonggarkan test, linter, atau guard arsitektur hanya agar lulus. Laporkan output pengujian nyata (pass/fail/skip) apa adanya. Setiap klaim keamanan wajib memiliki bukti pengujian konkret.
+6. **Batasan Tindakan Git**: Agent dilarang menjalankan `git merge` ke `main` dan dilarang menjalankan `git push`. Kedua tindakan ini sepenuhnya wewenang pemilik proyek.
+7. **Prinsip Berhenti & Tanya**: Jika instruksi ambigu, ada potensi konflik data, atau berisiko mengunci akses admin, **berhenti segera dan tanyakan kepada user**.
 
 ---
 
 ## C. Changelog Wajib
-Setiap perubahan yang di-commit **wajib** dicatat pada berkas changelog harian di folder `logs/changelogs/YYYY-MM-DD_<topik>.md`. Entri commit tanpa catatan changelog dianggap belum selesai.
+Setiap perubahan yang di-commit **wajib** dicatat pada berkas changelog harian di folder `docs/changelogs/YYYY-MM-DD_<topik>.md` (1 berkas per hari). Entri commit tanpa catatan changelog dianggap belum selesai.
 
 Format entri changelog:
 ```markdown
-## [HH:MM] <security|fix|feat|docs|refactor|chore> — <Judul Singkat>
+## [HH:MM] <security|fix|feat|docs|refactor|chore> -- <Judul Singkat>
 - Ringkasan: Apa yang diubah dan alasan perubahan
 - File: Daftar file utama yang terpengaruh
-- Commit: <hash_commit>
+- Commit: <hash_commit atau dikosongkan/diisi nanti>
 - Test: Perintah test yang dijalankan dan hasilnya (contoh: PASS Tests\Unit\..., 3 passed)
 - Dampak/risiko: Potensi regresi atau area yang terpengaruh
 - Rollback: Langkah konkrit membatalkan commit jika terjadi masalah
 - Tindakan manual: Hal yang wajib dilakukan user (misal: jalankan seeder di produksi, rotasi kunci)
 ```
+*Catatan hash commit*: Boleh dikosongkan atau diperbarui pada commit berikutnya jika diperlukan. Dilarang membuat commit terpisah semata-mata untuk memperbarui hash changelog.
 
 ---
 
 ## D. Keamanan (Larangan Keras)
 1. **Secrets**: Dilarang membaca, mencetak ke obrolan, meng-echo ke terminal, atau meng-commit berkas `.env`, API key, password database, atau private token.
-2. **Data Pribadi (PII)**: Dilarang menuliskan NIK, No KK, tanggal lahir, atau identitas warga asli ke dalam log (`Log::info`), pesan commit, changelog, komentar kode, atau unit test. Wajib gunakan data *faker* dummy.
+2. **Data Pribadi (PII)**: Dilarang menuliskan NIK, No KK, tanggal lahir, atau identitas warga asli ke dalam log (`Log::info`), pesan commit, changelog, komentar kode, unit test, atau fixture/seeder. Wajib gunakan data *faker* dummy.
 3. **Perintah Destruktif**: Dilarang menjalankan `php artisan migrate:fresh`, `migrate:reset`, `drop table`, `git reset --hard`, `git push --force`, atau `npm audit fix --force` tanpa izin tertulis eksplisit dari user.
 4. **RBAC & Peran**: Perubahan peran (*role*) dan hak akses (*permission*) wajib melalui migrasi atau seeder yang bersifat *idempotent* (`firstOrCreate` / `syncPermissions`).
 5. **Upload & Download Dokumen**:
    - File dokumen warga (surat, mutasi, KTP) wajib menggunakan nama acak UUID (`Str::uuid() . '.' . $ext`).
-   - Simpan berkas sensitif di disk private `local` (`storage/app/private`), bukan disk publik atau S3 terbuka.
+   - Simpan berkas sensitif di disk private `local` (`storage/app/private`), bukan disk publik atau S3 terbuka. Setiap pemanggilan storage sensitif wajib mencantumkan disk eksplisit.
    - Unduhan berkas privat wajib melalui controller terproteksi middleware `auth` dan Policy hak akses.
+6. **Kunci Kriptografi & Fallback**: Dilarang menggunakan kunci rahasia cadangan yang di-hardcode. Jika kunci rahasia (`APP_KEY`, signing key, dsb.) kosong atau kurang dari 32 karakter, wajib gagal secara fail-closed dengan exception.
 
 ---
 
@@ -67,11 +71,13 @@ Jika perubahan memengaruhi variabel lingkungan, rute endpoint baru, struktur tab
 
 ---
 
-## G. Definition of Done (Checklist Sebelum Selesai)
-- [ ] Pengujian lokal berhasil dijalankan (`php artisan test` pass tanpa error).
-- [ ] Kode PHP terformat rapi (Pint bersih).
-- [ ] Entri changelog harian telah dicatat di `logs/changelogs/`.
-- [ ] Dokumentasi di `docs/` telah diperbarui jika ada perubahan skema/env/endpoint.
+## G. Definition of Done (Quality Gate Sebelum Selesai)
+- [ ] Pengujian lokal berhasil dijalankan (`php artisan test` 100% pass aktual tanpa error).
+- [ ] Kode PHP terformat rapi (`./vendor/bin/pint --dirty` bersih).
+- [ ] Build aset frontend berhasil dijalankan (`npm run build` sukses).
+- [ ] Build Docker berhasil (`docker build -f Dockerfile.prod .`) bila perubahan menyentuh Dockerfile, konfigurasi server, atau dependensi paket.
+- [ ] Entri changelog harian telah dicatat di `docs/changelogs/`.
+- [ ] Dokumentasi di `docs/` telah diperbarui jika ada perubahan skema/env/endpoint/arsitektur.
 - [ ] `git diff` telah diperiksa bersih dari data PII warga, password, atau API key.
 - [ ] Terdapat catatan prosedur *rollback* untuk perubahan berisiko.
 
@@ -81,6 +87,6 @@ Jika perubahan memengaruhi variabel lingkungan, rute endpoint baru, struktur tab
 Setiap kali menyelesaikan sebuah instruksi atau task, laporkan dengan format:
 1. **Ringkasan Perubahan**: Apa yang dikerjakan dan alasannya.
 2. **File Terpengaruh**: Tautan clickable ke file yang dimodifikasi.
-3. **Hasil Verifikasi / Test**: Output perintah pengujian riil.
+3. **Hasil Verifikasi / Test**: Output perintah pengujian riil (test suite, Pint, build).
 4. **Potensi Risiko / Regresi**: Area yang perlu diwaspadai.
 5. **Langkah Manual Pemilik Proyek**: Tindakan yang harus dilakukan user di server.
