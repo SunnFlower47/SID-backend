@@ -1,6 +1,6 @@
-# Changelog: 2026-11-08 — Proxy Signature V2 Redesign (Laravel Backend)
+﻿# Changelog: 2026-11-08 â€” Proxy Signature V2 Redesign (Laravel Backend)
 
-## [17:50] security — Implementasi Protokol Proxy Signature V2 & Fail-Closed Gateway
+## [17:50] security â€” Implementasi Protokol Proxy Signature V2 & Fail-Closed Gateway
 
 - **Ringkasan**: Menghapus seluruh arsitektur handshake lama yang menerbitkan token/kunci statis ke klien (temuan audit 4.1). Mengimplementasikan spesifikasi `CIBATU-PROXY-V2` dengan verifikasi HMAC-SHA256, toleransi waktu +-60 detik, cache anti-replay nonce (TTL 120s), verifikasi hash raw body SHA-256, rotasi multi-kunci via `X-Key-Id`, allowlist eksplisit 20 kelompok endpoint, proteksi path traversal, rate limiting personal data per IP (5/menit) dan per NIK ter-hash (10/jam), serta migrasi `/surat-status` ke HTTP POST + CAPTCHA.
 - **File**:
@@ -30,7 +30,7 @@
   - Pastikan `.env` di server Laravel memuat `PROXY_SIGNING_KEY` (string acak minimal 32 karakter hex) dan `PROXY_KEY_ID`.
   - Pastikan `TRUSTED_PROXIES` disetel sesuai IP proxy reverse proxy lokal / production.
 
-## [19:15] fix & test — Perbaikan Anomali 302, Perlindungan Anti-IDOR, Verifikasi Hash Multipart & Quality Gate Penuh
+## [19:15] fix & test â€” Perbaikan Anomali 302, Perlindungan Anti-IDOR, Verifikasi Hash Multipart & Quality Gate Penuh
 - **Ringkasan**:
   1. Memperbaiki akar penyebab anomali respons HTTP 302 pada rute API tanpa signature/reCAPTCHA dengan memastikan `$request->is('api/*')` selalu mengembalikan JSON (401/403) dan tidak pernah fallback ke Blade web redirect (`back()`).
   2. Menerapkan middleware `ValidateProxySignatureV2` secara langsung pada seluruh rute data personal publik (`/search-penduduk`, `/bantuan-sosial/check`, `/surat-pengajuan`, `/surat-status`, `/surat-history`, `/pengaduan/submit`, dsb.) untuk mencegah bypass panggilan langsung tanpa melalui Next.js proxy gateway.
@@ -58,7 +58,7 @@
 - **Rollback**: `git checkout HEAD~1 <file>`
 - **Tindakan manual**: Pastikan driver cache di produksi menggunakan Redis atau Database (`CACHE_STORE=database` / `PROXY_CACHE_STORE=database`) agar atomisitas `Cache::add()` terjamin.
 
-## [20:45] security — Multipart Canonical Digest, CAPTCHA Mock Driver, Rate Limit Per-NIK Terpisah & Chat Hardening
+## [20:45] security â€” Multipart Canonical Digest, CAPTCHA Mock Driver, Rate Limit Per-NIK Terpisah & Chat Hardening
 - **Ringkasan**:
   1. **Empirical FrankenPHP Multipart & Canonical Multipart Digest**:
      - Membuktikan secara empiris pada image FrankenPHP (`dunglas/frankenphp:php8.4-alpine` worker mode) bahwa RFC 1867 C-engine menguras `php://input` ke `$_POST`/`$_FILES`, menghasilkan 0 byte raw stream.
@@ -109,7 +109,7 @@
 - **Rollback**: `git checkout HEAD~1 <file>`
 - **Tindakan manual**: Setel `RECAPTCHA_DRIVER=google` di environment produksi / staging. Gunakan `mock` hanya di environment local/testing.
 
-## [23:15] feat(security) — Final Round: Multipart Digest Multi-File & Array, HMAC-SHA256 NIK Rate Limiting, Route Audit & E2E 3-Foto
+## [23:15] feat(security) â€” Final Round: Multipart Digest Multi-File & Array, HMAC-SHA256 NIK Rate Limiting, Route Audit & E2E 3-Foto
 - **Ringkasan**:
   1. **Canonical Multipart Digest Multi-File & Array**:
      - Memperluas digest multipart kanonik untuk mendukung banyak file pada field yang sama (`foto[]`, `foto[0]`, dll. hingga 5 berkas) dan field non-file berbentuk array/berulang (`kategori[]`, `kategori[0]`).
@@ -152,7 +152,7 @@
   - app/Models/SuratType.php
   - tests/Feature/SuratTypeVisibilityTest.php
   - logs/changelogs/2026-11-08_proxy_signature_v2_redesign.md
-- Commit: PENDING_COMMIT
+- Commit: f1f3cc9
 - Test: php artisan test tests/Feature/SuratTypeVisibilityTest.php (PASS, 1 passed, 9 assertions)
 - Dampak/risiko: Rendah. Fitur visibilitas online jenis surat sekarang dapat diatur aktif/non-aktif secara persisten dari admin panel dan otomatis memengaruhi API publik surat.
 - Rollback: git revert <commit_hash>
