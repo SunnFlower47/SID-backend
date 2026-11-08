@@ -180,7 +180,7 @@
   - tests/Feature/SekretariatCheckNikPermissionTest.php
   - docs/api-route-audit.md
   - logs/changelogs/2026-11-08_proxy_signature_v2_redesign.md
-- Commit: PENDING_COMMIT
+- Commit: 4d82a29
 - Test: php artisan test tests/Feature/SekretariatCheckNikPermissionTest.php (6 passed, 10 assertions)
 - Dampak/risiko: Rendah. Menutup celah pengaksesan NIK oleh pengguna internal non-otoritas di modul Sekretariat.
 - Rollback: git revert <commit_hash>
