@@ -145,3 +145,15 @@
 - **Dampak/risiko**: Rendah. Integritas data form multipart dan perlindungan privasi NIK semakin kokoh.
 - **Rollback**: `git checkout HEAD~1 <file>`
 - **Tindakan manual**: Pastikan `PROXY_RATE_LIMIT_NIK_SECRET` disetel (opsional, otomatis fallback ke `APP_KEY`).
+
+## [23:48] fix(surat-type) -- Penambahan Kolom is_public ke Fillable & Casts Model SuratType
+- Ringkasan: Memperbaiki kendala saat admin mengubah status 'Dapat Diajukan Online' (is_public) pada jenis surat di admin panel, di mana nilai status kembali aktif (true) setelah disimpan. Hal ini terjadi karena kolom is_public belum terdaftar dalam $fillable dan $casts model SuratType, sehingga Eloquent secara diam-diam membuang nilai tersebut saat proses $suratType->update().
+- File:
+  - app/Models/SuratType.php
+  - tests/Feature/SuratTypeVisibilityTest.php
+  - logs/changelogs/2026-11-08_proxy_signature_v2_redesign.md
+- Commit: PENDING_COMMIT
+- Test: php artisan test tests/Feature/SuratTypeVisibilityTest.php (PASS, 1 passed, 9 assertions)
+- Dampak/risiko: Rendah. Fitur visibilitas online jenis surat sekarang dapat diatur aktif/non-aktif secara persisten dari admin panel dan otomatis memengaruhi API publik surat.
+- Rollback: git revert <commit_hash>
+- Tindakan manual: Tidak ada.
