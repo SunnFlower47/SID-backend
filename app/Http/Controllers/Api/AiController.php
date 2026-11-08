@@ -3,14 +3,16 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\SuratType;
 use App\Models\DesaSetting;
-use App\Models\StrukturDesa;
 use App\Models\FasilitasDesa;
+use App\Models\StrukturDesa;
+use App\Models\SuratType;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\ValidationException;
 
 class AiController extends Controller
 {
@@ -20,8 +22,10 @@ class AiController extends Controller
     public function chat(Request $request)
     {
         $request->validate([
-            'message' => 'required|string',
-            'history' => 'nullable|array',
+            'message' => 'required|string|max:500',
+            'history' => 'nullable|array|max:10',
+            'history.*.role' => 'required_with:history|string|in:user,model',
+            'history.*.text' => 'nullable|string|max:1000',
         ]);
 
         $userMessage = $request->input('message');
@@ -74,7 +78,7 @@ class AiController extends Controller
             $villageInfo .= "- Jam Pelayanan Kantor: {$jamOperasional}\n";
             $villageInfo .= "- Kontak Resmi: Telp/WA: {$telepon}, Email: {$email}\n\n";
 
-            if (!empty($contextData['aparatur']) && $contextData['aparatur']->isNotEmpty()) {
+            if (! empty($contextData['aparatur']) && $contextData['aparatur']->isNotEmpty()) {
                 $villageInfo .= "APARATUR / PERANGKAT DESA:\n";
                 foreach ($contextData['aparatur'] as $p) {
                     $villageInfo .= "- {$p->jabatan}: {$p->nama}\n";
@@ -82,7 +86,7 @@ class AiController extends Controller
                 $villageInfo .= "\n";
             }
 
-            if (!empty($contextData['fasilitas']) && $contextData['fasilitas']->isNotEmpty()) {
+            if (! empty($contextData['fasilitas']) && $contextData['fasilitas']->isNotEmpty()) {
                 $villageInfo .= "FASILITAS UMUM PENTING:\n";
                 foreach ($contextData['fasilitas'] as $f) {
                     $villageInfo .= "- {$f->nama} ({$f->jenis}): {$f->alamat}\n";
@@ -116,17 +120,17 @@ EOD;
 
             // 3. Format History untuk Gemini API
             $contents = [];
-            
+
             // Tambahkan System Instruction sebagai pesan pertama (model-like behavior)
-            // Note: Gemini API v1beta menggunakan 'system_instruction' field, 
+            // Note: Gemini API v1beta menggunakan 'system_instruction' field,
             // tapi kita bisa simulasi lewat prompt awal jika pakai model lama.
-            
+
             foreach ($history as $msg) {
                 // Filter: Pastikan hanya mengirim role 'user' dan 'model'
                 if (in_array($msg['role'], ['user', 'model'])) {
                     $contents[] = [
                         'role' => $msg['role'],
-                        'parts' => [['text' => $msg['text'] ?? $msg['parts'][0]['text']]]
+                        'parts' => [['text' => $msg['text'] ?? $msg['parts'][0]['text']]],
                     ];
                 }
             }
@@ -134,30 +138,31 @@ EOD;
             // Tambahkan pesan user saat ini
             $contents[] = [
                 'role' => 'user',
-                'parts' => [['text' => $userMessage]]
+                'parts' => [['text' => $userMessage]],
             ];
 
             // 4. Panggil Gemini API via HTTP Facade dengan Auto-Retry & Fallback Model
             $apiKey = config('services.gemini.key');
             $primaryModel = config('services.gemini.model', 'gemini-flash-lite-latest');
 
-            if (!$apiKey) {
+            if (! $apiKey) {
                 Log::error('Gemini API Key is missing in configuration.');
+
                 return response()->json([
                     'success' => false,
-                    'message' => 'Konfigurasi AI belum lengkap.'
+                    'message' => 'Konfigurasi AI belum lengkap.',
                 ], 500);
             }
-            
+
             $payload = [
                 'contents' => $contents,
                 'systemInstruction' => [
-                    'parts' => [['text' => $systemInstruction]]
+                    'parts' => [['text' => $systemInstruction]],
                 ],
                 'generationConfig' => [
                     'temperature' => 0.6,
                     'maxOutputTokens' => 500,
-                ]
+                ],
             ];
 
             // Daftar model fallback jika model utama mengalami antrean tinggi (503) atau timeout
@@ -178,39 +183,49 @@ EOD;
                     if (in_array($response->status(), [503, 429])) {
                         Log::warning("Gemini model {$currentModel} sibuk (Status: {$response->status()}). Mencoba model alternatif...");
                         usleep(300000); // 0.3 detik jeda
+
                         continue;
                     }
 
                     // Jika error lain (misal 404/400), coba model berikutnya
                     Log::warning("Gemini model {$currentModel} gagal (Status: {$response->status()}). Mencoba model cadangan...");
-                } catch (\Illuminate\Http\Client\ConnectionException $connEx) {
+                } catch (ConnectionException $connEx) {
                     // Tangani timeout (cURL error 28) agar tidak langsung fatal error
                     Log::warning("Gemini model {$currentModel} timeout (10s). Mencoba model alternatif...");
+
                     continue;
                 }
             }
 
-            if (!$response || $response->failed()) {
-                Log::error('Gemini API Error: ' . ($response ? $response->body() : 'No response'));
+            if (! $response || $response->failed()) {
+                Log::error('[AiController] Gemini API request failed', [
+                    'status' => $response ? $response->status() : null,
+                ]);
+
                 return response()->json([
                     'success' => false,
-                    'message' => 'Layanan Asisten AI sedang mengalami antrean tinggi. Silakan coba sesaat lagi.'
+                    'message' => 'Layanan Asisten AI sedang mengalami antrean tinggi. Silakan coba sesaat lagi.',
                 ], 503);
             }
 
             $data = $response->json();
-            $aiResponse = $data['candidates'][0]['content']['parts'][0]['text'] ?? 'Maaf, saya tidak mengerti.';
+            $rawText = $data['candidates'][0]['content']['parts'][0]['text'] ?? 'Maaf, saya tidak mengerti.';
+            // Batasi ukuran respon maksimal 2000 karakter
+            $aiResponse = mb_substr($rawText, 0, 2000);
 
             return response()->json([
                 'success' => true,
-                'message' => $aiResponse
+                'message' => $aiResponse,
             ]);
 
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
-            Log::error('AI Chat Error: ' . $e->getMessage());
+            Log::error('[AiController] AI Chat encountered unexpected exception: '.get_class($e));
+
             return response()->json([
                 'success' => false,
-                'message' => 'Terjadi kesalahan sistem pada asisten AI.'
+                'message' => 'Terjadi kesalahan sistem pada asisten AI.',
             ], 500);
         }
     }

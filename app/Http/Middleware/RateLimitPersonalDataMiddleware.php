@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Closure;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
@@ -44,28 +45,73 @@ class RateLimitPersonalDataMiddleware
 
         // 2. Rate Limiting per NIK (kunci cache menggunakan SHA-256 hash dari NIK)
         $nik = $request->input('nik');
+        $cleanNik = null;
+        $nikHash = null;
+        $failedLimiterKey = null;
+        $successLimiterKey = null;
+        $nikDecaySeconds = (int) config('proxy.rate_limit_nik_decay', 3600);
+
         if ($nik && is_string($nik)) {
-            $cleanNik = trim($nik);
-            if (strlen($cleanNik) === 16 && ctype_digit($cleanNik)) {
+            $trimmed = trim($nik);
+            if (strlen($trimmed) === 16 && ctype_digit($trimmed)) {
+                $cleanNik = $trimmed;
                 $nikHash = hash('sha256', $cleanNik);
-                $nikLimiterKey = 'personal_data_nik:'.$nikHash;
-                $maxNikAttempts = (int) ($endpointConfig['nik_max'] ?? config('proxy.rate_limit_nik_max', 10));
-                $nikDecaySeconds = (int) config('proxy.rate_limit_nik_decay', 3600);
-
-                if (RateLimiter::tooManyAttempts($nikLimiterKey, $maxNikAttempts)) {
-                    $seconds = RateLimiter::availableIn($nikLimiterKey);
-
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Batas pengecekan data untuk identitas ini telah tercapai. Silakan coba kembali nanti.',
-                        'retry_after' => $seconds,
-                    ], 429)->header('Retry-After', (string) $seconds);
-                }
-
-                RateLimiter::hit($nikLimiterKey, $nikDecaySeconds);
             }
         }
 
-        return $next($request);
+        if ($nikHash) {
+            $failedLimiterKey = 'personal_data_nik_failed:'.$nikHash;
+            $successLimiterKey = 'personal_data_nik_success:'.$nikHash;
+
+            $maxNikFailed = (int) ($endpointConfig['nik_failed_max'] ?? config('proxy.rate_limit_nik_failed_max', config('proxy.rate_limit_nik_max', 10)));
+            $maxNikSuccess = (int) ($endpointConfig['nik_success_max'] ?? config('proxy.rate_limit_nik_success_max', 60));
+
+            // Cek apakah batas percobaan gagal telah tercapai
+            if (RateLimiter::tooManyAttempts($failedLimiterKey, $maxNikFailed)) {
+                $seconds = RateLimiter::availableIn($failedLimiterKey);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Batas percobaan gagal untuk identitas ini telah tercapai. Silakan coba kembali nanti.',
+                    'retry_after' => $seconds,
+                ], 429)->header('Retry-After', (string) $seconds);
+            }
+
+            // Cek apakah batas percobaan sukses telah tercapai
+            if (RateLimiter::tooManyAttempts($successLimiterKey, $maxNikSuccess)) {
+                $seconds = RateLimiter::availableIn($successLimiterKey);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Batas pengecekan data untuk identitas ini telah tercapai. Silakan coba kembali nanti.',
+                    'retry_after' => $seconds,
+                ], 429)->header('Retry-After', (string) $seconds);
+            }
+        }
+
+        $response = $next($request);
+
+        // Evaluasi respon jika request memiliki identitas NIK
+        if ($nikHash && $failedLimiterKey && $successLimiterKey) {
+            $statusCode = $response->getStatusCode();
+            $isFailed = false;
+
+            if ($statusCode >= 400) {
+                $isFailed = true;
+            } elseif ($response instanceof JsonResponse) {
+                $data = $response->getData(true);
+                if (is_array($data) && isset($data['success']) && $data['success'] === false) {
+                    $isFailed = true;
+                }
+            }
+
+            if ($isFailed) {
+                RateLimiter::hit($failedLimiterKey, $nikDecaySeconds);
+            } else {
+                RateLimiter::hit($successLimiterKey, $nikDecaySeconds);
+            }
+        }
+
+        return $response;
     }
 }

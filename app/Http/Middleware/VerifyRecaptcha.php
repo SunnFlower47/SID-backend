@@ -21,8 +21,8 @@ class VerifyRecaptcha
             return $next($request);
         }
 
-        // 1. Cek reCAPTCHA v2 (Checkbox) - Biasanya dikirim via Header X-Recaptcha-Token
-        $v2Token = $request->header('X-Recaptcha-Token') ?? $request->input('g-recaptcha-response');
+        // 1. Cek reCAPTCHA v2 (Checkbox) - Biasanya dikirim via Header X-Recaptcha-Token atau input body
+        $v2Token = $request->header('X-Recaptcha-Token') ?? $request->input('g-recaptcha-response') ?? $request->input('recaptcha_token');
 
         // 2. Cek reCAPTCHA v3 (Invisible) - Bisa via Header atau Input (form blade)
         $v3Token = $request->header('X-Recaptcha-V3-Token') ?? $request->input('recaptcha_token');

@@ -3,10 +3,12 @@
 namespace Tests\Feature\Security;
 
 use App\Models\Penduduk;
+use App\Models\SuratPengajuan;
 use App\Models\SuratType;
 use App\Services\Security\ProxySignatureV2;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
@@ -54,13 +56,15 @@ class ProxySignatureV2Test extends TestCase
         ?string $nonce = null,
         string $clientIp = '203.0.113.50',
         ?string $keyId = null,
-        ?string $secretKey = null
+        ?string $secretKey = null,
+        string $bodyMode = 'raw',
+        ?string $customBodyHash = null
     ): array {
         $keyId = $keyId ?? $this->testKeyId;
         $secretKey = $secretKey ?? $this->testSecretKey;
         $timestamp = $timestamp ?? time();
         $nonce = $nonce ?? bin2hex(random_bytes(12)); // 24 chars >= 22
-        $bodySha256 = ProxySignatureV2::hashBody($body);
+        $bodySha256 = $customBodyHash ?? ProxySignatureV2::hashBody($body);
         $canonicalQuery = ProxySignatureV2::buildCanonicalQuery($queryParams);
 
         $canonicalString = ProxySignatureV2::buildCanonicalString(
@@ -70,7 +74,8 @@ class ProxySignatureV2Test extends TestCase
             (string) $timestamp,
             $nonce,
             $clientIp,
-            $bodySha256
+            $bodySha256,
+            $bodyMode
         );
 
         $signature = ProxySignatureV2::calculateSignature($canonicalString, $secretKey);
@@ -83,6 +88,7 @@ class ProxySignatureV2Test extends TestCase
             'HTTP_X_NONCE' => $nonce,
             'HTTP_X_CLIENT_IP' => $clientIp,
             'HTTP_X_CONTENT_SHA256' => $bodySha256,
+            'HTTP_X_BODY_MODE' => $bodyMode,
             'HTTP_X_SIGNATURE' => $signature,
         ];
     }
@@ -108,12 +114,20 @@ class ProxySignatureV2Test extends TestCase
             $method = $case['request']['method'];
             $path = $case['request']['path'];
             $query = $case['request']['query'];
-            $body = $case['request']['body'];
+            $bodyMode = $case['request']['body_mode'] ?? 'raw';
 
             $canonicalQuery = ProxySignatureV2::buildCanonicalQuery($query);
             $this->assertSame($case['canonical']['canonical_query'], $canonicalQuery, "Mismatch canonical query in {$case['case_id']}");
 
-            $bodySha256 = ProxySignatureV2::hashBody($body);
+            if ($bodyMode === 'multipart') {
+                $bodySha256 = ProxySignatureV2::buildMultipartDigest(
+                    $case['request']['multipart_fields'] ?? [],
+                    $case['request']['multipart_files'] ?? []
+                );
+            } else {
+                $body = $case['request']['body'] ?? '';
+                $bodySha256 = ProxySignatureV2::hashBody($body);
+            }
             $this->assertSame($case['canonical']['body_sha256'], $bodySha256, "Mismatch body SHA256 in {$case['case_id']}");
 
             $canonicalString = ProxySignatureV2::buildCanonicalString(
@@ -123,7 +137,8 @@ class ProxySignatureV2Test extends TestCase
                 $timestamp,
                 $nonce,
                 $clientIp,
-                $bodySha256
+                $bodySha256,
+                $bodyMode
             );
             $this->assertSame($case['canonical']['canonical_string'], $canonicalString, "Mismatch canonical string in {$case['case_id']}");
 
@@ -385,7 +400,71 @@ class ProxySignatureV2Test extends TestCase
         $responseBlocked->assertStatus(429);
         $responseBlocked->assertJson([
             'success' => false,
-            'message' => 'Batas pengecekan data untuk identitas ini telah tercapai. Silakan coba kembali nanti.',
+            'message' => 'Batas percobaan gagal untuk identitas ini telah tercapai. Silakan coba kembali nanti.',
+        ]);
+    }
+
+    /**
+     * 13b. Bukti Korban Tidak Terkunci: Korban tetap bisa akses sukses meski penyerang mengirim percobaan gagal di bawah batas
+     */
+    public function test_victim_not_locked_out_when_attacker_sends_failed_attempts_below_threshold(): void
+    {
+        // 1. Setup data dummy warga dan pengajuan surat
+        $penduduk = Penduduk::factory()->create([
+            'nik' => '3201123456781111',
+            'nama' => 'Warga Korban Asli',
+            'tanggal_lahir' => '1992-05-10',
+        ]);
+        $suratType = SuratType::firstOrCreate(
+            ['id' => 'surat-ket-usaha'],
+            [
+                'nama' => 'Surat Keterangan Usaha',
+                'kode' => 'SKU',
+                'is_active' => true,
+            ]
+        );
+
+        $surat = SuratPengajuan::create([
+            'nomor_surat' => '470/VALID/2026',
+            'penduduk_id' => $penduduk->id,
+            'nik_pengaju' => $penduduk->nik,
+            'nama_pengaju' => $penduduk->nama,
+            'jenis_surat' => $suratType->nama,
+            'tanggal_surat' => date('Y-m-d'),
+            'status' => 'pending',
+            'keperluan' => 'Keterangan Usaha',
+            'keterangan' => 'Keperluan verifikasi test',
+        ]);
+
+        Config::set('proxy.rate_limit_nik_failed_max', 10);
+        Config::set('proxy.rate_limit_nik_success_max', 60);
+
+        // 2. Penyerang mengirim 5 percobaan GAGAL (di bawah batas 10)
+        for ($i = 1; $i <= 5; $i++) {
+            $attackerBody = json_encode([
+                'nik' => '3201123456781111',
+                'nomor_surat' => "470/WRONG_{$i}/2026", // Nomor surat salah
+                'recaptcha_token' => 'dummy',
+            ]);
+            $attackerHeaders = $this->generateHeaders('POST', '/api/proxy/v1/surat-status', [], $attackerBody, null, null, "198.51.200.{$i}");
+            $attackerRes = $this->call('POST', '/api/proxy/v1/surat-status', [], [], [], $attackerHeaders, $attackerBody);
+            $attackerRes->assertStatus(404); // Gagal
+        }
+
+        // 3. Korban mengakses dengan data yang BENAR dari perangkatnya
+        $victimBody = json_encode([
+            'nik' => '3201123456781111',
+            'nomor_surat' => '470/VALID/2026', // Nomor surat valid
+            'recaptcha_token' => 'dummy',
+        ]);
+        $victimHeaders = $this->generateHeaders('POST', '/api/proxy/v1/surat-status', [], $victimBody, null, null, '203.0.113.88');
+        $victimRes = $this->call('POST', '/api/proxy/v1/surat-status', [], [], [], $victimHeaders, $victimBody);
+
+        // Korban TIDAK TERKUNCI (bukan 429), melainkan mendapatkan respons sukses 200
+        $this->assertNotEquals(429, $victimRes->getStatusCode(), 'Korban sah tidak boleh terkunci akibat percobaan gagal penyerang di bawah ambang batas');
+        $victimRes->assertStatus(200);
+        $victimRes->assertJson([
+            'success' => true,
         ]);
     }
 
@@ -629,110 +708,156 @@ class ProxySignatureV2Test extends TestCase
     }
 
     /**
-     * 19. Bukti Verifikasi Hash Multipart: Byte mentah yang dikirim sama persis dengan yang di-hash (termasuk file > 1MB)
+     * 19. Bukti Verifikasi Hash Multipart dengan Canonical Multipart Digest:
+     * - Request valid lolos
+     * - Field diubah ditolak 401 (BODY_HASH_MISMATCH)
+     * - File diganti ditolak 401 (BODY_HASH_MISMATCH)
+     * - Field ditambah ditolak 401 (BODY_HASH_MISMATCH)
+     * - File dihapus ditolak 401 (BODY_HASH_MISMATCH)
+     * - Downgrade body mode ditolak (INVALID_BODY_MODE)
      */
-    public function test_multipart_byte_hash_verification_matches_raw_bytes_including_large_file(): void
+    public function test_multipart_canonical_digest_verification_and_strict_tamper_rejection(): void
     {
-        // A. Multipart Kecil (< 50 KB)
-        $boundarySmall = '----WebKitFormBoundarySmallTest123';
-        $fileContentSmall = 'Ini adalah konten dokumen pengajuan PDF simulasi kecil.';
-        $multipartSmall = "--{$boundarySmall}\r\n"
-            ."Content-Disposition: form-data; name=\"keperluan\"\r\n\r\n"
-            ."Pengajuan Surat Usaha\r\n"
-            ."--{$boundarySmall}\r\n"
-            ."Content-Disposition: form-data; name=\"file_lampiran\"; filename=\"surat.pdf\"\r\n"
-            ."Content-Type: application/pdf\r\n\r\n"
-            ."{$fileContentSmall}\r\n"
-            ."--{$boundarySmall}--\r\n";
+        // 1. Request Multipart Valid Lolos
+        $tmpFile = tempnam(sys_get_temp_dir(), 'test_doc_');
+        $originalFileContent = 'Konten berkas lampiran asli surat warga Cibatu 12345';
+        file_put_contents($tmpFile, $originalFileContent);
+        $uploaded = new UploadedFile($tmpFile, 'surat.pdf', 'application/pdf', null, true);
 
-        $smallHash = hash('sha256', $multipartSmall);
-        $headersSmall = $this->generateHeaders('POST', '/api/proxy/v1/surat-pengajuan', [], $multipartSmall);
-        $headersSmall['CONTENT_TYPE'] = "multipart/form-data; boundary={$boundarySmall}";
+        $fields = [
+            'nik' => '3201010101900001',
+            'keperluan' => 'Pengajuan Surat Keterangan Usaha',
+            'tanggal_lahir' => '1990-01-01',
+        ];
+        $fileDescriptors = [
+            [
+                'field' => 'file_lampiran',
+                'index' => 0,
+                'size' => strlen($originalFileContent),
+                'sha256' => hash('sha256', $originalFileContent),
+            ],
+        ];
 
-        // Verifikasi langsung service: Hash raw bytes wajib identik
-        $requestSmall = Request::create(
+        $digest = ProxySignatureV2::buildMultipartDigest($fields, $fileDescriptors);
+        $headers = $this->generateHeaders(
+            'POST',
+            '/api/proxy/v1/surat-pengajuan',
+            [],
+            '',
+            time(),
+            bin2hex(random_bytes(12)),
+            '203.0.113.50',
+            $this->testKeyId,
+            $this->testSecretKey,
+            'multipart',
+            $digest
+        );
+        $headers['CONTENT_TYPE'] = 'multipart/form-data; boundary=---TestBoundary123';
+
+        $reqValid = Request::create(
             '/api/proxy/v1/surat-pengajuan',
             'POST',
+            $fields,
             [],
-            [],
-            [],
-            [
-                'CONTENT_TYPE' => "multipart/form-data; boundary={$boundarySmall}",
-                'HTTP_X_KEY_ID' => $headersSmall['HTTP_X_KEY_ID'],
-                'HTTP_X_TIMESTAMP' => $headersSmall['HTTP_X_TIMESTAMP'],
-                'HTTP_X_NONCE' => $headersSmall['HTTP_X_NONCE'],
-                'HTTP_X_CLIENT_IP' => $headersSmall['HTTP_X_CLIENT_IP'],
-                'HTTP_X_CONTENT_SHA256' => $headersSmall['HTTP_X_CONTENT_SHA256'],
-                'HTTP_X_SIGNATURE' => $headersSmall['HTTP_X_SIGNATURE'],
-            ],
-            $multipartSmall
+            ['file_lampiran' => $uploaded],
+            $headers
         );
 
-        $verifySmall = ProxySignatureV2::verify($requestSmall, [$this->testKeyId => $this->testSecretKey]);
-        $this->assertTrue($verifySmall['valid'], 'Multipart kecil dengan hash byte mentah valid harus lolos verifikasi');
+        $verifyValid = ProxySignatureV2::verify($reqValid, [$this->testKeyId => $this->testSecretKey]);
+        $this->assertTrue($verifyValid['valid'], 'Request multipart valid dengan canonical digest wajib lolos verifikasi');
 
-        // B. Multipart Besar (> 1 MB, e.g. 1.2 MB data)
-        $boundaryLarge = '----WebKitFormBoundaryLargeTest456';
-        $largePayloadData = str_repeat('ABCDEFGH12345678', 75000); // 16 bytes * 75000 = 1.2 MB
-        $multipartLarge = "--{$boundaryLarge}\r\n"
-            ."Content-Disposition: form-data; name=\"keterangan\"\r\n\r\n"
-            ."Lampiran berukuran 1.2MB\r\n"
-            ."--{$boundaryLarge}\r\n"
-            ."Content-Disposition: form-data; name=\"dokumen\"; filename=\"lampiran_besar.pdf\"\r\n"
-            ."Content-Type: application/pdf\r\n\r\n"
-            ."{$largePayloadData}\r\n"
-            ."--{$boundaryLarge}--\r\n";
+        // Helper untuk membuat request multipart dengan nonce segar
+        $makeHeaders = function (string $digestMode = 'multipart', ?string $hash = null) use ($digest) {
+            $h = $this->generateHeaders(
+                'POST',
+                '/api/proxy/v1/surat-pengajuan',
+                [],
+                '',
+                time(),
+                bin2hex(random_bytes(12)),
+                '203.0.113.50',
+                $this->testKeyId,
+                $this->testSecretKey,
+                $digestMode,
+                $hash ?? $digest
+            );
+            $h['CONTENT_TYPE'] = 'multipart/form-data; boundary=---TestBoundary123';
 
-        $largeBytesCount = strlen($multipartLarge);
-        $this->assertGreaterThan(1024 * 1024, $largeBytesCount, 'Ukuran payload wajib melebihi 1 MB');
+            return $h;
+        };
 
-        $largeHash = hash('sha256', $multipartLarge);
-        $headersLarge = $this->generateHeaders('POST', '/api/proxy/v1/surat-pengajuan', [], $multipartLarge);
-        $headersLarge['CONTENT_TYPE'] = "multipart/form-data; boundary={$boundaryLarge}";
-
-        $requestLarge = Request::create(
+        // 2. Satu field diubah -> Wajib Ditolak BODY_HASH_MISMATCH
+        $tamperedFields = $fields;
+        $tamperedFields['keperluan'] = 'Pengajuan Palsu / Dimanipulasi';
+        $reqTamperedField = Request::create(
             '/api/proxy/v1/surat-pengajuan',
             'POST',
+            $tamperedFields,
             [],
-            [],
-            [],
-            [
-                'CONTENT_TYPE' => "multipart/form-data; boundary={$boundaryLarge}",
-                'HTTP_X_KEY_ID' => $headersLarge['HTTP_X_KEY_ID'],
-                'HTTP_X_TIMESTAMP' => $headersLarge['HTTP_X_TIMESTAMP'],
-                'HTTP_X_NONCE' => $headersLarge['HTTP_X_NONCE'],
-                'HTTP_X_CLIENT_IP' => $headersLarge['HTTP_X_CLIENT_IP'],
-                'HTTP_X_CONTENT_SHA256' => $headersLarge['HTTP_X_CONTENT_SHA256'],
-                'HTTP_X_SIGNATURE' => $headersLarge['HTTP_X_SIGNATURE'],
-            ],
-            $multipartLarge
+            ['file_lampiran' => $uploaded],
+            $makeHeaders()
         );
+        $verifyTamperedField = ProxySignatureV2::verify($reqTamperedField, [$this->testKeyId => $this->testSecretKey]);
+        $this->assertFalse($verifyTamperedField['valid'], 'Manipulasi nilai field non-file wajib ditolak');
+        $this->assertSame('BODY_HASH_MISMATCH', $verifyTamperedField['reason']);
 
-        $verifyLarge = ProxySignatureV2::verify($requestLarge, [$this->testKeyId => $this->testSecretKey]);
-        $this->assertTrue($verifyLarge['valid'], 'Multipart > 1MB dengan byte mentah utuh harus lolos verifikasi');
+        // 3. File diganti (konten berbeda) -> Wajib Ditolak BODY_HASH_MISMATCH
+        $tmpReplaced = tempnam(sys_get_temp_dir(), 'test_rep_');
+        file_put_contents($tmpReplaced, 'Konten palsu hasil injeksi penyerang');
+        $replacedUpload = new UploadedFile($tmpReplaced, 'surat.pdf', 'application/pdf', null, true);
 
-        // C. Bukti Tampering Multipart: Ubah 1 byte di payload multipart -> Wajib Ditolak
-        $tamperedLarge = substr_replace($multipartLarge, 'Z', 500, 1);
-        $requestTampered = Request::create(
+        $reqReplacedFile = Request::create(
             '/api/proxy/v1/surat-pengajuan',
             'POST',
+            $fields,
             [],
-            [],
-            [],
-            [
-                'CONTENT_TYPE' => "multipart/form-data; boundary={$boundaryLarge}",
-                'HTTP_X_KEY_ID' => $headersLarge['HTTP_X_KEY_ID'],
-                'HTTP_X_TIMESTAMP' => $headersLarge['HTTP_X_TIMESTAMP'],
-                'HTTP_X_NONCE' => bin2hex(random_bytes(12)),
-                'HTTP_X_CLIENT_IP' => $headersLarge['HTTP_X_CLIENT_IP'],
-                'HTTP_X_CONTENT_SHA256' => $headersLarge['HTTP_X_CONTENT_SHA256'], // Hash lama dari byte asli
-                'HTTP_X_SIGNATURE' => $headersLarge['HTTP_X_SIGNATURE'],
-            ],
-            $tamperedLarge // Byte telah dimanipulasi
+            ['file_lampiran' => $replacedUpload],
+            $makeHeaders()
         );
+        $verifyReplacedFile = ProxySignatureV2::verify($reqReplacedFile, [$this->testKeyId => $this->testSecretKey]);
+        $this->assertFalse($verifyReplacedFile['valid'], 'Penggantian berkas file dengan hash berbeda wajib ditolak');
+        $this->assertSame('BODY_HASH_MISMATCH', $verifyReplacedFile['reason']);
 
-        $verifyTampered = ProxySignatureV2::verify($requestTampered, [$this->testKeyId => $this->testSecretKey]);
-        $this->assertFalse($verifyTampered['valid'], 'Perubahan 1 byte pada multipart wajib ditolak oleh verifikasi hash body');
-        $this->assertSame('BODY_HASH_MISMATCH', $verifyTampered['reason']);
+        // 4. Field ditambah -> Wajib Ditolak BODY_HASH_MISMATCH
+        $addedFields = $fields;
+        $addedFields['extra_injected_param'] = 'malicious';
+        $reqAddedField = Request::create(
+            '/api/proxy/v1/surat-pengajuan',
+            'POST',
+            $addedFields,
+            [],
+            ['file_lampiran' => $uploaded],
+            $makeHeaders()
+        );
+        $verifyAddedField = ProxySignatureV2::verify($reqAddedField, [$this->testKeyId => $this->testSecretKey]);
+        $this->assertFalse($verifyAddedField['valid'], 'Penambahan parameter baru pada form multipart wajib ditolak');
+        $this->assertSame('BODY_HASH_MISMATCH', $verifyAddedField['reason']);
+
+        // 5. File dihapus -> Wajib Ditolak BODY_HASH_MISMATCH
+        $reqDeletedFile = Request::create(
+            '/api/proxy/v1/surat-pengajuan',
+            'POST',
+            $fields,
+            [],
+            [],
+            $makeHeaders()
+        );
+        $verifyDeletedFile = ProxySignatureV2::verify($reqDeletedFile, [$this->testKeyId => $this->testSecretKey]);
+        $this->assertFalse($verifyDeletedFile['valid'], 'Penghapusan file lampiran wajib ditolak');
+        $this->assertSame('BODY_HASH_MISMATCH', $verifyDeletedFile['reason']);
+
+        // 6. Downgrade attack: Content-Type multipart tapi X-Body-Mode: raw -> Wajib Ditolak INVALID_BODY_MODE
+        $downgradeHeaders = $makeHeaders('raw', hash('sha256', ''));
+        $reqDowngrade = Request::create(
+            '/api/proxy/v1/surat-pengajuan',
+            'POST',
+            $fields,
+            [],
+            ['file_lampiran' => $uploaded],
+            $downgradeHeaders
+        );
+        $verifyDowngrade = ProxySignatureV2::verify($reqDowngrade, [$this->testKeyId => $this->testSecretKey]);
+        $this->assertFalse($verifyDowngrade['valid'], 'Downgrade attack dengan X-Body-Mode: raw pada payload multipart wajib ditolak');
+        $this->assertSame('INVALID_BODY_MODE', $verifyDowngrade['reason']);
     }
 }

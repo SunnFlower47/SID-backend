@@ -2,10 +2,28 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Blade;
-use Spatie\Activitylog\Models\Activity;
+use App\Models\ContactMessage;
+use App\Models\Dusun;
+use App\Models\KartuKeluarga;
+use App\Models\Mutasi;
+use App\Models\Penduduk;
+use App\Models\Rt;
+use App\Models\Rw;
+use App\Models\SuratPengajuan;
+use App\Models\WilayahChangeLog;
 use App\Observers\ActivityLogObserver;
+use App\Observers\MutasiObserver;
+use App\Observers\PendudukObserver;
+use App\Observers\VillageDataObserver;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
+use Spatie\Activitylog\Models\Activity;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -17,19 +35,19 @@ class AppServiceProvider extends ServiceProvider
         Activity::observe(ActivityLogObserver::class);
 
         // Register KK Sync Observers
-        \App\Models\Penduduk::observe(\App\Observers\PendudukObserver::class);
-        \App\Models\Mutasi::observe(\App\Observers\MutasiObserver::class);
-        \App\Models\KartuKeluarga::observe(\App\Observers\VillageDataObserver::class);
-        \App\Models\SuratPengajuan::observe(\App\Observers\VillageDataObserver::class);
-        \App\Models\Dusun::observe(\App\Observers\VillageDataObserver::class);
-        \App\Models\Rw::observe(\App\Observers\VillageDataObserver::class);
-        \App\Models\Rt::observe(\App\Observers\VillageDataObserver::class);
-        \App\Models\WilayahChangeLog::observe(\App\Observers\VillageDataObserver::class);
+        Penduduk::observe(PendudukObserver::class);
+        Mutasi::observe(MutasiObserver::class);
+        KartuKeluarga::observe(VillageDataObserver::class);
+        SuratPengajuan::observe(VillageDataObserver::class);
+        Dusun::observe(VillageDataObserver::class);
+        Rw::observe(VillageDataObserver::class);
+        Rt::observe(VillageDataObserver::class);
+        WilayahChangeLog::observe(VillageDataObserver::class);
 
         // View Composer for sidebar unread count (cached)
-        \Illuminate\Support\Facades\View::composer('layouts.components.sidebar', function ($view) {
-            $unreadCount = \Illuminate\Support\Facades\Cache::remember('sidebar_unread_contact_count', 60, function () {
-                return \App\Models\ContactMessage::unread()->count();
+        View::composer('layouts.components.sidebar', function ($view) {
+            $unreadCount = Cache::remember('sidebar_unread_contact_count', 60, function () {
+                return ContactMessage::unread()->count();
             });
             $view->with('unreadContactCount', $unreadCount);
         });
@@ -47,13 +65,22 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('endnoncescript', function () {
             return '<?php echo "</script>"; ?>';
         });
+
+        // Rate Limiter per IP untuk AI Chat (Mendukung X-Client-Ip via Proxy)
+        RateLimiter::for('chat_ip', function (Request $request) {
+            $clientIp = $request->attributes->get('proxy_client_ip') ?? $request->ip();
+            $maxAttempts = (int) env('RATE_LIMIT_CHAT_IP_MAX', 30);
+
+            return Limit::perMinute($maxAttempts)->by($clientIp);
+        });
+
         // Customize Password Reset URL (Support both Legacy Laravel & New Next.js)
-        \Illuminate\Auth\Notifications\ResetPassword::createUrlUsing(function ($user, string $token) {
+        ResetPassword::createUrlUsing(function ($user, string $token) {
             // Jika request datang dari API Next.js
             if (request()->wantsJson() || str_contains(request()->header('Referer') ?? '', 'localhost:3000')) {
-                return config('app.frontend_url') . '/reset-password/' . $token . '?email=' . $user->email;
+                return config('app.frontend_url').'/reset-password/'.$token.'?email='.$user->email;
             }
-            
+
             // Jika request dari Laravel lama (default behavior)
             return url(route('password.reset', [
                 'token' => $token,

@@ -36,6 +36,8 @@ return [
     ],
 
     'recaptcha' => [
+        // Driver: 'google' (default produksi) atau 'mock' (HANYA local & testing)
+        'driver' => env('RECAPTCHA_DRIVER', 'google'),
         // v2 keys
         'v2_site_key' => env('RECAPTCHA_V2_SITE_KEY'),
         'v2_secret_key' => env('RECAPTCHA_V2_SECRET_KEY'),

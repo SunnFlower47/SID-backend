@@ -3,6 +3,7 @@
 namespace App\Services\Security;
 
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -20,7 +21,8 @@ class ProxySignatureV2
         string $timestamp,
         string $nonce,
         string $clientIp,
-        string $bodySha256
+        string $bodySha256,
+        string $bodyMode = 'raw'
     ): string {
         $normalizedMethod = strtoupper(trim($method));
         $normalizedPath = '/'.ltrim(trim($path), '/');
@@ -34,7 +36,85 @@ class ProxySignatureV2
             trim($nonce),
             trim($clientIp),
             strtolower(trim($bodySha256)),
+            strtolower(trim($bodyMode)),
         ]);
+    }
+
+    /**
+     * Hitung Canonical Multipart Digest dari form fields dan file upload:
+     * - Field non-file: hash nilai, urut nama
+     * - File: nama field, ukuran, SHA-256 isi, urut nama+indeks
+     * Digabung dengan newline dan di-hash SHA-256
+     */
+    public static function buildMultipartDigest(array $fields, array $files): string
+    {
+        $lines = [];
+
+        // 1. Non-file fields: hash nilai, urut nama
+        ksort($fields, SORT_STRING);
+        foreach ($fields as $key => $val) {
+            $valStr = is_array($val) ? json_encode($val) : (string) $val;
+            $valHash = hash('sha256', $valStr);
+            $lines[] = "field:{$key}:{$valHash}";
+        }
+
+        // 2. Files: nama field, ukuran, SHA-256 isi, urut nama+indeks
+        usort($files, function ($a, $b) {
+            $cmp = strcmp((string) $a['field'], (string) $b['field']);
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+
+            return ((int) $a['index']) - ((int) $b['index']);
+        });
+
+        foreach ($files as $file) {
+            $fName = $file['field'];
+            $fIdx = (int) $file['index'];
+            $fSize = (int) $file['size'];
+            $fHash = strtolower($file['sha256']);
+            $lines[] = "file:{$fName}:{$fIdx}:{$fSize}:{$fHash}";
+        }
+
+        $combined = implode("\n", $lines);
+
+        return hash('sha256', $combined);
+    }
+
+    /**
+     * Ekstraksi fields dan file upload dari instance Request Laravel
+     *
+     * @return array{0: array<string, mixed>, 1: array<int, array{field: string, index: int, size: int, sha256: string}>}
+     */
+    public static function extractMultipartFromRequest(Request $request): array
+    {
+        $fields = $request->except(array_keys($request->allFiles()));
+
+        $files = [];
+        foreach ($request->allFiles() as $fieldKey => $uploaded) {
+            $cleanKey = preg_replace('/\[\]$/', '', $fieldKey);
+            if (is_array($uploaded)) {
+                foreach ($uploaded as $idx => $file) {
+                    if ($file instanceof UploadedFile && $file->isValid()) {
+                        $files[] = [
+                            'field' => $cleanKey,
+                            'index' => (int) $idx,
+                            'size' => $file->getSize(),
+                            'sha256' => hash_file('sha256', $file->getRealPath()),
+                        ];
+                    }
+                }
+            } elseif ($uploaded instanceof UploadedFile && $uploaded->isValid()) {
+                $files[] = [
+                    'field' => $cleanKey,
+                    'index' => 0,
+                    'size' => $uploaded->getSize(),
+                    'sha256' => hash_file('sha256', $uploaded->getRealPath()),
+                ];
+            }
+        }
+
+        return [$fields, $files];
     }
 
     /**
@@ -187,19 +267,35 @@ class ProxySignatureV2
             return ['valid' => false, 'reason' => 'INVALID_CLIENT_IP'];
         }
 
-        // 6. Validasi Hash Body (SHA-256 hex)
-        $actualBody = $request->getContent();
-        $isMultipart = str_starts_with(strtolower($request->header('Content-Type', '')), 'multipart/form-data');
+        // 6. Validasi Hash Body (SHA-256 hex) dan Body Mode
+        $bodyMode = strtolower((string) $request->header('X-Body-Mode', 'raw'));
+        if (! in_array($bodyMode, ['raw', 'multipart'], true)) {
+            Log::warning('[ProxySignatureV2] Invalid body mode header', [
+                'mode' => $bodyMode,
+                'path' => $request->path(),
+            ]);
 
-        if ($isMultipart && strlen($actualBody) === 0) {
-            // Pada PHP SAPI tradisional (php -S / standard CGI), php://input dikuras untuk mengisi $_POST & $_FILES.
-            // Pastikan payload multipart parsed benar-benar ada dan gunakan hash yang terikat secara kriptografis oleh signature HMAC.
-            $hasMultipartPayload = count($request->all()) > 0 || count($request->allFiles()) > 0;
-            if (! $hasMultipartPayload) {
-                return ['valid' => false, 'reason' => 'EMPTY_MULTIPART_PAYLOAD'];
-            }
-            $calculatedBodyHash = $providedBodyHash;
+            return ['valid' => false, 'reason' => 'INVALID_BODY_MODE'];
+        }
+
+        $contentType = strtolower($request->header('Content-Type', ''));
+        $isMultipart = str_starts_with($contentType, 'multipart/form-data');
+
+        // Mencegah downgrade attack: jika Content-Type adalah multipart, wajib memakai X-Body-Mode: multipart
+        if ($isMultipart && $bodyMode !== 'multipart') {
+            Log::warning('[ProxySignatureV2] Downgrade attack blocked: multipart Content-Type requires X-Body-Mode: multipart', [
+                'path' => $request->path(),
+                'ip' => $clientIp,
+            ]);
+
+            return ['valid' => false, 'reason' => 'INVALID_BODY_MODE'];
+        }
+
+        if ($bodyMode === 'multipart') {
+            [$fields, $files] = self::extractMultipartFromRequest($request);
+            $calculatedBodyHash = self::buildMultipartDigest($fields, $files);
         } else {
+            $actualBody = $request->getContent();
             $calculatedBodyHash = self::hashBody($actualBody);
         }
 
@@ -224,7 +320,8 @@ class ProxySignatureV2
             $timestamp,
             $nonce,
             $clientIp,
-            $calculatedBodyHash
+            $calculatedBodyHash,
+            $bodyMode
         );
 
         // 8. Verifikasi Tanda Tangan HMAC-SHA256 (Constant-Time Comparison)

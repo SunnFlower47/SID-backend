@@ -154,7 +154,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/surat-pengajuan', [SuratPengajuanApiController::class, 'store'])->middleware(['proxy.signature.v2', 'throttle:100,1', 'captcha:v2']);
     Route::post('/surat-status', [SuratPengajuanApiController::class, 'checkStatus'])->middleware(['proxy.signature.v2', 'throttle.personal', 'captcha']);
     Route::post('/surat-history', [SuratPengajuanApiController::class, 'getHistory'])->middleware(['proxy.signature.v2', 'throttle.personal', 'captcha']);
-    Route::post('/chat', [AiController::class, 'chat'])->middleware(['proxy.signature.v2', 'throttle:300,1']);
+    Route::post('/chat', [AiController::class, 'chat'])->middleware(['proxy.signature.v2', 'throttle:chat_ip', 'captcha:v3']);
 
     // Bantuan Sosial Check (Dilindungi Signature V2, CAPTCHA & Throttle Ketat)
     Route::post('/bantuan-sosial/check', [BantuanSosialController::class, 'checkByNik'])->middleware(['proxy.signature.v2', 'throttle.personal', 'captcha']);
@@ -165,7 +165,7 @@ Route::prefix('v1')->group(function () {
             'csrf_token' => csrf_token(),
             'expires_at' => now()->addMinutes(config('session.lifetime'))->toIso8601String(),
         ]);
-    })->middleware(['throttle:300,1']);
+    })->middleware(['throttle:60,1']);
 
     // CAPTCHA & Rate Limiting
     Route::get('/rate-limit-status', [SecureSearchController::class, 'getRateLimitStatus'])->middleware(['throttle:200,1']);
