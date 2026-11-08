@@ -48,7 +48,7 @@
   - `.env.example`
   - `routes/api.php`
   - `tests/Feature/Security/ProxySignatureV2Test.php`
-- **Commit**: (menunggu commit)
+- **Commit**: 6a24d3f
 - **Test**:
   - `php artisan test tests/Feature/Security/ProxySignatureV2Test.php`: PASS (19 passed, 115 assertions)
   - `php artisan test`: PASS (115 passed, 412 assertions, 40.47s)
@@ -97,7 +97,7 @@
   - `tests/Feature/Security/ProxySignatureV2Test.php`
   - `tests/Feature/Security/RecaptchaMockDriverTest.php`
   - `tests/Feature/Security/AiChatSecurityTest.php`
-- **Commit**: (menunggu commit)
+- **Commit**: b556be6
 - **Test**:
   - `php artisan test tests/Feature/Security/ProxySignatureV2Test.php`: PASS (20 passed, 129 assertions)
   - `php artisan test tests/Feature/Security/RecaptchaMockDriverTest.php`: PASS (2 passed, 11 assertions)
