@@ -23,6 +23,16 @@ class RecaptchaHelper
                 throw new \RuntimeException('CRITICAL SECURITY ALERT: RECAPTCHA_DRIVER=mock is forbidden in production/staging environments.');
             }
 
+            if (app()->environment('local')) {
+                // Di local development, mock driver menerima token valid atau token asli Google dari browser,
+                // kecuali token sengaja diawali 'mock-invalid' untuk pengujian skenario error.
+                if (str_starts_with((string) $token, 'mock-invalid')) {
+                    return false;
+                }
+
+                return ! empty($token);
+            }
+
             return $token === 'mock-captcha-valid-token' || str_starts_with((string) $token, 'mock-valid');
         }
 
@@ -79,6 +89,16 @@ class RecaptchaHelper
                 throw new \RuntimeException('CRITICAL SECURITY ALERT: RECAPTCHA_DRIVER=mock is forbidden in production/staging environments.');
             }
 
+            if (app()->environment('local')) {
+                // Di local development, mock driver menerima token valid atau token asli Google dari browser,
+                // kecuali token sengaja diawali 'mock-invalid' untuk pengujian skenario error.
+                if (str_starts_with((string) $token, 'mock-invalid')) {
+                    return false;
+                }
+
+                return ! empty($token);
+            }
+
             return $token === 'mock-captcha-valid-token' || str_starts_with((string) $token, 'mock-valid');
         }
 
@@ -110,10 +130,6 @@ class RecaptchaHelper
                 'score' => $score,
                 'ip' => request()->ip(),
             ]);
-
-            $data = $response->json();
-            $success = $data['success'] ?? false;
-            $score = $data['score'] ?? 0;
 
             Log::info('reCAPTCHA v3 Verification', [
                 'success' => $success,

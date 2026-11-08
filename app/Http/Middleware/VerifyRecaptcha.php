@@ -21,12 +21,27 @@ class VerifyRecaptcha
             return $next($request);
         }
 
-        // 1. Cek reCAPTCHA v2 (Checkbox) - Biasanya dikirim via Header X-Recaptcha-Token atau input body
-        $v2Token = $request->header('X-Recaptcha-Token') ?? $request->input('g-recaptcha-response') ?? $request->input('recaptcha_token');
+        // 1. Ekstraksi reCAPTCHA v2 (Checkbox) - Header X-Recaptcha-Token atau input g-recaptcha-response
+        $v2Token = $request->header('X-Recaptcha-Token') ?? $request->input('g-recaptcha-response');
 
-        // 2. Cek reCAPTCHA v3 (Invisible) - Bisa via Header atau Input (form blade)
-        $v3Token = $request->header('X-Recaptcha-V3-Token') ?? $request->input('recaptcha_token');
-        $minScore = config('services.recaptcha.v3_min_score', 0.5);
+        // 2. Ekstraksi reCAPTCHA v3 (Invisible) - Header X-Recaptcha-V3-Token atau input recaptcha_v3_token
+        $v3Token = $request->header('X-Recaptcha-V3-Token') ?? $request->input('recaptcha_v3_token');
+
+        // 3. Fallback jika dikirim via input generic 'recaptcha_token' di body
+        if ($request->filled('recaptcha_token')) {
+            $genericToken = $request->input('recaptcha_token');
+            if ($version === 'v2') {
+                $v2Token = $v2Token ?? $genericToken;
+            } elseif ($version === 'v3') {
+                $v3Token = $v3Token ?? $genericToken;
+            } else {
+                // Rute generic tanpa parameter versi (misal: /search-penduduk, /surat-status, /login):
+                // Jika tidak ada token v2 maupun v3 dari header/input spesifik, tetapkan sebagai v3Token
+                if (! $v2Token && ! $v3Token) {
+                    $v3Token = $genericToken;
+                }
+            }
+        }
 
         // Jika rute mewajibkan V2 secara spesifik
         if ($version === 'v2') {
