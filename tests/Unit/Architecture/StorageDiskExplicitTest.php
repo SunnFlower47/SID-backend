@@ -22,9 +22,7 @@ class StorageDiskExplicitTest extends TestCase
     /**
      * Folder/file yang dikecualikan (kode mati atau migrasi masa lalu).
      */
-    protected array $ignoredDirectories = [
-        'app/Http/Controllers/ApiAdminPanel',
-    ];
+    protected array $ignoredDirectories = [];
 
     public function test_sensitive_storage_calls_must_specify_explicit_disk()
     {

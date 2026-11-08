@@ -21,3 +21,16 @@
 - Dampak/risiko: Tidak ada. Seluruh riwayat changelog kini terpusat rapi di folder docs/.
 - Rollback: git revert <commit_hash>
 - Tindakan manual: Tidak ada.
+
+## [02:00] refactor(api) -- Hapus Controller ApiAdminPanel dan Rute Komentar yang Usang
+- Ringkasan: Menghapus seluruh direktori app/Http/Controllers/ApiAdminPanel/ (41 controller) karena keputusan final pembatalan frontend admin SPA terpisah. Menghapus blok rute komentar ApiAdminPanel di routes/api.php baris 186-333 setelah diverifikasi secara matematis bahwa keluaran php artisan route:list sebelum dan sesudah penghapusan adalah 100% identik tanpa perbedaan. Menghapus pengecualian folder ApiAdminPanel pada tes arsitektur StorageDiskExplicitTest.
+- File:
+  - app/Http/Controllers/ApiAdminPanel/*
+  - routes/api.php
+  - tests/Unit/Architecture/StorageDiskExplicitTest.php
+  - docs/changelogs/2026-11-09_repo_cleanup.md
+- Commit: 
+- Test: php artisan test (142 passed, 531 assertions), npm run build (1.81s)
+- Dampak/risiko: Nol risiko fungsional. Tidak ada rute aktif maupun modul internal yang terputus.
+- Rollback: git revert <commit_hash>
+- Tindakan manual: Tidak ada.
