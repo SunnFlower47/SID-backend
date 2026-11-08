@@ -1,6 +1,6 @@
-# Changelog: 2026-11-08 — Proxy Signature V2 Redesign (Laravel Backend)
+# Changelog: 2026-11-08 â€” Proxy Signature V2 Redesign (Laravel Backend)
 
-## [17:50] security — Implementasi Protokol Proxy Signature V2 & Fail-Closed Gateway
+## [17:50] security â€” Implementasi Protokol Proxy Signature V2 & Fail-Closed Gateway
 
 - **Ringkasan**: Menghapus seluruh arsitektur handshake lama yang menerbitkan token/kunci statis ke klien (temuan audit 4.1). Mengimplementasikan spesifikasi `CIBATU-PROXY-V2` dengan verifikasi HMAC-SHA256, toleransi waktu +-60 detik, cache anti-replay nonce (TTL 120s), verifikasi hash raw body SHA-256, rotasi multi-kunci via `X-Key-Id`, allowlist eksplisit 20 kelompok endpoint, proteksi path traversal, rate limiting personal data per IP (5/menit) dan per NIK ter-hash (10/jam), serta migrasi `/surat-status` ke HTTP POST + CAPTCHA.
 - **File**:
@@ -30,7 +30,7 @@
   - Pastikan `.env` di server Laravel memuat `PROXY_SIGNING_KEY` (string acak minimal 32 karakter hex) dan `PROXY_KEY_ID`.
   - Pastikan `TRUSTED_PROXIES` disetel sesuai IP proxy reverse proxy lokal / production.
 
-## [19:15] fix & test — Perbaikan Anomali 302, Perlindungan Anti-IDOR, Verifikasi Hash Multipart & Quality Gate Penuh
+## [19:15] fix & test â€” Perbaikan Anomali 302, Perlindungan Anti-IDOR, Verifikasi Hash Multipart & Quality Gate Penuh
 - **Ringkasan**:
   1. Memperbaiki akar penyebab anomali respons HTTP 302 pada rute API tanpa signature/reCAPTCHA dengan memastikan `$request->is('api/*')` selalu mengembalikan JSON (401/403) dan tidak pernah fallback ke Blade web redirect (`back()`).
   2. Menerapkan middleware `ValidateProxySignatureV2` secara langsung pada seluruh rute data personal publik (`/search-penduduk`, `/bantuan-sosial/check`, `/surat-pengajuan`, `/surat-status`, `/surat-history`, `/pengaduan/submit`, dsb.) untuk mencegah bypass panggilan langsung tanpa melalui Next.js proxy gateway.
@@ -58,7 +58,7 @@
 - **Rollback**: `git checkout HEAD~1 <file>`
 - **Tindakan manual**: Pastikan driver cache di produksi menggunakan Redis atau Database (`CACHE_STORE=database` / `PROXY_CACHE_STORE=database`) agar atomisitas `Cache::add()` terjamin.
 
-## [20:45] security — Multipart Canonical Digest, CAPTCHA Mock Driver, Rate Limit Per-NIK Terpisah & Chat Hardening
+## [20:45] security â€” Multipart Canonical Digest, CAPTCHA Mock Driver, Rate Limit Per-NIK Terpisah & Chat Hardening
 - **Ringkasan**:
   1. **Empirical FrankenPHP Multipart & Canonical Multipart Digest**:
      - Membuktikan secara empiris pada image FrankenPHP (`dunglas/frankenphp:php8.4-alpine` worker mode) bahwa RFC 1867 C-engine menguras `php://input` ke `$_POST`/`$_FILES`, menghasilkan 0 byte raw stream.
@@ -109,7 +109,7 @@
 - **Rollback**: `git checkout HEAD~1 <file>`
 - **Tindakan manual**: Setel `RECAPTCHA_DRIVER=google` di environment produksi / staging. Gunakan `mock` hanya di environment local/testing.
 
-## [23:15] feat(security) — Final Round: Multipart Digest Multi-File & Array, HMAC-SHA256 NIK Rate Limiting, Route Audit & E2E 3-Foto
+## [23:15] feat(security) â€” Final Round: Multipart Digest Multi-File & Array, HMAC-SHA256 NIK Rate Limiting, Route Audit & E2E 3-Foto
 - **Ringkasan**:
   1. **Canonical Multipart Digest Multi-File & Array**:
      - Memperluas digest multipart kanonik untuk mendukung banyak file pada field yang sama (`foto[]`, `foto[0]`, dll. hingga 5 berkas) dan field non-file berbentuk array/berulang (`kategori[]`, `kategori[0]`).
@@ -145,3 +145,58 @@
 - **Dampak/risiko**: Rendah. Integritas data form multipart dan perlindungan privasi NIK semakin kokoh.
 - **Rollback**: `git checkout HEAD~1 <file>`
 - **Tindakan manual**: Pastikan `PROXY_RATE_LIMIT_NIK_SECRET` disetel (opsional, otomatis fallback ke `APP_KEY`).
+
+## [23:48] fix(surat-type) -- Penambahan Kolom is_public ke Fillable & Casts Model SuratType
+- Ringkasan: Memperbaiki kendala saat admin mengubah status 'Dapat Diajukan Online' (is_public) pada jenis surat di admin panel, di mana nilai status kembali aktif (true) setelah disimpan. Hal ini terjadi karena kolom is_public belum terdaftar dalam $fillable dan $casts model SuratType, sehingga Eloquent secara diam-diam membuang nilai tersebut saat proses $suratType->update().
+- File:
+  - app/Models/SuratType.php
+  - tests/Feature/SuratTypeVisibilityTest.php
+  - logs/changelogs/2026-11-08_proxy_signature_v2_redesign.md
+- Commit: f1f3cc9
+- Test: php artisan test tests/Feature/SuratTypeVisibilityTest.php (PASS, 1 passed, 9 assertions)
+- Dampak/risiko: Rendah. Fitur visibilitas online jenis surat sekarang dapat diatur aktif/non-aktif secara persisten dari admin panel dan otomatis memengaruhi API publik surat.
+- Rollback: git revert <commit_hash>
+- Tindakan manual: Tidak ada.
+
+## [00:18] fix(security) -- Hapus Rahasia Hardcode Fallback Rate Limiter NIK & Wajibkan Kunci >= 32 Karakter
+- Ringkasan: Menghapus hardcoded fallback secret 'cibatu-nik-rate-limit-secret-32b' pada RateLimitPersonalDataMiddleware. Menerapkan validasi fail-closed bahwa kunci hashing HMAC NIK (baik melalui PROXY_RATE_LIMIT_NIK_SECRET maupun fallback app.key) wajib ada dan memiliki panjang minimal 32 karakter. Jika tidak memenuhi syarat, sistem langsung gagal dengan RuntimeException (HTTP 500). Menambahkan variabel PROXY_RATE_LIMIT_NIK_SECRET ke .env.example beserta petunjuk membuatnya.
+- File:
+  - app/Http/Middleware/RateLimitPersonalDataMiddleware.php
+  - .env.example
+  - tests/Feature/Security/ProxySignatureV2Test.php
+  - logs/changelogs/2026-11-08_proxy_signature_v2_redesign.md
+- Commit: c9c92e8
+- Test: php artisan test tests/Feature/Security/ProxySignatureV2Test.php (26 passed, 170 assertions)
+- Dampak/risiko: Rendah. Menghilangkan celah rahasia hardcode dan menjamin integritas HMAC rate limiter NIK.
+- Rollback: git revert <commit_hash>
+- Tindakan manual: Pastikan APP_KEY valid (>= 32 karakter) atau set PROXY_RATE_LIMIT_NIK_SECRET jika ingin kunci khusus.
+
+## [00:21] fix(security) -- Wajibkan Permission Otorisasi pada Endpoint Check-NIK Sekretariat & Rekonsiliasi Audit Rute PII
+- Ringkasan: Menambahkan proteksi otorisasi berbasis izin Spatie (can:kader_pemberdayaan.view dan can:anggota_bpd.view) serta pemeriksaan lapis kedua Gate::authorize() pada endpoint check-nik internal Sekretariat (sebelumnya hanya login auth). Merekonsiliasi dokumen audit docs/api-route-audit.md: menjelaskan bahwa 10 baris pada route:list merepresentasikan 9 endpoint URI unik (karena preflight OPTIONS proxy gateway terdaftar sebagai baris terpisah), dan menginventarisasi seluruh 9 endpoint secara eksplisit.
+- File:
+  - routes/tenant/sekretariat.php
+  - app/Http/Controllers/Tenant/Sekretariat/KaderPemberdayaanController.php
+  - app/Http/Controllers/Tenant/Sekretariat/AnggotaBpdController.php
+  - tests/Feature/SekretariatCheckNikPermissionTest.php
+  - docs/api-route-audit.md
+  - logs/changelogs/2026-11-08_proxy_signature_v2_redesign.md
+- Commit: 4d82a29
+- Test: php artisan test tests/Feature/SekretariatCheckNikPermissionTest.php (6 passed, 10 assertions)
+- Dampak/risiko: Rendah. Menutup celah pengaksesan NIK oleh pengguna internal non-otoritas di modul Sekretariat.
+- Rollback: git revert <commit_hash>
+- Tindakan manual: Tidak ada.
+
+
+## [00:54] fix(security) -- Rekonsiliasi Diskriminasi Token reCAPTCHA v2/v3 & Fleksibilitas Driver Mock di Lingkungan Lokal
+- Ringkasan: Memperbaiki bug diskriminasi token di VerifyRecaptcha.php di mana input body 'recaptcha_token' (yang dikirim oleh interceptor Axios v3 di frontend Next.js) dicuri dan dipaksa dievaluasi sebagai v2Token. Hal ini menyebabkan endpoint generic (seperti /search-penduduk dan /surat-status) salah memverifikasi token v3 menggunakan secret key v2 sehingga Google menolak dengan 'invalid-input-response'. Memisahkan ekstraksi v2 (hanya dari header X-Recaptcha-Token atau input g-recaptcha-response) dan v3 (header X-Recaptcha-V3-Token atau fallback body). Memperbarui RecaptchaHelper driver 'mock' di environment 'local' agar menerima token dari browser localhost saat pengujian manual (tetap menolak jika diawali 'mock-invalid' atau kosong, serta tetap fail-closed dengan RuntimeException di staging/production).
+- File:
+  - app/Http/Middleware/VerifyRecaptcha.php
+  - app/Helpers/RecaptchaHelper.php
+  - tests/Feature/Security/RecaptchaMockDriverTest.php
+  - tests/Feature/Security/VerifyRecaptchaDiscriminationTest.php
+  - logs/changelogs/2026-11-08_proxy_signature_v2_redesign.md
+- Commit: 5d2fa1a
+- Test: php artisan test (142 passed, 531 assertions)
+- Dampak/risiko: Sangat rendah. Mengembalikan kelancaran verifikasi identitas (Step 2) dan pengajuan surat pada frontend portal warga.
+- Rollback: git revert 5d2fa1a
+- Tindakan manual: Di lingkungan dev lokal, user dapat memilih mematikan verifikasi dengan menyetel RECAPTCHA_ENABLED=false di .env (rekomendasi resmi per config/services.php) atau membiarkannya aktif dengan RECAPTCHA_DRIVER=mock yang kini otomatis mendukung pengujian browser di localhost.
