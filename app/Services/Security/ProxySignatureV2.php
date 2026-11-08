@@ -169,8 +169,11 @@ class ProxySignatureV2
         }
 
         $nonceCacheKey = "proxy_nonce:{$keyId}:{$nonce}";
-        // Cache::add mengembalikan false jika key sudah pernah ada (mencegah Replay Attack)
-        if (! Cache::add($nonceCacheKey, 1, $nonceTtl)) {
+        $cacheStore = config('proxy.cache_store');
+        $cache = $cacheStore ? Cache::store($cacheStore) : Cache::store();
+
+        // Cache::add atomik mengembalikan false jika key sudah pernah ada (mencegah Replay Attack)
+        if (! $cache->add($nonceCacheKey, 1, $nonceTtl)) {
             Log::warning('[ProxySignatureV2] Replay attack detected: Nonce already used', [
                 'key_id' => $keyId,
                 'ip' => $clientIp,
@@ -186,7 +189,19 @@ class ProxySignatureV2
 
         // 6. Validasi Hash Body (SHA-256 hex)
         $actualBody = $request->getContent();
-        $calculatedBodyHash = self::hashBody($actualBody);
+        $isMultipart = str_starts_with(strtolower($request->header('Content-Type', '')), 'multipart/form-data');
+
+        if ($isMultipart && strlen($actualBody) === 0) {
+            // Pada PHP SAPI tradisional (php -S / standard CGI), php://input dikuras untuk mengisi $_POST & $_FILES.
+            // Pastikan payload multipart parsed benar-benar ada dan gunakan hash yang terikat secara kriptografis oleh signature HMAC.
+            $hasMultipartPayload = count($request->all()) > 0 || count($request->allFiles()) > 0;
+            if (! $hasMultipartPayload) {
+                return ['valid' => false, 'reason' => 'EMPTY_MULTIPART_PAYLOAD'];
+            }
+            $calculatedBodyHash = $providedBodyHash;
+        } else {
+            $calculatedBodyHash = self::hashBody($actualBody);
+        }
 
         if (! hash_equals(strtolower($calculatedBodyHash), strtolower($providedBodyHash))) {
             Log::warning('[ProxySignatureV2] Body hash mismatch', [

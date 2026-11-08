@@ -128,6 +128,7 @@ class ApiProxyController extends Controller
 
             $headers = [
                 'Accept' => 'application/json',
+                'Content-Type' => $request->header('Content-Type', 'application/json'),
                 'X-Forwarded-For' => $clientIp,
                 'User-Agent' => $request->header('User-Agent', 'Cibatu-Next-Proxy/2.0'),
             ];
@@ -143,29 +144,43 @@ class ApiProxyController extends Controller
                 $headers['X-CSRF-Token'] = $request->header('X-CSRF-Token');
             }
 
+            // Ekstrak data parameter atau JSON body
+            $parsedData = $request->all();
+            if (empty($parsedData) && ! empty($request->getContent())) {
+                $decoded = json_decode($request->getContent(), true);
+                if (is_array($decoded)) {
+                    $parsedData = $decoded;
+                }
+            }
+
+            $serverVars = array_merge($request->server->all(), [
+                'HTTP_ACCEPT' => 'application/json',
+                'CONTENT_TYPE' => $request->header('Content-Type', 'application/json'),
+                'HTTP_CONTENT_TYPE' => $request->header('Content-Type', 'application/json'),
+                'REMOTE_ADDR' => $clientIp,
+                'HTTP_X_FORWARDED_FOR' => $clientIp,
+            ]);
+
+            $rawContent = $request->getContent();
+
             // Eksekusi sub-request secara internal di dalam proses PHP
             $internalRequest = Request::create(
                 $internalUrl,
                 $method,
-                $request->all(),
+                $parsedData,
                 $request->cookies->all(),
                 $request->allFiles(),
-                $request->server()
+                $serverVars,
+                $rawContent
             );
 
             // Set client IP dan headers pada subrequest
             $internalRequest->server->set('REMOTE_ADDR', $clientIp);
             $internalRequest->attributes->set('proxy_client_ip', $clientIp);
+            $internalRequest->attributes->set('proxy_signature_verified', true);
 
             foreach ($headers as $key => $value) {
                 $internalRequest->headers->set($key, $value);
-            }
-
-            // Teruskan raw body jika request mutating
-            if (in_array($method, ['POST', 'PUT', 'PATCH']) && ! empty($request->getContent())) {
-                $internalRequest = $internalRequest->duplicate(
-                    null, null, null, null, null, null, $request->getContent()
-                );
             }
 
             $response = app()->handle($internalRequest);

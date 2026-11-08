@@ -15,6 +15,11 @@ class ValidateProxySignatureV2
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // Jika request internal telah diverifikasi upstream oleh ApiProxyController
+        if ($request->attributes->get('proxy_signature_verified') === true) {
+            return $next($request);
+        }
+
         $verification = ProxySignatureV2::verify($request);
 
         if (! $verification['valid']) {

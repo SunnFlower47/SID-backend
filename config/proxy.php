@@ -37,6 +37,9 @@ return [
 
     'nonce_ttl' => (int) env('PROXY_NONCE_TTL', 120),
 
+    // Driver cache untuk anti-replay nonce (wajib atomik, default: database atau redis)
+    'cache_store' => env('PROXY_CACHE_STORE', env('CACHE_STORE', 'database')),
+
     /*
     |--------------------------------------------------------------------------
     | Rate Limiting Data Personal Warga
@@ -47,9 +50,29 @@ return [
     |
     */
 
-    'rate_limit_ip_max' => (int) env('PROXY_RATE_LIMIT_IP_MAX', 5),
+    'rate_limit_ip_max' => (int) env('PROXY_RATE_LIMIT_IP_MAX', 30),
     'rate_limit_ip_decay' => (int) env('PROXY_RATE_LIMIT_IP_DECAY', 60),
 
     'rate_limit_nik_max' => (int) env('PROXY_RATE_LIMIT_NIK_MAX', 10),
     'rate_limit_nik_decay' => (int) env('PROXY_RATE_LIMIT_NIK_DECAY', 3600),
+
+    // Konfigurasi granular per endpoint personal
+    'rate_limits' => [
+        'search-penduduk' => [
+            'ip_max' => (int) env('RATE_LIMIT_SEARCH_PENDUDUK_IP_MAX', 15),
+            'nik_max' => (int) env('RATE_LIMIT_SEARCH_PENDUDUK_NIK_MAX', 10),
+        ],
+        'bantuan-sosial/check' => [
+            'ip_max' => (int) env('RATE_LIMIT_BANSOS_CHECK_IP_MAX', 15),
+            'nik_max' => (int) env('RATE_LIMIT_BANSOS_CHECK_NIK_MAX', 10),
+        ],
+        'surat-status' => [
+            'ip_max' => (int) env('RATE_LIMIT_SURAT_STATUS_IP_MAX', 30),
+            'nik_max' => (int) env('RATE_LIMIT_SURAT_STATUS_NIK_MAX', 10),
+        ],
+        'surat-history' => [
+            'ip_max' => (int) env('RATE_LIMIT_SURAT_HISTORY_IP_MAX', 15),
+            'nik_max' => (int) env('RATE_LIMIT_SURAT_HISTORY_NIK_MAX', 10),
+        ],
+    ],
 ];

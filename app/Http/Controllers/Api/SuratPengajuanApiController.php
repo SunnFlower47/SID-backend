@@ -88,6 +88,20 @@ class SuratPengajuanApiController extends Controller
             return response()->json(['success' => false, 'message' => 'Validasi gagal', 'errors' => $validator->errors()], 422);
         }
 
+        // Validasi keberadaan tipe surat di database
+        $suratTypeInput = $request->input('surat_type');
+        $validType = SuratType::where('id', $suratTypeInput)
+            ->orWhere('template_code', $suratTypeInput)
+            ->orWhere('nama', $suratTypeInput)
+            ->exists();
+
+        if (! $validType) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tipe surat tidak valid atau tidak terdaftar di sistem.',
+            ], 422);
+        }
+
         $penduduk = null;
         $nikPengaju = null;
         $namaPengaju = null;

@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Security;
 
-use App\Http\Middleware\CaptchaVerificationMiddleware;
+use App\Models\Penduduk;
+use App\Models\SuratType;
 use App\Services\Security\ProxySignatureV2;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class ProxySignatureV2Test extends TestCase
@@ -34,6 +37,9 @@ class ProxySignatureV2Test extends TestCase
         Config::set('proxy.default_key_id', $this->testKeyId);
         Config::set('proxy.tolerance_seconds', 60);
         Config::set('proxy.nonce_ttl', 120);
+        Config::set('proxy.cache_store', 'array'); // Menggunakan in-memory cache store untuk pengujian
+        Config::set('proxy.rate_limit_ip_max', 30);
+        Config::set('proxy.rate_limit_nik_max', 10);
     }
 
     /**
@@ -70,6 +76,8 @@ class ProxySignatureV2Test extends TestCase
         $signature = ProxySignatureV2::calculateSignature($canonicalString, $secretKey);
 
         return [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
             'HTTP_X_KEY_ID' => $keyId,
             'HTTP_X_TIMESTAMP' => (string) $timestamp,
             'HTTP_X_NONCE' => $nonce,
@@ -91,7 +99,6 @@ class ProxySignatureV2Test extends TestCase
         $this->assertIsArray($vectorData);
         $this->assertSame('CIBATU-PROXY-V2', $vectorData['version']);
 
-        $keyId = $vectorData['test_key_id'];
         $secretKey = $vectorData['test_secret_key'];
         $timestamp = (string) $vectorData['timestamp'];
         $nonce = $vectorData['nonce'];
@@ -103,15 +110,12 @@ class ProxySignatureV2Test extends TestCase
             $query = $case['request']['query'];
             $body = $case['request']['body'];
 
-            // Verifikasi Canonical Query
             $canonicalQuery = ProxySignatureV2::buildCanonicalQuery($query);
             $this->assertSame($case['canonical']['canonical_query'], $canonicalQuery, "Mismatch canonical query in {$case['case_id']}");
 
-            // Verifikasi Hash Body
             $bodySha256 = ProxySignatureV2::hashBody($body);
             $this->assertSame($case['canonical']['body_sha256'], $bodySha256, "Mismatch body SHA256 in {$case['case_id']}");
 
-            // Verifikasi Canonical String
             $canonicalString = ProxySignatureV2::buildCanonicalString(
                 $method,
                 $path,
@@ -123,7 +127,6 @@ class ProxySignatureV2Test extends TestCase
             );
             $this->assertSame($case['canonical']['canonical_string'], $canonicalString, "Mismatch canonical string in {$case['case_id']}");
 
-            // Verifikasi Signature Hex
             $signature = ProxySignatureV2::calculateSignature($canonicalString, $secretKey);
             $this->assertSame($case['expected_headers']['X-Signature'], $signature, "Mismatch signature in {$case['case_id']}");
         }
@@ -202,13 +205,11 @@ class ProxySignatureV2Test extends TestCase
      */
     public function test_rejects_expired_timestamp(): void
     {
-        // 65 detik lalu
         $pastTime = time() - 65;
         $headersPast = $this->generateHeaders('GET', '/api/proxy/v1/berita', [], '', $pastTime);
         $responsePast = $this->call('GET', '/api/proxy/v1/berita', [], [], [], $headersPast);
         $responsePast->assertStatus(401);
 
-        // 65 detik ke depan (jam server drift ke depan)
         $futureTime = time() + 65;
         $headersFuture = $this->generateHeaders('GET', '/api/proxy/v1/berita', [], '', $futureTime);
         $responseFuture = $this->call('GET', '/api/proxy/v1/berita', [], [], [], $headersFuture);
@@ -225,11 +226,9 @@ class ProxySignatureV2Test extends TestCase
 
         $headers = $this->generateHeaders('GET', '/api/proxy/v1/berita', [], '', $now, $fixedNonce);
 
-        // Permintaan pertama: harus lolos autentikasi proxy (bukan 401)
         $response1 = $this->call('GET', '/api/proxy/v1/berita', [], [], [], $headers);
         $this->assertNotEquals(401, $response1->getStatusCode(), 'Permintaan pertama seharusnya tidak 401');
 
-        // Permintaan kedua dengan nonce yang sama: WAJIB 401
         $response2 = $this->call('GET', '/api/proxy/v1/berita', [], [], [], $headers);
         $response2->assertStatus(401);
         $response2->assertJson(['message' => 'Unauthorized']);
@@ -243,7 +242,6 @@ class ProxySignatureV2Test extends TestCase
         $signedQuery = ['page' => '1', 'sort' => 'terbaru'];
         $headers = $this->generateHeaders('GET', '/api/proxy/v1/berita', $signedQuery);
 
-        // Penyerang mengubah query string dari page=1 menjadi page=999
         $tamperedQuery = ['page' => '999', 'sort' => 'terbaru'];
         $response = $this->call('GET', '/api/proxy/v1/berita', $tamperedQuery, [], [], $headers);
         $response->assertStatus(401);
@@ -257,7 +255,6 @@ class ProxySignatureV2Test extends TestCase
         $originalBody = json_encode(['test' => 'data_asli']);
         $headers = $this->generateHeaders('POST', '/api/proxy/v1/surat-types', [], $originalBody);
 
-        // Penyerang memodifikasi body di perjalanan
         $tamperedBody = json_encode(['test' => 'data_palsu']);
         $response = $this->call(
             'POST',
@@ -276,12 +273,10 @@ class ProxySignatureV2Test extends TestCase
      */
     public function test_supports_dual_active_keys_rotation(): void
     {
-        // Request menggunakan kunci primer
         $headers1 = $this->generateHeaders('GET', '/api/proxy/v1/berita', [], '', null, null, '203.0.113.50', $this->testKeyId, $this->testSecretKey);
         $response1 = $this->call('GET', '/api/proxy/v1/berita', [], [], [], $headers1);
         $this->assertNotEquals(401, $response1->getStatusCode());
 
-        // Request menggunakan kunci sekunder
         $headers2 = $this->generateHeaders('GET', '/api/proxy/v1/berita', [], '', null, null, '203.0.113.50', $this->secondaryKeyId, $this->secondarySecretKey);
         $response2 = $this->call('GET', '/api/proxy/v1/berita', [], [], [], $headers2);
         $this->assertNotEquals(401, $response2->getStatusCode());
@@ -325,31 +320,33 @@ class ProxySignatureV2Test extends TestCase
     }
 
     /**
-     * 12. Rate Limit Data Personal: Throttling per IP (5/menit)
+     * 12. Rate Limit Personal Data: Throttling via jalur proxy dengan X-Client-Ip terverifikasi
      */
-    public function test_throttles_personal_data_per_ip(): void
+    public function test_throttles_personal_data_per_ip_via_proxy(): void
     {
-        $clientIp = '198.51.100.77';
+        $clientIp = '198.51.100.88';
+        Config::set('proxy.rate_limits.surat-status.ip_max', 5);
 
-        // Lakukan 5 request yang lolos throttling (meski validasi body captcha/nik gagal 422)
+        // 5 request awal melalui gateway proxy dengan signature valid
         for ($i = 1; $i <= 5; $i++) {
-            $response = $this->withServerVariables(['REMOTE_ADDR' => $clientIp])
-                ->postJson('/api/v1/surat-status', [
-                    'nik' => '3201123456780001',
-                    'nomor_surat' => '470/01/2026',
-                    'recaptcha_token' => 'dummy',
-                ]);
-            // Pastikan bukan 429
-            $this->assertNotEquals(429, $response->getStatusCode(), "Request {$i} tidak boleh di-throttle");
-        }
-
-        // Request ke-6 harus di-throttle (HTTP 429)
-        $responseBlocked = $this->withServerVariables(['REMOTE_ADDR' => $clientIp])
-            ->postJson('/api/v1/surat-status', [
+            $body = json_encode([
                 'nik' => '3201123456780001',
                 'nomor_surat' => '470/01/2026',
                 'recaptcha_token' => 'dummy',
             ]);
+            $headers = $this->generateHeaders('POST', '/api/proxy/v1/surat-status', [], $body, null, null, $clientIp);
+            $response = $this->call('POST', '/api/proxy/v1/surat-status', [], [], [], $headers, $body);
+            $this->assertNotEquals(429, $response->getStatusCode(), "Request proxy ke-{$i} tidak boleh di-throttle");
+        }
+
+        // Request ke-6 dari client IP yang sama harus di-throttle 429
+        $bodyBlocked = json_encode([
+            'nik' => '3201123456780001',
+            'nomor_surat' => '470/01/2026',
+            'recaptcha_token' => 'dummy',
+        ]);
+        $headersBlocked = $this->generateHeaders('POST', '/api/proxy/v1/surat-status', [], $bodyBlocked, null, null, $clientIp);
+        $responseBlocked = $this->call('POST', '/api/proxy/v1/surat-status', [], [], [], $headersBlocked, $bodyBlocked);
 
         $responseBlocked->assertStatus(429);
         $responseBlocked->assertJson(['success' => false]);
@@ -361,28 +358,29 @@ class ProxySignatureV2Test extends TestCase
     public function test_throttles_personal_data_per_nik(): void
     {
         $targetNik = '3201123456789999';
+        Config::set('proxy.rate_limit_nik_max', 10);
 
         for ($i = 1; $i <= 10; $i++) {
-            // Gunakan IP yang berbeda tiap request agar tidak kena rate limit IP (5/menit)
             $uniqueIp = "198.51.100.{$i}";
-
-            $response = $this->withServerVariables(['REMOTE_ADDR' => $uniqueIp])
-                ->postJson('/api/v1/surat-status', [
-                    'nik' => $targetNik,
-                    'nomor_surat' => '470/01/2026',
-                    'recaptcha_token' => 'dummy',
-                ]);
+            $body = json_encode([
+                'nik' => $targetNik,
+                'nomor_surat' => '470/01/2026',
+                'recaptcha_token' => 'dummy',
+            ]);
+            $headers = $this->generateHeaders('POST', '/api/proxy/v1/surat-status', [], $body, null, null, $uniqueIp);
+            $response = $this->call('POST', '/api/proxy/v1/surat-status', [], [], [], $headers, $body);
 
             $this->assertNotEquals(429, $response->getStatusCode(), "Request NIK ke-{$i} tidak boleh di-throttle");
         }
 
         // Request ke-11 dengan NIK yang sama harus di-throttle (HTTP 429)
-        $responseBlocked = $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.99'])
-            ->postJson('/api/v1/surat-status', [
-                'nik' => $targetNik,
-                'nomor_surat' => '470/01/2026',
-                'recaptcha_token' => 'dummy',
-            ]);
+        $body11 = json_encode([
+            'nik' => $targetNik,
+            'nomor_surat' => '470/01/2026',
+            'recaptcha_token' => 'dummy',
+        ]);
+        $headers11 = $this->generateHeaders('POST', '/api/proxy/v1/surat-status', [], $body11, null, null, '198.51.100.99');
+        $responseBlocked = $this->call('POST', '/api/proxy/v1/surat-status', [], [], [], $headers11, $body11);
 
         $responseBlocked->assertStatus(429);
         $responseBlocked->assertJson([
@@ -396,14 +394,13 @@ class ProxySignatureV2Test extends TestCase
      */
     public function test_uniform_error_message_on_personal_data_not_found(): void
     {
-        // Bypass captcha middleware for this specific unit verification
-        $this->withoutMiddleware(CaptchaVerificationMiddleware::class);
-
-        // Surat Status: NIK yang tidak terdaftar
-        $response = $this->postJson('/api/v1/surat-status', [
+        // Surat Status via proxy
+        $bodyStatus = json_encode([
             'nik' => '3201999999999999',
             'nomor_surat' => '470/999/2026',
         ]);
+        $headersStatus = $this->generateHeaders('POST', '/api/proxy/v1/surat-status', [], $bodyStatus);
+        $response = $this->call('POST', '/api/proxy/v1/surat-status', [], [], [], $headersStatus, $bodyStatus);
 
         $response->assertStatus(404);
         $response->assertJson([
@@ -411,16 +408,331 @@ class ProxySignatureV2Test extends TestCase
             'message' => 'Data tidak ditemukan atau tidak sesuai.',
         ]);
 
-        // Bansos Check: NIK yang tidak terdaftar
-        $responseBansos = $this->postJson('/api/v1/bantuan-sosial/check', [
+        // Bansos Check via proxy
+        $bodyBansos = json_encode([
             'nik' => '3201999999999999',
             'tanggal_lahir' => '1990-01-01',
         ]);
+        $headersBansos = $this->generateHeaders('POST', '/api/proxy/v1/bantuan-sosial/check', [], $bodyBansos);
+        $responseBansos = $this->call('POST', '/api/proxy/v1/bantuan-sosial/check', [], [], [], $headersBansos, $bodyBansos);
 
         $responseBansos->assertStatus(404);
         $responseBansos->assertJson([
             'success' => false,
             'message' => 'Data tidak ditemukan atau tanggal lahir tidak sesuai.',
         ]);
+    }
+
+    /**
+     * 15. Keamanan Akses Langsung: SEMUA rute /api/v1 data personal menolak akses tanpa signature V2
+     *     (Dites dengan header Accept: application/json maupun tanpa header Accept - WAJIB 401 dan BUKAN 302)
+     */
+    public function test_all_personal_routes_reject_direct_access_without_signature(): void
+    {
+        $personalRoutes = [
+            '/api/v1/search-penduduk',
+            '/api/v1/bantuan-sosial/check',
+            '/api/v1/surat-pengajuan',
+            '/api/v1/surat-status',
+            '/api/v1/surat-history',
+            '/api/v1/pengaduan/submit',
+        ];
+
+        foreach ($personalRoutes as $uri) {
+            // A. Panggilan langsung DENGAN Accept: application/json tanpa signature
+            $resWithAccept = $this->postJson($uri, [
+                'nik' => '3201123456789012',
+                'nomor_surat' => '470/01/2026',
+            ]);
+            $resWithAccept->assertStatus(401);
+            $resWithAccept->assertJson(['message' => 'Unauthorized']);
+
+            // B. Panggilan langsung TANPA Accept header (bukti nyata eliminasi anomali 302)
+            $resWithoutAccept = $this->call('POST', $uri, [
+                'nik' => '3201123456789012',
+                'nomor_surat' => '470/01/2026',
+            ], [], [], [
+                'CONTENT_TYPE' => 'application/json',
+            ]);
+            $this->assertSame(401, $resWithoutAccept->getStatusCode(), "Route {$uri} tanpa signature dan tanpa Accept header wajib mengembalikan 401 (bukan 302)");
+            $resWithoutAccept->assertJson(['message' => 'Unauthorized']);
+        }
+    }
+
+    /**
+     * 16. Bukti CAPTCHA: Wajib token untuk endpoint personal (tanpa token = 403, invalid = 403, valid = lolos)
+     */
+    public function test_captcha_verification_flow_on_personal_endpoints(): void
+    {
+        Config::set('services.recaptcha.enabled', true);
+
+        // 1. Tanpa Token: Wajib Ditolak 403 dengan kode RECAPTCHA_REQUIRED
+        $bodyNoToken = json_encode([
+            'nik' => '3201123456789012',
+            'nomor_surat' => '470/01/2026',
+        ]);
+        $headersNoToken = $this->generateHeaders('POST', '/api/proxy/v1/surat-status', [], $bodyNoToken);
+        $resNoToken = $this->call('POST', '/api/proxy/v1/surat-status', [], [], [], $headersNoToken, $bodyNoToken);
+        $resNoToken->assertStatus(403);
+        $resNoToken->assertJson([
+            'success' => false,
+            'error' => 'RECAPTCHA_REQUIRED',
+        ]);
+
+        // 2. Token Palsu / Invalid: Wajib Ditolak 403 dengan kode RECAPTCHA_FAILED
+        Http::fake([
+            'https://www.google.com/recaptcha/api/siteverify*' => function ($request) {
+                $data = $request->data();
+                if (($data['response'] ?? '') === 'valid-token-trusted-score') {
+                    return Http::response([
+                        'success' => true,
+                        'score' => 0.9,
+                        'action' => 'api_request',
+                    ], 200);
+                }
+
+                return Http::response([
+                    'success' => false,
+                    'error-codes' => ['invalid-input-response'],
+                ], 200);
+            },
+        ]);
+
+        $bodyInvalidToken = json_encode([
+            'nik' => '3201123456789012',
+            'nomor_surat' => '470/01/2026',
+            'recaptcha_token' => 'invalid-token-12345',
+        ]);
+        $headersInvalidToken = $this->generateHeaders('POST', '/api/proxy/v1/surat-status', [], $bodyInvalidToken);
+        $resInvalidToken = $this->call('POST', '/api/proxy/v1/surat-status', [], [], [], $headersInvalidToken, $bodyInvalidToken);
+        $resInvalidToken->assertStatus(403);
+        $resInvalidToken->assertJson([
+            'success' => false,
+            'error' => 'RECAPTCHA_FAILED',
+        ]);
+
+        // 3. Token Valid: Lolos CAPTCHA Middleware (Mencapai logic controller)
+        $bodyValidToken = json_encode([
+            'nik' => '3201123456789012',
+            'nomor_surat' => '470/01/2026',
+            'recaptcha_token' => 'valid-token-trusted-score',
+        ]);
+        $headersValidToken = $this->generateHeaders('POST', '/api/proxy/v1/surat-status', [], $bodyValidToken);
+        $resValidToken = $this->call('POST', '/api/proxy/v1/surat-status', [], [], [], $headersValidToken, $bodyValidToken);
+
+        // Lolos CAPTCHA: Status bukan 403 (menghasilkan 404 karena data dummy tidak ada di DB)
+        $this->assertNotEquals(403, $resValidToken->getStatusCode());
+        $this->assertSame(404, $resValidToken->getStatusCode());
+    }
+
+    /**
+     * 17. Bukti Anti-IDOR pada POST /surat-pengajuan: Server memvalidasi kesesuaian penduduk_id dengan NIK & Tanggal Lahir
+     */
+    public function test_surat_pengajuan_prevents_idor_on_penduduk_id(): void
+    {
+        // Buat penduduk A dan penduduk B
+        $pendudukA = Penduduk::factory()->create([
+            'nik' => '3205010101900001',
+            'tanggal_lahir' => '1990-01-01',
+            'nama' => 'Warga Asli A',
+        ]);
+
+        $pendudukB = Penduduk::factory()->create([
+            'nik' => '3205010101900002',
+            'tanggal_lahir' => '1992-02-02',
+            'nama' => 'Warga Korban B',
+        ]);
+
+        $suratType = SuratType::create([
+            'id' => 'surat-ket-usaha',
+            'nama' => 'Surat Keterangan Usaha',
+            'kode' => 'SKU',
+            'is_active' => true,
+        ]);
+
+        // Upaya IDOR: Penyerang mengirim penduduk_id milik Korban B, namun mengisi NIK milik Warga A
+        $idorPayload = [
+            'penduduk_id' => $pendudukB->id, // Milik korban B
+            'nik' => $pendudukA->nik,        // Milik warga A
+            'tanggal_lahir' => $pendudukA->tanggal_lahir,
+            'surat_type' => $suratType->id,
+            'nama_surat' => $suratType->nama,
+            'keperluan' => 'Pengajuan Izin Usaha',
+            'tanggal_surat' => date('Y-m-d'),
+        ];
+
+        $rawBody = json_encode($idorPayload);
+        $headers = $this->generateHeaders('POST', '/api/proxy/v1/surat-pengajuan', [], $rawBody);
+        $response = $this->call('POST', '/api/proxy/v1/surat-pengajuan', [], [], [], $headers, $rawBody);
+
+        // Server WAJIB menolak IDOR dengan 403 Forbidden
+        $response->assertStatus(403);
+        $response->assertJson([
+            'success' => false,
+            'message' => 'Verifikasi identitas gagal. Data NIK atau Tanggal Lahir tidak sesuai dengan database kami.',
+        ]);
+
+        // Upaya Tipe Surat Tidak Valid: Wajib 422
+        $invalidTypePayload = [
+            'penduduk_id' => $pendudukA->id,
+            'nik' => $pendudukA->nik,
+            'tanggal_lahir' => $pendudukA->tanggal_lahir,
+            'surat_type' => 'tipe-surat-palsu-999',
+            'nama_surat' => 'Surat Palsu',
+            'keperluan' => 'Pengajuan Palsu',
+            'tanggal_surat' => date('Y-m-d'),
+        ];
+        $rawInvalid = json_encode($invalidTypePayload);
+        $headersInvalid = $this->generateHeaders('POST', '/api/proxy/v1/surat-pengajuan', [], $rawInvalid);
+        $resInvalidType = $this->call('POST', '/api/proxy/v1/surat-pengajuan', [], [], [], $headersInvalid, $rawInvalid);
+        $resInvalidType->assertStatus(422);
+        $resInvalidType->assertJson(['success' => false]);
+    }
+
+    /**
+     * 18. Bukti Atomisitas Nonce: Dua permintaan bersamaan dengan nonce sama hanya 1 yang lolos
+     */
+    public function test_nonce_atomicity_and_concurrency(): void
+    {
+        $nonce = 'concurrent-atomic-nonce-base64url-999';
+        $now = time();
+
+        $headers = $this->generateHeaders('GET', '/api/proxy/v1/berita', [], '', $now, $nonce);
+
+        // Simulasi request 1 masuk
+        $request1 = Request::create('/api/proxy/v1/berita', 'GET', [], [], [], [
+            'HTTP_X_KEY_ID' => $headers['HTTP_X_KEY_ID'],
+            'HTTP_X_TIMESTAMP' => $headers['HTTP_X_TIMESTAMP'],
+            'HTTP_X_NONCE' => $nonce,
+            'HTTP_X_CLIENT_IP' => $headers['HTTP_X_CLIENT_IP'],
+            'HTTP_X_CONTENT_SHA256' => $headers['HTTP_X_CONTENT_SHA256'],
+            'HTTP_X_SIGNATURE' => $headers['HTTP_X_SIGNATURE'],
+        ]);
+
+        // Simulasi request 2 bersamaan masuk dengan nonce sama
+        $request2 = Request::create('/api/proxy/v1/berita', 'GET', [], [], [], [
+            'HTTP_X_KEY_ID' => $headers['HTTP_X_KEY_ID'],
+            'HTTP_X_TIMESTAMP' => $headers['HTTP_X_TIMESTAMP'],
+            'HTTP_X_NONCE' => $nonce,
+            'HTTP_X_CLIENT_IP' => $headers['HTTP_X_CLIENT_IP'],
+            'HTTP_X_CONTENT_SHA256' => $headers['HTTP_X_CONTENT_SHA256'],
+            'HTTP_X_SIGNATURE' => $headers['HTTP_X_SIGNATURE'],
+        ]);
+
+        $res1 = ProxySignatureV2::verify($request1, [$this->testKeyId => $this->testSecretKey], $now);
+        $res2 = ProxySignatureV2::verify($request2, [$this->testKeyId => $this->testSecretKey], $now);
+
+        // Hanya 1 yang lolos atomisitas, permintaan kedua ditolak NONCE_REPLAY_DETECTED
+        $this->assertTrue($res1['valid'], 'Permintaan pertama harus lolos verifikasi atomik');
+        $this->assertFalse($res2['valid'], 'Permintaan kedua dengan nonce identik wajib ditolak');
+        $this->assertSame('NONCE_REPLAY_DETECTED', $res2['reason']);
+    }
+
+    /**
+     * 19. Bukti Verifikasi Hash Multipart: Byte mentah yang dikirim sama persis dengan yang di-hash (termasuk file > 1MB)
+     */
+    public function test_multipart_byte_hash_verification_matches_raw_bytes_including_large_file(): void
+    {
+        // A. Multipart Kecil (< 50 KB)
+        $boundarySmall = '----WebKitFormBoundarySmallTest123';
+        $fileContentSmall = 'Ini adalah konten dokumen pengajuan PDF simulasi kecil.';
+        $multipartSmall = "--{$boundarySmall}\r\n"
+            ."Content-Disposition: form-data; name=\"keperluan\"\r\n\r\n"
+            ."Pengajuan Surat Usaha\r\n"
+            ."--{$boundarySmall}\r\n"
+            ."Content-Disposition: form-data; name=\"file_lampiran\"; filename=\"surat.pdf\"\r\n"
+            ."Content-Type: application/pdf\r\n\r\n"
+            ."{$fileContentSmall}\r\n"
+            ."--{$boundarySmall}--\r\n";
+
+        $smallHash = hash('sha256', $multipartSmall);
+        $headersSmall = $this->generateHeaders('POST', '/api/proxy/v1/surat-pengajuan', [], $multipartSmall);
+        $headersSmall['CONTENT_TYPE'] = "multipart/form-data; boundary={$boundarySmall}";
+
+        // Verifikasi langsung service: Hash raw bytes wajib identik
+        $requestSmall = Request::create(
+            '/api/proxy/v1/surat-pengajuan',
+            'POST',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => "multipart/form-data; boundary={$boundarySmall}",
+                'HTTP_X_KEY_ID' => $headersSmall['HTTP_X_KEY_ID'],
+                'HTTP_X_TIMESTAMP' => $headersSmall['HTTP_X_TIMESTAMP'],
+                'HTTP_X_NONCE' => $headersSmall['HTTP_X_NONCE'],
+                'HTTP_X_CLIENT_IP' => $headersSmall['HTTP_X_CLIENT_IP'],
+                'HTTP_X_CONTENT_SHA256' => $headersSmall['HTTP_X_CONTENT_SHA256'],
+                'HTTP_X_SIGNATURE' => $headersSmall['HTTP_X_SIGNATURE'],
+            ],
+            $multipartSmall
+        );
+
+        $verifySmall = ProxySignatureV2::verify($requestSmall, [$this->testKeyId => $this->testSecretKey]);
+        $this->assertTrue($verifySmall['valid'], 'Multipart kecil dengan hash byte mentah valid harus lolos verifikasi');
+
+        // B. Multipart Besar (> 1 MB, e.g. 1.2 MB data)
+        $boundaryLarge = '----WebKitFormBoundaryLargeTest456';
+        $largePayloadData = str_repeat('ABCDEFGH12345678', 75000); // 16 bytes * 75000 = 1.2 MB
+        $multipartLarge = "--{$boundaryLarge}\r\n"
+            ."Content-Disposition: form-data; name=\"keterangan\"\r\n\r\n"
+            ."Lampiran berukuran 1.2MB\r\n"
+            ."--{$boundaryLarge}\r\n"
+            ."Content-Disposition: form-data; name=\"dokumen\"; filename=\"lampiran_besar.pdf\"\r\n"
+            ."Content-Type: application/pdf\r\n\r\n"
+            ."{$largePayloadData}\r\n"
+            ."--{$boundaryLarge}--\r\n";
+
+        $largeBytesCount = strlen($multipartLarge);
+        $this->assertGreaterThan(1024 * 1024, $largeBytesCount, 'Ukuran payload wajib melebihi 1 MB');
+
+        $largeHash = hash('sha256', $multipartLarge);
+        $headersLarge = $this->generateHeaders('POST', '/api/proxy/v1/surat-pengajuan', [], $multipartLarge);
+        $headersLarge['CONTENT_TYPE'] = "multipart/form-data; boundary={$boundaryLarge}";
+
+        $requestLarge = Request::create(
+            '/api/proxy/v1/surat-pengajuan',
+            'POST',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => "multipart/form-data; boundary={$boundaryLarge}",
+                'HTTP_X_KEY_ID' => $headersLarge['HTTP_X_KEY_ID'],
+                'HTTP_X_TIMESTAMP' => $headersLarge['HTTP_X_TIMESTAMP'],
+                'HTTP_X_NONCE' => $headersLarge['HTTP_X_NONCE'],
+                'HTTP_X_CLIENT_IP' => $headersLarge['HTTP_X_CLIENT_IP'],
+                'HTTP_X_CONTENT_SHA256' => $headersLarge['HTTP_X_CONTENT_SHA256'],
+                'HTTP_X_SIGNATURE' => $headersLarge['HTTP_X_SIGNATURE'],
+            ],
+            $multipartLarge
+        );
+
+        $verifyLarge = ProxySignatureV2::verify($requestLarge, [$this->testKeyId => $this->testSecretKey]);
+        $this->assertTrue($verifyLarge['valid'], 'Multipart > 1MB dengan byte mentah utuh harus lolos verifikasi');
+
+        // C. Bukti Tampering Multipart: Ubah 1 byte di payload multipart -> Wajib Ditolak
+        $tamperedLarge = substr_replace($multipartLarge, 'Z', 500, 1);
+        $requestTampered = Request::create(
+            '/api/proxy/v1/surat-pengajuan',
+            'POST',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => "multipart/form-data; boundary={$boundaryLarge}",
+                'HTTP_X_KEY_ID' => $headersLarge['HTTP_X_KEY_ID'],
+                'HTTP_X_TIMESTAMP' => $headersLarge['HTTP_X_TIMESTAMP'],
+                'HTTP_X_NONCE' => bin2hex(random_bytes(12)),
+                'HTTP_X_CLIENT_IP' => $headersLarge['HTTP_X_CLIENT_IP'],
+                'HTTP_X_CONTENT_SHA256' => $headersLarge['HTTP_X_CONTENT_SHA256'], // Hash lama dari byte asli
+                'HTTP_X_SIGNATURE' => $headersLarge['HTTP_X_SIGNATURE'],
+            ],
+            $tamperedLarge // Byte telah dimanipulasi
+        );
+
+        $verifyTampered = ProxySignatureV2::verify($requestTampered, [$this->testKeyId => $this->testSecretKey]);
+        $this->assertFalse($verifyTampered['valid'], 'Perubahan 1 byte pada multipart wajib ditolak oleh verifikasi hash body');
+        $this->assertSame('BODY_HASH_MISMATCH', $verifyTampered['reason']);
     }
 }

@@ -130,34 +130,34 @@ Route::prefix('v1')->group(function () {
 
     Route::get('/surat-types', [SuratPengajuanApiController::class, 'index'])->middleware(['throttle:100,1']);
 
-    // Search Penduduk (Verifikasi NIK + Tanggal Lahir) - Dilindungi CAPTCHA & Throttle Ketat
-    Route::post('/search-penduduk', [SuratPengajuanApiController::class, 'checkNik'])->middleware(['throttle.personal', 'captcha']);
+    // Search Penduduk (Verifikasi NIK + Tanggal Lahir) - Wajib Signature V2, CAPTCHA & Throttle Ketat
+    Route::post('/search-penduduk', [SuratPengajuanApiController::class, 'checkNik'])->middleware(['proxy.signature.v2', 'throttle.personal', 'captcha']);
 
     // Admin Notifications (for header) — H3 FIX: tambah middleware auth
     Route::get('/contact-messages/notifications', [ContactMessageController::class, 'notifications'])->middleware(['throttle:100,1', 'auth']);
 
     // ========================================
-    // FORM SUBMISSIONS (Private API)
+    // FORM SUBMISSIONS & DATA PERSONAL (Wajib Signature V2)
     // ========================================
 
     // Contact Form
-    Route::post('/contact/submit', [ContactController::class, 'submit'])->middleware(['throttle:100,1', 'captcha:v2']);
+    Route::post('/contact/submit', [ContactController::class, 'submit'])->middleware(['proxy.signature.v2', 'throttle:100,1', 'captcha:v2']);
 
     // Testimoni Form
-    Route::post('/testimoni', [TestimoniController::class, 'store'])->middleware(['throttle:100,1', 'captcha:v2']);
+    Route::post('/testimoni', [TestimoniController::class, 'store'])->middleware(['proxy.signature.v2', 'throttle:100,1', 'captcha:v2']);
 
     // Pengaduan Form
-    Route::get('/pengaduan', [PengaduanController::class, 'index'])->middleware(['throttle:300,1']);
-    Route::post('/pengaduan/submit', [PengaduanController::class, 'submit'])->middleware(['throttle:100,1', 'captcha:v2']);
+    Route::get('/pengaduan', [PengaduanController::class, 'index'])->middleware(['proxy.signature.v2', 'throttle:300,1']);
+    Route::post('/pengaduan/submit', [PengaduanController::class, 'submit'])->middleware(['proxy.signature.v2', 'throttle:100,1', 'captcha:v2']);
 
     // Surat Pengajuan Forms
-    Route::post('/surat-pengajuan', [SuratPengajuanApiController::class, 'store'])->middleware(['throttle:100,1', 'captcha:v2']);
-    Route::post('/surat-status', [SuratPengajuanApiController::class, 'checkStatus'])->middleware(['throttle.personal', 'captcha']);
-    Route::post('/surat-history', [SuratPengajuanApiController::class, 'getHistory'])->middleware(['throttle.personal', 'captcha']);
-    Route::post('/chat', [AiController::class, 'chat'])->middleware(['throttle:300,1']);
+    Route::post('/surat-pengajuan', [SuratPengajuanApiController::class, 'store'])->middleware(['proxy.signature.v2', 'throttle:100,1', 'captcha:v2']);
+    Route::post('/surat-status', [SuratPengajuanApiController::class, 'checkStatus'])->middleware(['proxy.signature.v2', 'throttle.personal', 'captcha']);
+    Route::post('/surat-history', [SuratPengajuanApiController::class, 'getHistory'])->middleware(['proxy.signature.v2', 'throttle.personal', 'captcha']);
+    Route::post('/chat', [AiController::class, 'chat'])->middleware(['proxy.signature.v2', 'throttle:300,1']);
 
-    // Bantuan Sosial Check (Dilindungi CAPTCHA & Throttle Ketat)
-    Route::post('/bantuan-sosial/check', [BantuanSosialController::class, 'checkByNik'])->middleware(['throttle.personal', 'captcha']);
+    // Bantuan Sosial Check (Dilindungi Signature V2, CAPTCHA & Throttle Ketat)
+    Route::post('/bantuan-sosial/check', [BantuanSosialController::class, 'checkByNik'])->middleware(['proxy.signature.v2', 'throttle.personal', 'captcha']);
 
     // CSRF Token (Hanya untuk Web Desa Resmi)
     Route::get('/csrf-token', function () {
