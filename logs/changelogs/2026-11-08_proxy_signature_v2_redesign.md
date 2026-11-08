@@ -1,4 +1,4 @@
-﻿# Changelog: 2026-11-08 â€” Proxy Signature V2 Redesign (Laravel Backend)
+# Changelog: 2026-11-08 â€” Proxy Signature V2 Redesign (Laravel Backend)
 
 ## [17:50] security â€” Implementasi Protokol Proxy Signature V2 & Fail-Closed Gateway
 
@@ -185,3 +185,18 @@
 - Dampak/risiko: Rendah. Menutup celah pengaksesan NIK oleh pengguna internal non-otoritas di modul Sekretariat.
 - Rollback: git revert <commit_hash>
 - Tindakan manual: Tidak ada.
+
+
+## [00:54] fix(security) -- Rekonsiliasi Diskriminasi Token reCAPTCHA v2/v3 & Fleksibilitas Driver Mock di Lingkungan Lokal
+- Ringkasan: Memperbaiki bug diskriminasi token di VerifyRecaptcha.php di mana input body 'recaptcha_token' (yang dikirim oleh interceptor Axios v3 di frontend Next.js) dicuri dan dipaksa dievaluasi sebagai v2Token. Hal ini menyebabkan endpoint generic (seperti /search-penduduk dan /surat-status) salah memverifikasi token v3 menggunakan secret key v2 sehingga Google menolak dengan 'invalid-input-response'. Memisahkan ekstraksi v2 (hanya dari header X-Recaptcha-Token atau input g-recaptcha-response) dan v3 (header X-Recaptcha-V3-Token atau fallback body). Memperbarui RecaptchaHelper driver 'mock' di environment 'local' agar menerima token dari browser localhost saat pengujian manual (tetap menolak jika diawali 'mock-invalid' atau kosong, serta tetap fail-closed dengan RuntimeException di staging/production).
+- File:
+  - app/Http/Middleware/VerifyRecaptcha.php
+  - app/Helpers/RecaptchaHelper.php
+  - tests/Feature/Security/RecaptchaMockDriverTest.php
+  - tests/Feature/Security/VerifyRecaptchaDiscriminationTest.php
+  - logs/changelogs/2026-11-08_proxy_signature_v2_redesign.md
+- Commit: 5d2fa1a
+- Test: php artisan test (142 passed, 531 assertions)
+- Dampak/risiko: Sangat rendah. Mengembalikan kelancaran verifikasi identitas (Step 2) dan pengajuan surat pada frontend portal warga.
+- Rollback: git revert 5d2fa1a
+- Tindakan manual: Di lingkungan dev lokal, user dapat memilih mematikan verifikasi dengan menyetel RECAPTCHA_ENABLED=false di .env (rekomendasi resmi per config/services.php) atau membiarkannya aktif dengan RECAPTCHA_DRIVER=mock yang kini otomatis mendukung pengujian browser di localhost.
