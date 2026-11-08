@@ -50,3 +50,14 @@
 - Dampak/risiko: Nol risiko. Seluruh kelas yang dihapus terbukti tidak lagi digunakan pada rute aktif maupun arsitektur sistem.
 - Rollback: git revert <commit_hash>
 - Tindakan manual: Tidak ada.
+
+## [02:04] docs(api) -- Pembersihan Bagian Admin REST API pada docs/API.md
+- Ringkasan: Menghapus seluruh dokumentasi endpoint Admin REST API eksternal yang telah ditiadakan dari docs/API.md berdasarkan judul bagiannya (Authentication, Mutasi API V3.0, Penduduk API, Kartu Keluarga API, Contact Message Management Admin Only, Search API, dan Webhooks). Seluruh dokumentasi spesifikasi Proxy Gateway V2 (CIBATU-PROXY-V2) dan Public API portal web warga tetap dipertahankan utuh.
+- File:
+  - docs/API.md
+  - docs/changelogs/2026-11-09_repo_cleanup.md
+- Commit: 
+- Test: php artisan test (142 passed, 531 assertions), npm run build (1.81s)
+- Dampak/risiko: Tidak ada. Dokumentasi API kini mencerminkan rute aktif yang sebenarnya.
+- Rollback: git revert <commit_hash>
+- Tindakan manual: Tidak ada.
