@@ -165,7 +165,7 @@
   - .env.example
   - tests/Feature/Security/ProxySignatureV2Test.php
   - logs/changelogs/2026-11-08_proxy_signature_v2_redesign.md
-- Commit: PENDING_COMMIT
+- Commit: c9c92e8
 - Test: php artisan test tests/Feature/Security/ProxySignatureV2Test.php (26 passed, 170 assertions)
 - Dampak/risiko: Rendah. Menghilangkan celah rahasia hardcode dan menjamin integritas HMAC rate limiter NIK.
 - Rollback: git revert <commit_hash>
