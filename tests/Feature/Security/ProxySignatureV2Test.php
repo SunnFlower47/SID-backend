@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Security;
 
+use App\Http\Middleware\RateLimitPersonalDataMiddleware;
 use App\Models\Penduduk;
 use App\Models\SuratPengajuan;
 use App\Models\SuratType;
@@ -1045,5 +1046,49 @@ class ProxySignatureV2Test extends TestCase
         $rawSuccessKey = 'personal_data_nik_success:'.$dummyNik;
         $this->assertSame(0, RateLimiter::attempts($rawFailedKey), 'Kunci cache tidak boleh memuat NIK mentah');
         $this->assertSame(0, RateLimiter::attempts($rawSuccessKey), 'Kunci cache tidak boleh memuat NIK mentah');
+    }
+
+    public function test_rate_limit_nik_fails_with_runtime_exception_when_keys_missing_or_too_short(): void
+    {
+        $dummyNik = '3201010101900002';
+        $middleware = new RateLimitPersonalDataMiddleware;
+        $dummyRequest = Request::create('/api/v1/search-penduduk', 'POST', ['nik' => $dummyNik]);
+
+        // Kasus A: proxy.rate_limit_nik_secret dan app.key keduanya kosong
+        Config::set('proxy.rate_limit_nik_secret', null);
+        Config::set('app.key', null);
+
+        try {
+            $middleware->handle($dummyRequest, fn () => response()->json(['ok' => true]));
+            $this->fail('Harus gagal dengan RuntimeException ketika app.key dan secret kosong');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('kurang dari 32 karakter', $e->getMessage());
+        }
+
+        // Kasus B: proxy.rate_limit_nik_secret diisi tapi kurang dari 32 karakter (< 32 bytes)
+        Config::set('proxy.rate_limit_nik_secret', 'short-secret');
+        Config::set('app.key', 'base64:'.base64_encode(random_bytes(32)));
+
+        try {
+            $middleware->handle($dummyRequest, fn () => response()->json(['ok' => true]));
+            $this->fail('Harus gagal dengan RuntimeException ketika secret kustom < 32 karakter');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('PROXY_RATE_LIMIT_NIK_SECRET', $e->getMessage());
+        }
+
+        // Kasus C: Pengujian via HTTP Pipeline menghasilkan HTTP 500 generik saat secret lemah
+        $headers = $this->generateHeaders(
+            'POST',
+            '/api/proxy/v1/search-penduduk',
+            [],
+            json_encode(['nik' => $dummyNik, 'tanggal_lahir' => '1990-01-01', 'recaptcha_token' => 'mock-token'])
+        );
+
+        $response = $this->postJson('/api/proxy/v1/search-penduduk', [
+            'nik' => $dummyNik,
+            'tanggal_lahir' => '1990-01-01',
+            'recaptcha_token' => 'mock-token',
+        ], $headers);
+        $response->assertStatus(500);
     }
 }

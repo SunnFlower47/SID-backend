@@ -4,15 +4,17 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class SuratType extends Model
 {
     use HasFactory, LogsActivity;
 
     protected $primaryKey = 'id';
+
     public $incrementing = false;
+
     protected $keyType = 'string';
 
     protected $fillable = [
@@ -28,14 +30,16 @@ class SuratType extends Model
         'icon',
         'color',
         'is_active',
-        'form_json'
+        'is_public',
+        'form_json',
     ];
 
     protected $casts = [
         'has_template' => 'boolean',
         'has_multi_template' => 'boolean',
         'is_active' => 'boolean',
-        'form_json' => 'array'
+        'is_public' => 'boolean',
+        'form_json' => 'array',
     ];
 
     /**
@@ -44,7 +48,7 @@ class SuratType extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['id', 'nama', 'persyaratan', 'has_template', 'template_code', 'is_active'])
+            ->logOnly(['id', 'nama', 'persyaratan', 'has_template', 'template_code', 'is_active', 'is_public'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }

@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Tenant\Sekretariat;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant\Sekretariat\KaderPemberdayaan;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class KaderPemberdayaanController extends Controller
@@ -18,9 +18,9 @@ class KaderPemberdayaanController extends Controller
         $query = KaderPemberdayaan::query()->orderBy('created_at', 'desc');
 
         if ($request->has('search') && $request->search != '') {
-            $query->where('nama', 'like', '%' . $request->search . '%')
-                  ->orWhere('bidang', 'like', '%' . $request->search . '%')
-                  ->orWhere('nik', 'like', '%' . $request->search . '%');
+            $query->where('nama', 'like', '%'.$request->search.'%')
+                ->orWhere('bidang', 'like', '%'.$request->search.'%')
+                ->orWhere('nik', 'like', '%'.$request->search.'%');
         }
 
         if ($request->has('status') && $request->status != '') {
@@ -40,8 +40,8 @@ class KaderPemberdayaanController extends Controller
         Gate::authorize('kader_pemberdayaan.create');
 
         return Inertia::render('Tenant/Sekretariat/KaderPemberdayaan/Form', [
-            'kader' => new KaderPemberdayaan(),
-            'is_edit' => false
+            'kader' => new KaderPemberdayaan,
+            'is_edit' => false,
         ]);
     }
 
@@ -89,7 +89,7 @@ class KaderPemberdayaanController extends Controller
 
         return Inertia::render('Tenant/Sekretariat/KaderPemberdayaan/Form', [
             'kader' => $kaderPemberdayaan,
-            'is_edit' => true
+            'is_edit' => true,
         ]);
     }
 
@@ -135,6 +135,8 @@ class KaderPemberdayaanController extends Controller
      */
     public function checkNik(Request $request)
     {
+        Gate::authorize('kader_pemberdayaan.view');
+
         $nik = $request->query('nik');
         $ignoreId = $request->query('ignore_id');
 
