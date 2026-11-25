@@ -44,4 +44,18 @@
 - Rollback: `git revert <commit_hash> && composer install`
 - Tindakan manual: Jalankan `composer install --no-dev --optimize-autoloader` di produksi.
 
+## [21:13] chore(deps) -- Langkah 4: Upgrade maatwebsite/excel (3.1.68 -> 3.1.70) & phpoffice/phpspreadsheet (1.30.4 -> 1.30.9) pada jalur 3.1/1.x
+- Ringkasan: Memperbarui `maatwebsite/excel` (`3.1.68 -> 3.1.70`) dan `phpoffice/phpspreadsheet` (`1.30.4 -> 1.30.9`) pada jalur minor/patch tanpa lompatan versi mayor ke Excel 4 / PhpSpreadsheet 2+. Menaikkan batas minimum di `composer.json` (`"maatwebsite/excel": "^3.1.70"` dan `"phpoffice/phpspreadsheet": "^1.30.9"`). Pembaruan ini menutup 1 advisory high pada `maatwebsite/excel` dan 8 advisory pada `phpoffice/phpspreadsheet` sehingga `composer audit` menjadi bersih (0 advisory tersisa). Menambahkan `ExcelImportExportTest` untuk menguji ekspor Penduduk, Kartu Keluarga, Bantuan Sosial, serta impor Bantuan Sosial dan Penduduk dari berkas `.xlsx` dummy buatan sendiri.
+- File:
+  - composer.json
+  - composer.lock
+  - tests/Feature/ExcelImportExportTest.php
+  - docs/changelogs/2026-11-25_composer_deps_upgrade.md
+- Commit: 
+- Test: `php artisan test` (144 passed, 3 skipped pada SeaweedFsIntegrationTest karena container SeaweedFS offline; 555 assertions), `./vendor/bin/pint --dirty --test` (passed), `composer audit` (No security vulnerability advisories found - 0 tersisa).
+- Dampak/risiko: Rendah. Tidak ada perubahan API atau breaking change karena tetap di jalur 3.1/1.x.
+- Rollback: `git revert <commit_hash> && composer install`
+- Tindakan manual: Jalankan `composer install --no-dev --optimize-autoloader` di produksi.
+
+
 
