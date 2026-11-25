@@ -32,3 +32,16 @@
 - Rollback: `git revert <commit_hash> && composer install`
 - Tindakan manual: Jalankan `composer install --no-dev --optimize-autoloader` di produksi.
 
+## [21:10] chore(deps) -- Langkah 3: Upgrade guzzlehttp/guzzle (7.10.0 -> 7.17.0), symfony/filesystem (v8.1.0 -> v8.1.12), & symfony/yaml (v8.1.0 -> v8.1.12)
+- Ringkasan: Menaikkan batas minimum `guzzlehttp/guzzle` di `composer.json` dari `^7.10` menjadi `^7.15.2` dan memperbarui `guzzlehttp/guzzle` (`7.10.0 -> 7.17.0`), `symfony/filesystem` (`v8.1.0 -> v8.1.12`), serta `symfony/yaml` (`v8.1.0 -> v8.1.12`) tanpa lompatan versi mayor. Seluruh 9 advisory Guzzle, 1 advisory `symfony/filesystem`, dan 2 advisory `symfony/yaml` kini tertutup (bersamaan dengan `guzzlehttp/psr7`, `league/commonmark`, `league/flysystem`, dan paket `symfony/*` lain yang telah diperbarui pada Langkah 1).
+- File:
+  - composer.json
+  - composer.lock
+  - docs/changelogs/2026-11-25_composer_deps_upgrade.md
+- Commit: 
+- Test: `php artisan test` (140 passed, 3 skipped pada SeaweedFsIntegrationTest karena container SeaweedFS offline; 536 assertions), `./vendor/bin/pint --dirty --test` (passed), `composer audit` (tersisa 9 advisories pada 2 paket: maatwebsite/excel 1, phpoffice/phpspreadsheet 8).
+- Dampak/risiko: Rendah (minor/patch upgrade tanpa perubahan mayor Guzzle 8).
+- Rollback: `git revert <commit_hash> && composer install`
+- Tindakan manual: Jalankan `composer install --no-dev --optimize-autoloader` di produksi.
+
+
