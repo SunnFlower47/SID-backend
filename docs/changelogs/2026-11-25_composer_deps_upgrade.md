@@ -18,3 +18,17 @@
 - Dampak/risiko: Rendah (minor/patch upgrade pada jalur Laravel 12.x).
 - Rollback: `git revert <commit_hash> && composer install`
 - Tindakan manual: Jalankan `composer install --no-dev --optimize-autoloader` saat deploy ke server.
+
+## [21:08] chore(deps) -- Langkah 2: Upgrade dompdf/dompdf (v3.1.5 -> v3.1.6) & Feature Test PDF QR
+- Ringkasan: Memperbarui `dompdf/dompdf` dari `v3.1.5` ke `v3.1.6` untuk menutup seluruh 6 advisory keamanan DomPDF (SVG data-URI LFI, bitmap DoS, font-face oracle, chroot bypass). Menambahkan constraint eksplisit `"dompdf/dompdf": "^3.1.6"` pada `composer.json` agar tidak dapat turun versi. Menambahkan `PdfGenerationTest` yang memverifikasi pembuatan PDF surat dummy dengan QR code (`SuratPengajuanService` + DomPDF) menghasilkan berkas PDF valid (`%PDF-`, `%%EOF`) yang tidak kosong.
+- File:
+  - composer.json
+  - composer.lock
+  - tests/Feature/PdfGenerationTest.php
+  - docs/changelogs/2026-11-25_composer_deps_upgrade.md
+- Commit: 
+- Test: `php artisan test` (140 passed, 3 skipped pada SeaweedFsIntegrationTest karena container SeaweedFS offline; 536 assertions), `./vendor/bin/pint --dirty --test` (passed), `composer audit` (tersisa 21 advisories pada 5 paket: guzzlehttp/guzzle 9, maatwebsite/excel 1, phpoffice/phpspreadsheet 8, symfony/filesystem 1, symfony/yaml 2).
+- Dampak/risiko: Rendah. Seluruh 6 advisory `dompdf/dompdf` kini tertutup.
+- Rollback: `git revert <commit_hash> && composer install`
+- Tindakan manual: Jalankan `composer install --no-dev --optimize-autoloader` di produksi.
+
