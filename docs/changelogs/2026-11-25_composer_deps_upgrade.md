@@ -51,11 +51,27 @@
   - composer.lock
   - tests/Feature/ExcelImportExportTest.php
   - docs/changelogs/2026-11-25_composer_deps_upgrade.md
-- Commit: 
+- Commit: d68f274
 - Test: `php artisan test` (144 passed, 3 skipped pada SeaweedFsIntegrationTest karena container SeaweedFS offline; 555 assertions), `./vendor/bin/pint --dirty --test` (passed), `composer audit` (No security vulnerability advisories found - 0 tersisa).
 - Dampak/risiko: Rendah. Tidak ada perubahan API atau breaking change karena tetap di jalur 3.1/1.x.
-- Rollback: `git revert <commit_hash> && composer install`
+- Rollback: `git revert d68f274 && composer install`
 - Tindakan manual: Jalankan `composer install --no-dev --optimize-autoloader` di produksi.
+
+## [21:16] chore(deps) -- Langkah 5: Hapus Laravel Sanctum (v4.3.1 -> removed)
+- Ringkasan: Menghapus paket `laravel/sanctum` melalui `composer remove laravel/sanctum` setelah disetujui pemilik proyek. Menghapus trait `HasApiTokens` dari `app/Models/User.php`, menghapus rute `sanctum/csrf-cookie` dari `config/cors.php`, serta menambahkan migrasi baru `2026_11_25_211500_drop_personal_access_tokens_table.php` untuk menghapus tabel `personal_access_tokens` pada `up()` dan membuat ulang tabel yang identik pada `down()` (tanpa mengubah migrasi lama). Memverifikasi 0 referensi aktif tersisa melalui grep ke `app/`, `bootstrap/`, `config/`, `routes/`, `tests/`, dan `resources/`.
+- File:
+  - composer.json
+  - composer.lock
+  - app/Models/User.php
+  - config/cors.php
+  - database/migrations/2026_11_25_211500_drop_personal_access_tokens_table.php
+  - docs/changelogs/2026-11-25_composer_deps_upgrade.md
+- Commit: 
+- Test: `php artisan test` (144 passed, 3 skipped pada SeaweedFsIntegrationTest; 555 assertions), `./vendor/bin/pint --dirty --test` (passed), `composer audit` (No security vulnerability advisories found - 0 tersisa).
+- Dampak/risiko: Rendah. Aplikasi web internal menggunakan sesi `web` dan API menggunakan Proxy V2 HMAC; tidak ada endpoint atau guard `auth:sanctum` yang digunakan.
+- Rollback: `php artisan migrate:rollback --step=1 && git revert <commit_hash> && composer install`
+- Tindakan manual: Jalankan `composer install --no-dev --optimize-autoloader && php artisan migrate` di produksi.
+
 
 
 
