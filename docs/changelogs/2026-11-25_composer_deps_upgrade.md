@@ -66,11 +66,22 @@
   - config/cors.php
   - database/migrations/2026_11_25_211500_drop_personal_access_tokens_table.php
   - docs/changelogs/2026-11-25_composer_deps_upgrade.md
-- Commit: 
+- Commit: 2c2d965
 - Test: `php artisan test` (144 passed, 3 skipped pada SeaweedFsIntegrationTest; 555 assertions), `./vendor/bin/pint --dirty --test` (passed), `composer audit` (No security vulnerability advisories found - 0 tersisa).
 - Dampak/risiko: Rendah. Aplikasi web internal menggunakan sesi `web` dan API menggunakan Proxy V2 HMAC; tidak ada endpoint atau guard `auth:sanctum` yang digunakan.
-- Rollback: `php artisan migrate:rollback --step=1 && git revert <commit_hash> && composer install`
+- Rollback: `php artisan migrate:rollback --step=1 && git revert 2c2d965 && composer install`
 - Tindakan manual: Jalankan `composer install --no-dev --optimize-autoloader && php artisan migrate` di produksi.
+
+## [21:25] chore(deps) -- Langkah 6: Audit Akhir, `npm run build`, dan Verifikasi Container `Dockerfile.prod`
+- Ringkasan: Menjalankan audit akhir `composer audit` (0 advisory tersisa), `composer outdated --direct` (hanya pembaruan rutin non-advisory dan jalur mayor terisolasi), `npm run build` (5299 modul sukses), serta membangun image produksi `docker build -f Dockerfile.prod -t desa-cibatu-prod .` dan menguji jalannya container hingga halaman `/up` (HTTP 200) dan `/login` (HTTP 200 OK, komponen Inertia `Auth/Login`) terbuka. Mencatat temuan operasional bahwa `Dockerfile.prod` masih menyetel `FRANKENPHP_CONFIG="worker ./public/index.php"` padahal `public/index.php` belum memakai worker loop/Octane (container sukses berjalan saat `FRANKENPHP_CONFIG=" "` dioverride pada runtime).
+- File:
+  - docs/changelogs/2026-11-25_composer_deps_upgrade.md
+- Commit: 
+- Test: `composer audit` (0 advisories), `npm run build` (sukses), `docker build -f Dockerfile.prod -t desa-cibatu-prod .` (sukses), `GET /up` (HTTP 200), `GET /login` (HTTP 200 OK, Inertia `Auth/Login`).
+- Dampak/risiko: Tidak ada perubahan kode aplikasi. Waspadai konfigurasi `FRANKENPHP_CONFIG` saat deploy container produksi.
+- Rollback: Tidak ada perubahan kode; cukup hapus image `docker rmi desa-cibatu-prod`.
+- Tindakan manual: Evaluasi penghapusan atau penyesuaian `ENV FRANKENPHP_CONFIG` di `Dockerfile.prod` (atau integrasi Laravel Octane) sebelum deploy produksi via Docker.
+
 
 
 
