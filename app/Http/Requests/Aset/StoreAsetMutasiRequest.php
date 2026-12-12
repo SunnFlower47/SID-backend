@@ -15,14 +15,14 @@ class StoreAsetMutasiRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tahun'      => ['required', 'integer', 'min:1945', 'max:2100'],
-            'semester'   => ['required', 'in:1,2'],
-            'tanggal'    => ['required', 'date'],
-            'jenis'      => ['required', 'in:tambah,kurang'],
-            'kwantitas'     => ['required', 'numeric', 'min:0.01'],
-            'nilai'         => ['required', 'numeric', 'min:0'],
-            'keterangan'    => ['nullable', 'string', 'max:255'],
-            'kondisi'       => ['nullable', 'in:baik,rusak_ringan,rusak_berat'],
+            'tahun' => ['required', 'integer', 'min:1945', 'max:2100'],
+            'semester' => ['required', 'in:1,2'],
+            'tanggal' => ['required', 'date'],
+            'jenis' => ['required', 'in:tambah,kurang'],
+            'kwantitas' => ['required', 'numeric', 'min:0.01'],
+            'nilai' => ['required', 'numeric', 'min:0'],
+            'keterangan' => ['nullable', 'string', 'max:255'],
+            'kondisi' => ['nullable', 'in:baik,rusak_ringan,rusak_berat'],
             'alasan_kurang' => ['nullable', 'required_if:jenis,kurang', 'in:rusak,dijual,disumbangkan,lainnya'],
         ];
     }
@@ -30,12 +30,12 @@ class StoreAsetMutasiRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'tahun'     => 'tahun',
-            'semester'  => 'semester',
-            'tanggal'   => 'tanggal transaksi',
-            'jenis'     => 'jenis mutasi',
+            'tahun' => 'tahun',
+            'semester' => 'semester',
+            'tanggal' => 'tanggal transaksi',
+            'jenis' => 'jenis mutasi',
             'kwantitas' => 'kwantitas',
-            'nilai'     => 'nilai',
+            'nilai' => 'nilai',
         ];
     }
 
@@ -46,11 +46,15 @@ class StoreAsetMutasiRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
-            if ($this->jenis !== 'kurang') return;
+            if ($this->jenis !== 'kurang') {
+                return;
+            }
 
             /** @var AsetInventaris $inventaris */
             $inventaris = $this->route('inventaris');
-            if (!$inventaris) return;
+            if (! $inventaris) {
+                return;
+            }
 
             $inventaris->load('mutasis');
 

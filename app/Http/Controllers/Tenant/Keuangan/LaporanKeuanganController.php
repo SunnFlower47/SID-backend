@@ -24,7 +24,7 @@ class LaporanKeuanganController extends Controller
      */
     public function index(Request $request)
     {
-        $tahun     = $request->get('tahun', date('Y'));
+        $tahun = $request->get('tahun', date('Y'));
         $tahunList = Apbdes::select('tahun')->distinct()->orderBy('tahun', 'desc')->pluck('tahun');
 
         // Summary per bidang untuk preview
@@ -40,16 +40,16 @@ class LaporanKeuanganController extends Controller
             ->orderBy('jenis')
             ->get();
 
-        $totalAnggaran  = Apbdes::where('tahun', $tahun)->sum('anggaran');
+        $totalAnggaran = Apbdes::where('tahun', $tahun)->sum('anggaran');
         $totalRealisasi = Apbdes::where('tahun', $tahun)->sum('realisasi');
 
         return Inertia::render('Tenant/Keuangan/Laporan/Index', [
-            'tahunList'      => $tahunList,
-            'tahun'          => (int) $tahun,
-            'summary'        => $summary,
-            'totalAnggaran'  => $totalAnggaran,
+            'tahunList' => $tahunList,
+            'tahun' => (int) $tahun,
+            'summary' => $summary,
+            'totalAnggaran' => $totalAnggaran,
             'totalRealisasi' => $totalRealisasi,
-            'persen'         => $totalAnggaran > 0 ? round(($totalRealisasi / $totalAnggaran) * 100, 1) : 0,
+            'persen' => $totalAnggaran > 0 ? round(($totalRealisasi / $totalAnggaran) * 100, 1) : 0,
         ]);
     }
 
@@ -72,13 +72,13 @@ class LaporanKeuanganController extends Controller
         // Group by Bidang → Jenis → records
         $grouped = $apbdes->groupBy('bidang');
 
-        $desaInfo   = DesaSetting::getDesaInfo();
+        $desaInfo = DesaSetting::getDesaInfo();
         $kepalaInfo = DesaSetting::getKepalaDesaInfo();
-        $logos      = DesaSetting::getLogos();
+        $logos = DesaSetting::getLogos();
 
-        $totalAnggaran  = $apbdes->sum('anggaran');
+        $totalAnggaran = $apbdes->sum('anggaran');
         $totalRealisasi = $apbdes->sum('realisasi');
-        $totalSisa      = $apbdes->sum('sisa_anggaran');
+        $totalSisa = $apbdes->sum('sisa_anggaran');
 
         $data = compact(
             'apbdes', 'grouped', 'tahun', 'jenis',
@@ -92,7 +92,8 @@ class LaporanKeuanganController extends Controller
             ->setOption('isRemoteEnabled', true)
             ->setOption('dpi', 150);
 
-        $filename = "Laporan-Realisasi-APBDes-{$tahun}" . ($jenis ? "-{$jenis}" : '') . ".pdf";
+        $filename = "Laporan-Realisasi-APBDes-{$tahun}".($jenis ? "-{$jenis}" : '').'.pdf';
+
         return $pdf->download($filename);
     }
 
@@ -101,7 +102,7 @@ class LaporanKeuanganController extends Controller
      */
     public function pdfBukuKas(Request $request)
     {
-        $tahun    = $request->get('tahun', date('Y'));
+        $tahun = $request->get('tahun', date('Y'));
         $apbdesId = $request->get('apbdes_id');
 
         $query = HistoriPengeluaran::with('apbdes')
@@ -112,10 +113,10 @@ class LaporanKeuanganController extends Controller
             $query->where('apbdes_id', $apbdesId);
         }
 
-        $histori    = $query->get();
-        $desaInfo   = DesaSetting::getDesaInfo();
+        $histori = $query->get();
+        $desaInfo = DesaSetting::getDesaInfo();
         $kepalaInfo = DesaSetting::getKepalaDesaInfo();
-        $logos      = DesaSetting::getLogos();
+        $logos = DesaSetting::getLogos();
 
         $apbdes = $apbdesId ? Apbdes::find($apbdesId) : null;
 
@@ -124,7 +125,8 @@ class LaporanKeuanganController extends Controller
             ->setOption('defaultFont', 'sans-serif')
             ->setOption('dpi', 150);
 
-        $filename = "Buku-Kas-APBDes-{$tahun}" . ($apbdesId ? "-rek{$apbdesId}" : '') . ".pdf";
+        $filename = "Buku-Kas-APBDes-{$tahun}".($apbdesId ? "-rek{$apbdesId}" : '').'.pdf';
+
         return $pdf->download($filename);
     }
 
@@ -133,7 +135,7 @@ class LaporanKeuanganController extends Controller
      */
     public function pdfProyek(Request $request)
     {
-        $tahun  = $request->get('tahun', date('Y'));
+        $tahun = $request->get('tahun', date('Y'));
         $status = $request->get('status', '');
 
         $proyek = ProyekDesa::with('apbdes')
@@ -143,7 +145,7 @@ class LaporanKeuanganController extends Controller
             ->orderBy('nama_proyek')
             ->get();
 
-        $desaInfo   = DesaSetting::getDesaInfo();
+        $desaInfo = DesaSetting::getDesaInfo();
         $kepalaInfo = DesaSetting::getKepalaDesaInfo();
 
         $pdf = Pdf::loadView('pdf.keuangan.laporan-proyek', compact('proyek', 'desaInfo', 'kepalaInfo', 'tahun', 'status'))
@@ -151,17 +153,19 @@ class LaporanKeuanganController extends Controller
             ->setOption('defaultFont', 'sans-serif')
             ->setOption('dpi', 150);
 
-        $filename = "Laporan-Proyek-Desa-{$tahun}" . ($status ? "-{$status}" : '') . ".pdf";
+        $filename = "Laporan-Proyek-Desa-{$tahun}".($status ? "-{$status}" : '').'.pdf';
+
         return $pdf->download($filename);
     }
+
     /**
      * Generate PDF: Surat Permintaan Pembayaran (SPP)
      */
     public function pdfSpp($id)
     {
         $pengeluaran = HistoriPengeluaran::with('apbdes')->findOrFail($id);
-        $desaInfo    = DesaSetting::getDesaInfo();
-        $kepalaInfo  = DesaSetting::getKepalaDesaInfo();
+        $desaInfo = DesaSetting::getDesaInfo();
+        $kepalaInfo = DesaSetting::getKepalaDesaInfo();
 
         // Calculate total previously disbursed (pencairan s.d lalu)
         $pencairanLalu = HistoriPengeluaran::where('apbdes_id', $pengeluaran->apbdes_id)
@@ -175,7 +179,8 @@ class LaporanKeuanganController extends Controller
             ->setOption('defaultFont', 'sans-serif')
             ->setOption('dpi', 150);
 
-        $filename = "SPP-" . ($pengeluaran->no_bukti ?: $pengeluaran->id) . ".pdf";
+        $filename = 'SPP-'.($pengeluaran->no_bukti ?: $pengeluaran->id).'.pdf';
+
         return $pdf->download($filename);
     }
 
@@ -185,8 +190,8 @@ class LaporanKeuanganController extends Controller
     public function pdfKwitansi($id)
     {
         $pengeluaran = HistoriPengeluaran::with('apbdes')->findOrFail($id);
-        $desaInfo    = DesaSetting::getDesaInfo();
-        $kepalaInfo  = DesaSetting::getKepalaDesaInfo();
+        $desaInfo = DesaSetting::getDesaInfo();
+        $kepalaInfo = DesaSetting::getKepalaDesaInfo();
 
         $data = compact('pengeluaran', 'desaInfo', 'kepalaInfo');
 
@@ -195,7 +200,8 @@ class LaporanKeuanganController extends Controller
             ->setOption('defaultFont', 'sans-serif')
             ->setOption('dpi', 150);
 
-        $filename = "Kwitansi-" . ($pengeluaran->no_bukti ?: $pengeluaran->id) . ".pdf";
+        $filename = 'Kwitansi-'.($pengeluaran->no_bukti ?: $pengeluaran->id).'.pdf';
+
         return $pdf->download($filename);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\DesaSetting;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -50,7 +51,7 @@ class HandleInertiaRequests extends Middleware
                 'v2_site_key' => config('services.recaptcha.v2_site_key'),
                 'v3_site_key' => config('services.recaptcha.v3_site_key'),
             ],
-            'desa_settings' => \App\Models\DesaSetting::getAllAsArray(),
+            'desa_settings' => DesaSetting::getAllAsArray(),
         ]);
     }
 }

@@ -5,13 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Str;
-use Spatie\Activitylog\Traits\LogsActivity;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class Berita extends Model
 {
-    use HasFactory, SoftDeletes, LogsActivity;
+    use HasFactory, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'judul',
@@ -23,13 +23,13 @@ class Berita extends Model
         'status',
         'author_id',
         'published_at',
-        'featured'
+        'featured',
     ];
 
     protected $appends = ['image_url'];
 
     protected $casts = [
-        'published_at' => 'datetime'
+        'published_at' => 'datetime',
     ];
 
     /**
@@ -54,7 +54,7 @@ class Berita extends Model
     public function scopePublished($query)
     {
         return $query->where('status', 'published')
-                    ->where('published_at', '<=', now());
+            ->where('published_at', '<=', now());
     }
 
     /**
@@ -89,24 +89,25 @@ class Berita extends Model
             }
 
             // Cek di disk default
-            if (\Illuminate\Support\Facades\Storage::exists($this->gambar)) {
-                return \Illuminate\Support\Facades\Storage::url($this->gambar);
+            if (Storage::exists($this->gambar)) {
+                return Storage::url($this->gambar);
             }
 
             // Jika tidak ada di default disk, cek di disk s3
             try {
-                if (config('filesystems.disks.s3.key') && \Illuminate\Support\Facades\Storage::disk('s3')->exists($this->gambar)) {
-                    return \Illuminate\Support\Facades\Storage::disk('s3')->url($this->gambar);
+                if (config('filesystems.disks.s3.key') && Storage::disk('s3')->exists($this->gambar)) {
+                    return Storage::disk('s3')->url($this->gambar);
                 }
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+            }
 
             // Jika tidak ada di s3 disk, cek di disk public (local)
-            if (\Illuminate\Support\Facades\Storage::disk('public')->exists($this->gambar)) {
-                return \Illuminate\Support\Facades\Storage::disk('public')->url($this->gambar);
+            if (Storage::disk('public')->exists($this->gambar)) {
+                return Storage::disk('public')->url($this->gambar);
             }
 
             // Fallback default
-            return \Illuminate\Support\Facades\Storage::url($this->gambar);
+            return Storage::url($this->gambar);
         }
 
         return null;
@@ -123,4 +124,3 @@ class Berita extends Model
             ->dontSubmitEmptyLogs();
     }
 }
-

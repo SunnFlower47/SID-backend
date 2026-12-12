@@ -9,12 +9,9 @@ trait ApiResponse
     /**
      * Return a success JSON response.
      *
-     * @param mixed $data
-     * @param string|null $message
-     * @param int $code
-     * @return \Illuminate\Http\JsonResponse
+     * @param  mixed  $data
      */
-    protected function successResponse($data = null, string $message = null, int $code = 200): JsonResponse
+    protected function successResponse($data = null, ?string $message = null, int $code = 200): JsonResponse
     {
         $response = [
             'success' => true,
@@ -33,10 +30,7 @@ trait ApiResponse
     /**
      * Return an error JSON response.
      *
-     * @param string $message
-     * @param int $code
-     * @param mixed $errors
-     * @return \Illuminate\Http\JsonResponse
+     * @param  mixed  $errors
      */
     protected function errorResponse(string $message, int $code = 500, $errors = null): JsonResponse
     {

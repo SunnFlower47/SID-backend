@@ -2,9 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Models\Dusun;
 use App\Models\Rt;
 use App\Models\Rw;
-use App\Models\Dusun;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class RtFactory extends Factory
@@ -17,7 +17,7 @@ class RtFactory extends Factory
             'rw_id' => Rw::factory(),
             'dusun_id' => Dusun::factory(),
             'kode' => str_pad($this->faker->unique()->numberBetween(1, 99), 3, '0', STR_PAD_LEFT),
-            'nama' => 'RT ' . $this->faker->numberBetween(1, 99),
+            'nama' => 'RT '.$this->faker->numberBetween(1, 99),
         ];
     }
 }

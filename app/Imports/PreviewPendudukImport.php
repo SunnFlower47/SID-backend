@@ -2,39 +2,49 @@
 
 namespace App\Imports;
 
+use App\Models\Mutasi;
+use App\Models\Penduduk;
+use App\Models\Rt;
+use App\Models\Rw;
+use App\Services\Kependudukan\ImportService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
-use App\Services\Kependudukan\ImportService;
-use App\Models\Rt;
-use App\Models\Rw;
-use App\Models\Penduduk;
-use App\Models\Mutasi;
 
 class PreviewPendudukImport implements ToCollection, WithChunkReading
 {
     private $importService;
 
     public $validRows = [];
+
     public $conflictRows = [];
+
     public $invalidRows = [];
+
     public $columnErrorCounts = [
         'nik' => 0,
         'nama' => 0,
         'nkk' => 0,
         'wilayah' => 0,
     ];
+
     public $seenNik = [];
 
     public $totalDataRows = 0;
+
     public $validCount = 0;
+
     public $conflictCount = 0;
+
     public $invalidCount = 0;
 
     private $headers = [];
+
     private $headerIndexes = [];
+
     private $isHeaderParsed = false;
+
     private $rowCounter = 1;
 
     public function __construct(ImportService $importService)
@@ -48,13 +58,14 @@ class PreviewPendudukImport implements ToCollection, WithChunkReading
             $this->rowCounter++;
 
             // Handle Header Row
-            if (!$this->isHeaderParsed) {
+            if (! $this->isHeaderParsed) {
                 $rawHeader = $row->toArray();
                 $this->headers = array_map(function ($h) {
                     $text = trim((string) $h);
                     $text = Str::lower($text);
                     $text = preg_replace('/[^a-z0-9\s]/', ' ', $text);
                     $text = preg_replace('/\s+/', ' ', $text);
+
                     return trim($text);
                 }, $rawHeader);
 
@@ -66,6 +77,7 @@ class PreviewPendudukImport implements ToCollection, WithChunkReading
                             }
                         }
                     }
+
                     return false;
                 };
 
@@ -84,6 +96,7 @@ class PreviewPendudukImport implements ToCollection, WithChunkReading
                 }
 
                 $this->isHeaderParsed = true;
+
                 continue; // Skip header row
             }
 
@@ -155,10 +168,10 @@ class PreviewPendudukImport implements ToCollection, WithChunkReading
                         ->exists();
 
                     if ($permanentMutasi) {
-                        $errors['nik'][] = "Terlarang: Penduduk ini sudah berstatus Meninggal/Pindah (Mutasi)";
+                        $errors['nik'][] = 'Terlarang: Penduduk ini sudah berstatus Meninggal/Pindah (Mutasi)';
                         $this->columnErrorCounts['nik']++;
                     } else {
-                        $warnings['nik_info'] = "Review: NIK sudah ada di sistem (Perlu keputusan)";
+                        $warnings['nik_info'] = 'Review: NIK sudah ada di sistem (Perlu keputusan)';
                     }
                 }
             }
@@ -186,12 +199,20 @@ class PreviewPendudukImport implements ToCollection, WithChunkReading
                     $this->conflictCount++;
                     if (count($this->conflictRows) < 150) {
                         $infoParts = [];
-                        if (!empty($warnings['nik_info'])) $infoParts[] = $warnings['nik_info'];
-                        if (!empty($warnings['wilayah_info'])) $infoParts[] = $warnings['wilayah_info'];
-                        if (!empty($warnings['nik'])) $infoParts[] = implode(', ', $warnings['nik']);
-                        if (!empty($warnings['nkk'])) $infoParts[] = implode(', ', $warnings['nkk']);
-                        
-                        if (!empty($infoParts)) {
+                        if (! empty($warnings['nik_info'])) {
+                            $infoParts[] = $warnings['nik_info'];
+                        }
+                        if (! empty($warnings['wilayah_info'])) {
+                            $infoParts[] = $warnings['wilayah_info'];
+                        }
+                        if (! empty($warnings['nik'])) {
+                            $infoParts[] = implode(', ', $warnings['nik']);
+                        }
+                        if (! empty($warnings['nkk'])) {
+                            $infoParts[] = implode(', ', $warnings['nkk']);
+                        }
+
+                        if (! empty($infoParts)) {
                             $preview['info'] = implode(' | ', $infoParts);
                         }
                         $this->conflictRows[] = $preview;
@@ -237,7 +258,7 @@ class PreviewPendudukImport implements ToCollection, WithChunkReading
                 'valid_total' => $this->validCount,
                 'conflict_total' => $this->conflictCount,
                 'invalid_total' => $this->invalidCount,
-            ]
+            ],
         ];
     }
 }

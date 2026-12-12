@@ -2,14 +2,15 @@
 
 namespace App\Imports;
 
+use App\Jobs\SyncPbbMapagbumiJob;
 use App\Models\PajakPbbObjek;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Concerns\ToCollection;
-use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
+use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
-class PajakPbbImport implements ToCollection, WithHeadingRow, WithChunkReading
+class PajakPbbImport implements ToCollection, WithChunkReading, WithHeadingRow
 {
     public function collection(Collection $collection)
     {
@@ -20,23 +21,25 @@ class PajakPbbImport implements ToCollection, WithHeadingRow, WithChunkReading
                 $namaKey = null;
 
                 $rowArray = $row->toArray();
-                
+
                 foreach (array_keys($rowArray) as $key) {
-                    $keyStr = strtolower((string)$key);
-                    if (!$nopKey && (str_contains($keyStr, 'nop') || str_contains($keyStr, 'nomor_objek'))) {
+                    $keyStr = strtolower((string) $key);
+                    if (! $nopKey && (str_contains($keyStr, 'nop') || str_contains($keyStr, 'nomor_objek'))) {
                         $nopKey = $key;
                     }
-                    if (!$namaKey && (str_contains($keyStr, 'nama') || str_contains($keyStr, 'wajib_pajak') || str_contains($keyStr, 'wp'))) {
+                    if (! $namaKey && (str_contains($keyStr, 'nama') || str_contains($keyStr, 'wajib_pajak') || str_contains($keyStr, 'wp'))) {
                         $namaKey = $key;
                     }
                 }
 
                 $nopRaw = $nopKey && isset($rowArray[$nopKey]) ? $rowArray[$nopKey] : '';
-                $nop = preg_replace('/[^0-9]/', '', (string)$nopRaw);
-                $nama = $namaKey && isset($rowArray[$namaKey]) ? trim((string)$rowArray[$namaKey]) : '';
+                $nop = preg_replace('/[^0-9]/', '', (string) $nopRaw);
+                $nama = $namaKey && isset($rowArray[$namaKey]) ? trim((string) $rowArray[$namaKey]) : '';
 
                 // Skip dummy instruction row
-                if (str_contains(strtolower((string)$nopRaw), 'hapus')) continue;
+                if (str_contains(strtolower((string) $nopRaw), 'hapus')) {
+                    continue;
+                }
 
                 // Ensure it has exactly 18 digits (standard NOP)
                 if (empty($nop) || strlen($nop) !== 18) {
@@ -51,10 +54,11 @@ class PajakPbbImport implements ToCollection, WithHeadingRow, WithChunkReading
                 );
 
                 // Auto-sync billing data via Mapagbumi
-                dispatch(new \App\Jobs\SyncPbbMapagbumiJob($objek));
+                dispatch(new SyncPbbMapagbumiJob($objek));
 
             } catch (\Exception $e) {
-                Log::error('Error importing PBB NOP ' . ($nopRaw ?? 'Unknown') . ': ' . $e->getMessage());
+                Log::error('Error importing PBB NOP '.($nopRaw ?? 'Unknown').': '.$e->getMessage());
+
                 continue;
             }
         }

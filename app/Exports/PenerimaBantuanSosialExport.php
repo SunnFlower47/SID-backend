@@ -5,13 +5,14 @@ namespace App\Exports;
 use App\Models\PenerimaBantuanSosial;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class PenerimaBantuanSosialExport implements FromQuery, WithChunkReading, WithHeadings, WithMapping, WithStyles, WithColumnWidths
+class PenerimaBantuanSosialExport implements FromQuery, WithChunkReading, WithColumnWidths, WithHeadings, WithMapping, WithStyles
 {
     protected $filters;
 
@@ -25,8 +26,8 @@ class PenerimaBantuanSosialExport implements FromQuery, WithChunkReading, WithHe
         $query = PenerimaBantuanSosial::with(['penduduk', 'bantuanSosial']);
 
         if (isset($this->filters['program']) && $this->filters['program']) {
-            $query->whereHas('bantuanSosial', function($q) {
-                $q->where('nama_program', 'like', '%' . $this->filters['program'] . '%');
+            $query->whereHas('bantuanSosial', function ($q) {
+                $q->where('nama_program', 'like', '%'.$this->filters['program'].'%');
             });
         }
 
@@ -35,7 +36,7 @@ class PenerimaBantuanSosialExport implements FromQuery, WithChunkReading, WithHe
         }
 
         if (isset($this->filters['dusun']) && $this->filters['dusun']) {
-            $query->whereHas('penduduk.kartuKeluarga', function($q) {
+            $query->whereHas('penduduk.kartuKeluarga', function ($q) {
                 $q->where('dusun_id', $this->filters['dusun']);
             });
         }
@@ -63,7 +64,7 @@ class PenerimaBantuanSosialExport implements FromQuery, WithChunkReading, WithHe
             'Nilai Bantuan',
             'Tanggal Penerimaan',
             'Status',
-            'Keterangan'
+            'Keterangan',
         ];
     }
 
@@ -73,18 +74,18 @@ class PenerimaBantuanSosialExport implements FromQuery, WithChunkReading, WithHe
 
         return [
             $no++,
-            $penerima->penduduk->nik ? "'" . $penerima->penduduk->nik : '-',
+            $penerima->penduduk->nik ? "'".$penerima->penduduk->nik : '-',
             $penerima->penduduk->nama ?? '-',
             $penerima->penduduk->alamat ?? '-',
-            'RT ' . ($penerima->penduduk->rt_label ?? '-') . ' / RW ' . ($penerima->penduduk->rw_label ?? '-'),
+            'RT '.($penerima->penduduk->rt_label ?? '-').' / RW '.($penerima->penduduk->rw_label ?? '-'),
             $penerima->penduduk->dusun_label ?? '-',
             $penerima->bantuanSosial->nama_program ?? '-',
             $penerima->bantuanSosial->jenis_bantuan ?? '-',
             $penerima->nomor_kartu ?? '-',
-            'Rp ' . number_format($penerima->nilai_diterima, 0, ',', '.'),
+            'Rp '.number_format($penerima->nilai_diterima, 0, ',', '.'),
             $penerima->tanggal_penerimaan ? $penerima->tanggal_penerimaan->format('d/m/Y') : '-',
             $penerima->status_penerimaan,
-            $penerima->keterangan ?? '-'
+            $penerima->keterangan ?? '-',
         ];
     }
 
@@ -94,10 +95,10 @@ class PenerimaBantuanSosialExport implements FromQuery, WithChunkReading, WithHe
             1 => [
                 'font' => ['bold' => true],
                 'fill' => [
-                    'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                    'startColor' => ['rgb' => 'E8F5E8']
-                ]
-            ]
+                    'fillType' => Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => 'E8F5E8'],
+                ],
+            ],
         ];
     }
 
@@ -116,7 +117,7 @@ class PenerimaBantuanSosialExport implements FromQuery, WithChunkReading, WithHe
             'J' => 18,
             'K' => 18,
             'L' => 10,
-            'M' => 25
+            'M' => 25,
         ];
     }
 }

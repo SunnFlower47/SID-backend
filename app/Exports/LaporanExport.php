@@ -3,17 +3,20 @@
 namespace App\Exports;
 
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class LaporanExport implements FromCollection, WithHeadings, WithMapping, WithStyles, ShouldAutoSize
+class LaporanExport implements FromCollection, ShouldAutoSize, WithHeadings, WithMapping, WithStyles
 {
     protected $data;
+
     protected $type;
+
     protected $startDate;
+
     protected $endDate;
 
     public function __construct($data, $type, $startDate, $endDate)
@@ -52,7 +55,7 @@ class LaporanExport implements FromCollection, WithHeadings, WithMapping, WithSt
         switch ($this->type) {
             case 'penduduk':
                 return [
-                    "'" . $row->nik,
+                    "'".$row->nik,
                     $row->nama,
                     $row->jenis_kelamin,
                     $row->tempat_lahir,
@@ -64,7 +67,7 @@ class LaporanExport implements FromCollection, WithHeadings, WithMapping, WithSt
                 ];
             case 'kk':
                 return [
-                    "'" . $row->nkk,
+                    "'".$row->nkk,
                     $row->nama_kepala_keluarga,
                     $row->alamat,
                     $row->rt_label,
@@ -94,7 +97,7 @@ class LaporanExport implements FromCollection, WithHeadings, WithMapping, WithSt
             case 'surat':
                 return [
                     $row->nomor_surat,
-                    "'" . $row->nik_pengaju,
+                    "'".$row->nik_pengaju,
                     $row->nama_pengaju,
                     $row->jenis_surat,
                     ucfirst($row->status),

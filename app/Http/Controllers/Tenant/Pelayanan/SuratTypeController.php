@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant\Pelayanan;
 
 use App\Http\Controllers\Controller;
 use App\Models\SuratType;
+use App\Models\SuratTypeTemplate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -22,29 +23,29 @@ class SuratTypeController extends Controller
         $suratTypes = SuratType::orderBy('nama')->get();
 
         // Info storage template
-        $disk   = \Illuminate\Support\Facades\Storage::disk('local');
+        $disk = Storage::disk('local');
         $folder = 'templates/surat';
 
         $filesInStorage = $disk->exists($folder)
-            ? collect($disk->files($folder))->map(fn($f) => basename($f))
+            ? collect($disk->files($folder))->map(fn ($f) => basename($f))
             : collect();
 
         $filesInDb = $suratTypes->whereNotNull('file_template')->pluck('file_template');
-        $orphans   = $filesInStorage->diff($filesInDb);
+        $orphans = $filesInStorage->diff($filesInDb);
 
         $totalSize = $filesInStorage->sum(
-            fn($f) => $disk->exists("{$folder}/{$f}") ? $disk->size("{$folder}/{$f}") : 0
+            fn ($f) => $disk->exists("{$folder}/{$f}") ? $disk->size("{$folder}/{$f}") : 0
         );
 
         $storageInfo = [
-            'total_files'   => $filesInStorage->count(),
-            'active_files'  => $filesInDb->count(),
-            'orphan_files'  => $orphans->count(),
+            'total_files' => $filesInStorage->count(),
+            'active_files' => $filesInDb->count(),
+            'orphan_files' => $orphans->count(),
             'total_size_kb' => round($totalSize / 1024, 1),
         ];
 
         return Inertia::render('Tenant/SuratType/Index', [
-            'suratTypes'  => $suratTypes,
+            'suratTypes' => $suratTypes,
             'storageInfo' => $storageInfo,
         ]);
     }
@@ -52,23 +53,24 @@ class SuratTypeController extends Controller
     public function panduan()
     {
         // Ambil semua surat type yang memiliki form_json ATAU memiliki sub-template
-        $suratTypes = SuratType::with(['templates' => function($q) {
-                $q->whereNotNull('form_json')->where('form_json', '!=', '[]');
-            }])
-            ->where(function($query) {
+        $suratTypes = SuratType::with(['templates' => function ($q) {
+            $q->whereNotNull('form_json')->where('form_json', '!=', '[]');
+        }])
+            ->where(function ($query) {
                 $query->whereNotNull('form_json')->where('form_json', '!=', '[]')
-                      ->orWhere('has_multi_template', true);
+                    ->orWhere('has_multi_template', true);
             })
             ->get();
 
         return Inertia::render('Tenant/SuratType/Panduan', [
-            'suratTypes' => $suratTypes
+            'suratTypes' => $suratTypes,
         ]);
     }
 
     public function create()
     {
         Gate::authorize('settings.view');
+
         return Inertia::render('Tenant/SuratType/Form');
     }
 
@@ -110,8 +112,9 @@ class SuratTypeController extends Controller
     public function edit(SuratType $suratType)
     {
         Gate::authorize('settings.view');
+
         return Inertia::render('Tenant/SuratType/Form', [
-            'suratType' => $suratType
+            'suratType' => $suratType,
         ]);
     }
 
@@ -137,7 +140,7 @@ class SuratTypeController extends Controller
 
         if ($request->hasFile('file_template')) {
             if ($suratType->file_template) {
-                Storage::disk('local')->delete('templates/surat/' . $suratType->file_template);
+                Storage::disk('local')->delete('templates/surat/'.$suratType->file_template);
             }
             $path = $request->file('file_template')->store('templates/surat', 'local');
             $validated['file_template'] = basename($path);
@@ -169,14 +172,14 @@ class SuratTypeController extends Controller
 
         $files = Storage::disk('local')->files('templates/surat');
         $usedFiles = SuratType::whereNotNull('file_template')->pluck('file_template')->toArray();
-        $usedSubFiles = \App\Models\SuratTypeTemplate::whereNotNull('file_template')->pluck('file_template')->toArray();
-        
+        $usedSubFiles = SuratTypeTemplate::whereNotNull('file_template')->pluck('file_template')->toArray();
+
         $allUsed = array_merge($usedFiles, $usedSubFiles);
         $deletedCount = 0;
 
         foreach ($files as $file) {
             $basename = basename($file);
-            if (!in_array($basename, $allUsed)) {
+            if (! in_array($basename, $allUsed)) {
                 Storage::disk('local')->delete($file);
                 $deletedCount++;
             }
@@ -194,20 +197,20 @@ class SuratTypeController extends Controller
     {
         Gate::authorize('settings.view');
 
-        if (!$suratType->file_template) {
+        if (! $suratType->file_template) {
             return response()->json(['error' => 'Jenis surat ini belum memiliki template Word.'], 422);
         }
 
-        $templatePath = Storage::disk('local')->path('templates/surat/' . $suratType->file_template);
+        $templatePath = Storage::disk('local')->path('templates/surat/'.$suratType->file_template);
 
-        if (!file_exists($templatePath)) {
+        if (! file_exists($templatePath)) {
             return response()->json(['error' => 'File template tidak ditemukan di storage.'], 404);
         }
 
         try {
-            $processor  = new TemplateProcessor($templatePath);
-            $variables  = $processor->getVariables(); // ['nama', 'nik', 'alamat', ...]
-            $variables  = array_values(array_unique($variables));
+            $processor = new TemplateProcessor($templatePath);
+            $variables = $processor->getVariables(); // ['nama', 'nik', 'alamat', ...]
+            $variables = array_values(array_unique($variables));
             sort($variables);
 
             // Variabel yang selalu tersedia dari sistem (data penduduk + desa)
@@ -227,26 +230,27 @@ class SuratTypeController extends Controller
             $categorized = array_map(function ($var) use ($systemVars, $formVars) {
                 if (in_array($var, $systemVars)) {
                     $category = 'system';
-                    $label    = 'Sistem (otomatis)';
+                    $label = 'Sistem (otomatis)';
                 } elseif (in_array($var, $formVars)) {
                     $category = 'form';
-                    $label    = 'Form custom';
+                    $label = 'Form custom';
                 } else {
                     $category = 'unknown';
-                    $label    = 'Tidak dikenali';
+                    $label = 'Tidak dikenali';
                 }
+
                 return ['name' => $var, 'category' => $category, 'label' => $label];
             }, $variables);
 
             return response()->json([
-                'file'        => $suratType->file_template,
-                'total'       => count($variables),
-                'variables'   => $categorized,
-                'form_vars'   => $formVars,
+                'file' => $suratType->file_template,
+                'total' => count($variables),
+                'variables' => $categorized,
+                'form_vars' => $formVars,
                 'system_vars' => $systemVars,
             ]);
         } catch (\Exception $e) {
-            return response()->json(['error' => 'Gagal membaca template: ' . $e->getMessage()], 500);
+            return response()->json(['error' => 'Gagal membaca template: '.$e->getMessage()], 500);
         }
     }
 
@@ -277,13 +281,13 @@ class SuratTypeController extends Controller
         }
 
         $validated = $request->validate([
-            'kode'          => 'required|string|max:20',
-            'nama'          => 'required|string|max:150',
-            'deskripsi'     => 'nullable|string',
+            'kode' => 'required|string|max:20',
+            'nama' => 'required|string|max:150',
+            'deskripsi' => 'nullable|string',
             'file_template' => 'nullable|file|mimes:docx|max:5120',
-            'form_json'     => 'nullable|array',
-            'urutan'        => 'nullable|integer',
-            'is_active'     => 'nullable|boolean',
+            'form_json' => 'nullable|array',
+            'urutan' => 'nullable|integer',
+            'is_active' => 'nullable|boolean',
             'gender_filter' => 'nullable|in:all,L,P',
         ]);
 
@@ -293,11 +297,11 @@ class SuratTypeController extends Controller
         }
 
         $validated['surat_type_id'] = $suratType->id;
-        $validated['is_active']     = $validated['is_active'] ?? true;
+        $validated['is_active'] = $validated['is_active'] ?? true;
         $validated['gender_filter'] = $validated['gender_filter'] ?? 'all';
-        $validated['urutan']        = $validated['urutan'] ?? 0;
+        $validated['urutan'] = $validated['urutan'] ?? 0;
 
-        $template = \App\Models\SuratTypeTemplate::create($validated);
+        $template = SuratTypeTemplate::create($validated);
 
         return response()->json($template, 201);
     }
@@ -309,7 +313,7 @@ class SuratTypeController extends Controller
     {
         Gate::authorize('settings.view');
 
-        $template = \App\Models\SuratTypeTemplate::where('surat_type_id', $suratType->id)
+        $template = SuratTypeTemplate::where('surat_type_id', $suratType->id)
             ->findOrFail($templateId);
 
         // Handle FormData form_json string
@@ -318,13 +322,13 @@ class SuratTypeController extends Controller
         }
 
         $validated = $request->validate([
-            'kode'          => 'sometimes|string|max:20',
-            'nama'          => 'sometimes|string|max:150',
-            'deskripsi'     => 'nullable|string',
+            'kode' => 'sometimes|string|max:20',
+            'nama' => 'sometimes|string|max:150',
+            'deskripsi' => 'nullable|string',
             'file_template' => 'nullable|file|mimes:docx|max:5120',
-            'form_json'     => 'nullable|array',
-            'urutan'        => 'nullable|integer',
-            'is_active'     => 'nullable|boolean',
+            'form_json' => 'nullable|array',
+            'urutan' => 'nullable|integer',
+            'is_active' => 'nullable|boolean',
             'gender_filter' => 'nullable|in:all,L,P',
         ]);
 
@@ -347,7 +351,7 @@ class SuratTypeController extends Controller
     {
         Gate::authorize('settings.view');
 
-        $template = \App\Models\SuratTypeTemplate::where('surat_type_id', $suratType->id)
+        $template = SuratTypeTemplate::where('surat_type_id', $suratType->id)
             ->findOrFail($templateId);
 
         $template->delete();

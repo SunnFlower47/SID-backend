@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -34,7 +35,7 @@ return new class extends Migration
             ['nama' => 'Ketua RW', 'slug' => 'ketua_rw', 'is_struktur' => true, 'is_kontak' => true, 'urutan' => 8],
             ['nama' => 'Ketua RT', 'slug' => 'ketua_rt', 'is_struktur' => true, 'is_kontak' => true, 'urutan' => 9],
             ['nama' => 'Ketua BUMDes', 'slug' => 'ketua_bumdes', 'is_struktur' => true, 'is_kontak' => true, 'urutan' => 10],
-            
+
             // Fasilitas Umum (Kontak Saja)
             ['nama' => 'Kantor Desa', 'slug' => 'kantor_desa', 'is_struktur' => false, 'is_kontak' => true, 'urutan' => 11],
             ['nama' => 'Puskesmas', 'slug' => 'puskesmas', 'is_struktur' => false, 'is_kontak' => true, 'urutan' => 12],
@@ -45,7 +46,7 @@ return new class extends Migration
         ];
 
         foreach ($initialData as $data) {
-            \Illuminate\Support\Facades\DB::table('master_jabatans')->insert(array_merge($data, [
+            DB::table('master_jabatans')->insert(array_merge($data, [
                 'created_at' => now(),
                 'updated_at' => now(),
             ]));

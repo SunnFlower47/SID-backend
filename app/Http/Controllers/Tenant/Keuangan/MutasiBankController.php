@@ -20,12 +20,12 @@ class MutasiBankController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('uraian', 'like', "%{$search}%")
-                  ->orWhere('no_bukti', 'like', "%{$search}%");
+                    ->orWhere('no_bukti', 'like', "%{$search}%");
             });
         }
-        
+
         if ($request->filled('jenis_mutasi')) {
             $query->where('jenis_mutasi', $request->jenis_mutasi);
         }
@@ -43,8 +43,8 @@ class MutasiBankController extends Controller
             'summary' => [
                 'total_penerimaan' => $totalPenerimaan,
                 'total_pengeluaran' => $totalPengeluaran,
-                'saldo' => $saldoBank
-            ]
+                'saldo' => $saldoBank,
+            ],
         ]);
     }
 
@@ -73,7 +73,7 @@ class MutasiBankController extends Controller
     public function edit(MutasiBank $mutasiBank)
     {
         return Inertia::render('Tenant/Keuangan/MutasiBank/Edit', [
-            'mutasiBank' => $mutasiBank
+            'mutasiBank' => $mutasiBank,
         ]);
     }
 

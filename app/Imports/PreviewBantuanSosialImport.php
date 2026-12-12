@@ -2,33 +2,44 @@
 
 namespace App\Imports;
 
+use App\Models\BantuanSosial;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
-use App\Models\BantuanSosial;
-use Carbon\Carbon;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 
 class PreviewBantuanSosialImport implements ToCollection, WithChunkReading
 {
     public $validRows = [];
+
     public $conflictRows = [];
+
     public $invalidRows = [];
+
     public $columnErrorCounts = [
         'program' => 0,
         'periode' => 0,
         'tanggal' => 0,
     ];
+
     public $seenProgramPeriode = []; // To check duplicates within the file
 
     public $totalDataRows = 0;
+
     public $validCount = 0;
+
     public $conflictCount = 0;
+
     public $invalidCount = 0;
 
     private $headers = [];
+
     private $headerIndexes = [];
+
     private $isHeaderParsed = false;
+
     private $rowCounter = 1;
 
     public function collection(Collection $rows)
@@ -37,13 +48,14 @@ class PreviewBantuanSosialImport implements ToCollection, WithChunkReading
             $this->rowCounter++;
 
             // Handle Header Row
-            if (!$this->isHeaderParsed) {
+            if (! $this->isHeaderParsed) {
                 $rawHeader = $row->toArray();
                 $this->headers = array_map(function ($h) {
                     $text = trim((string) $h);
                     $text = Str::lower($text);
                     $text = preg_replace('/[^a-z0-9\s]/', ' ', $text);
                     $text = preg_replace('/\s+/', ' ', $text);
+
                     return trim($text);
                 }, $rawHeader);
 
@@ -55,6 +67,7 @@ class PreviewBantuanSosialImport implements ToCollection, WithChunkReading
                             }
                         }
                     }
+
                     return false;
                 };
 
@@ -71,6 +84,7 @@ class PreviewBantuanSosialImport implements ToCollection, WithChunkReading
                 }
 
                 $this->isHeaderParsed = true;
+
                 continue; // Skip header row
             }
 
@@ -113,13 +127,13 @@ class PreviewBantuanSosialImport implements ToCollection, WithChunkReading
             $tanggalMulai = $this->parseDate($tanggalMulaiRaw);
             $tanggalSelesai = $this->parseDate($tanggalSelesaiRaw);
 
-            if (!empty($tanggalMulaiRaw) && !$tanggalMulai) {
+            if (! empty($tanggalMulaiRaw) && ! $tanggalMulai) {
                 $errors[] = 'Format tanggal mulai salah';
                 $errorsByColumn['tanggal'] = 'Format salah';
                 $this->columnErrorCounts['tanggal']++;
             }
 
-            if (!empty($tanggalSelesaiRaw) && !$tanggalSelesai) {
+            if (! empty($tanggalSelesaiRaw) && ! $tanggalSelesai) {
                 $errors[] = 'Format tanggal selesai salah';
                 $errorsByColumn['tanggal'] = 'Format salah';
                 $this->columnErrorCounts['tanggal']++;
@@ -129,7 +143,7 @@ class PreviewBantuanSosialImport implements ToCollection, WithChunkReading
             $isConflict = false;
             $conflictReason = '';
 
-            $uniqueKey = strtolower($program . '|' . $periode);
+            $uniqueKey = strtolower($program.'|'.$periode);
 
             if (empty($errors)) {
                 if (in_array($uniqueKey, $this->seenProgramPeriode)) {
@@ -155,7 +169,7 @@ class PreviewBantuanSosialImport implements ToCollection, WithChunkReading
                 'jenis' => $jenis,
             ];
 
-            if (!empty($errors)) {
+            if (! empty($errors)) {
                 $rowData['errors'] = $errors;
                 $rowData['errors_by_column'] = $errorsByColumn;
                 $this->invalidRows[] = $rowData;
@@ -174,15 +188,23 @@ class PreviewBantuanSosialImport implements ToCollection, WithChunkReading
     private function parseDate(string $value): ?string
     {
         $value = trim($value);
-        if ($value === '' || $value === '-') return null;
+        if ($value === '' || $value === '-') {
+            return null;
+        }
         try {
             if (is_numeric($value)) {
-                $excelDate = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($value);
+                $excelDate = Date::excelToDateTimeObject($value);
+
                 return $excelDate->format('Y-m-d');
             }
-            if (strpos($value, '/') !== false) return Carbon::createFromFormat('d/m/Y', $value)->format('Y-m-d');
+            if (strpos($value, '/') !== false) {
+                return Carbon::createFromFormat('d/m/Y', $value)->format('Y-m-d');
+            }
+
             return Carbon::parse($value)->format('Y-m-d');
-        } catch (\Throwable $e) { return null; }
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     public function getResult()
@@ -205,7 +227,7 @@ class PreviewBantuanSosialImport implements ToCollection, WithChunkReading
                 'conflict_total' => $this->conflictCount,
                 'invalid_shown' => min($this->invalidCount, 20),
                 'invalid_total' => $this->invalidCount,
-            ]
+            ],
         ];
     }
 

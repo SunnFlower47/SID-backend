@@ -4,10 +4,9 @@ namespace App\Http\Controllers\Tenant\Konten;
 
 use App\Http\Controllers\Controller;
 use App\Models\Testimoni;
-use App\Models\Rw;
+use App\Traits\WilayahResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use App\Traits\WilayahResolver;
 use Inertia\Inertia;
 
 class TestimoniController extends Controller
@@ -36,10 +35,10 @@ class TestimoniController extends Controller
         // Search
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('nama', 'like', "%{$search}%")
-                  ->orWhere('testimoni', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('testimoni', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
             });
         }
 
@@ -113,12 +112,11 @@ class TestimoniController extends Controller
     public function show(Testimoni $testimoni)
     {
         Gate::authorize('surat.view');
+
         return Inertia::render('Tenant/Testimoni/Show', [
-            'testimoni' => $testimoni
+            'testimoni' => $testimoni,
         ]);
     }
-
-
 
     /**
      * Remove the specified resource from storage.

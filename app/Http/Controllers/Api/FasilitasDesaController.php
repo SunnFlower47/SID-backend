@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\FasilitasDesa;
 use App\Http\Resources\FasilitasDesaResource;
+use App\Models\FasilitasDesa;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 

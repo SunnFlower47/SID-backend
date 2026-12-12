@@ -3,13 +3,14 @@
 namespace App\Services\Administrasi\Buku;
 
 use App\Contracts\BukuAdministrasiInterface;
-use Illuminate\Support\Carbon;
+use App\Models\PendudukDomisili;
 
 class BukuPendudukSementaraService implements BukuAdministrasiInterface
 {
     public function getData(array $filters, bool $isExport)
     {
         $query = $this->getQuery($filters);
+
         return $isExport ? $query->get() : $query->paginate(20)->withQueryString();
     }
 
@@ -18,18 +19,18 @@ class BukuPendudukSementaraService implements BukuAdministrasiInterface
      */
     public function getQuery(array $filters)
     {
-        $query = \App\Models\PendudukDomisili::query();
+        $query = PendudukDomisili::query();
 
-        if (!empty($filters['start_date']) && !empty($filters['end_date'])) {
+        if (! empty($filters['start_date']) && ! empty($filters['end_date'])) {
             $query->whereBetween('tanggal_masuk', [$filters['start_date'], $filters['end_date']]);
         }
-        
-        if (!empty($filters['search'])) {
+
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('nama', 'like', "%{$search}%")
-                  ->orWhere('nik', 'like', "%{$search}%")
-                  ->orWhere('asal_daerah', 'like', "%{$search}%");
+                    ->orWhere('nik', 'like', "%{$search}%")
+                    ->orWhere('asal_daerah', 'like', "%{$search}%");
             });
         }
 

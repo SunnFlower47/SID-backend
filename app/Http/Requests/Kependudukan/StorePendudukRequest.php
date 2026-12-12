@@ -2,11 +2,12 @@
 
 namespace App\Http\Requests\Kependudukan;
 
-use Illuminate\Foundation\Http\FormRequest;
-use App\Rules\NikValidation;
-use App\Rules\DataConsistencyValidation;
 use App\Models\Rt;
-use App\Rules\RtValidation;
+use App\Rules\DataConsistencyValidation;
+use App\Rules\NikValidation;
+use Carbon\Carbon;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
 
 class StorePendudukRequest extends FormRequest
 {
@@ -21,7 +22,7 @@ class StorePendudukRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -30,8 +31,8 @@ class StorePendudukRequest extends FormRequest
                 'required',
                 'string',
                 'size:16',
-                new NikValidation(),
-                new DataConsistencyValidation($this->all())
+                new NikValidation,
+                new DataConsistencyValidation($this->all()),
             ],
             'nama' => 'required|string|max:255|min:2',
             'jenis_kelamin' => 'required|in:LAKI-LAKI,PEREMPUAN',
@@ -41,20 +42,20 @@ class StorePendudukRequest extends FormRequest
                 'date',
                 'before:today',
                 'after:1900-01-01',
-                new DataConsistencyValidation($this->all())
+                new DataConsistencyValidation($this->all()),
             ],
             'agama' => 'required|string|max:50',
             'status_perkawinan' => [
                 'required',
                 'string',
                 'max:50',
-                new DataConsistencyValidation($this->all())
+                new DataConsistencyValidation($this->all()),
             ],
             'kedudukan_keluarga' => [
                 'required',
                 'string',
                 'max:50',
-                new DataConsistencyValidation($this->all())
+                new DataConsistencyValidation($this->all()),
             ],
             'pendidikan' => 'nullable|string|max:100',
             'pekerjaan' => 'nullable|string|max:100',
@@ -102,7 +103,7 @@ class StorePendudukRequest extends FormRequest
             'family_members.*.telepon' => 'nullable|string|max:20',
             'family_members.*.cacat_type' => 'nullable|string|max:50',
             'family_members.*.sakit_menahun' => 'nullable|string|max:100',
-            'family_members.*.status_asuransi' => 'nullable|string|max:50'
+            'family_members.*.status_asuransi' => 'nullable|string|max:50',
         ];
     }
 
@@ -167,7 +168,7 @@ class StorePendudukRequest extends FormRequest
             'family_members.*.pekerjaan.required' => 'Pekerjaan anggota keluarga harus diisi.',
             'family_members.*.pekerjaan.max' => 'Pekerjaan anggota keluarga maksimal 100 karakter.',
             'family_members.*.nama_ayah.max' => 'Nama ayah anggota keluarga maksimal 255 karakter.',
-            'family_members.*.nama_ibu.max' => 'Nama ibu anggota keluarga maksimal 255 karakter.'
+            'family_members.*.nama_ibu.max' => 'Nama ibu anggota keluarga maksimal 255 karakter.',
         ];
     }
 
@@ -196,7 +197,7 @@ class StorePendudukRequest extends FormRequest
             'keterangan' => 'Keterangan',
             'kk_option' => 'Pilihan KK',
             'nkk_existing' => 'No KK yang Dipilih',
-            'nkk' => 'Nomor KK'
+            'nkk' => 'Nomor KK',
         ];
     }
 
@@ -211,7 +212,7 @@ class StorePendudukRequest extends FormRequest
 
             if ($this->input('kk_option') === 'manual' && $rtId && $rwId) {
                 $rt = Rt::find($rtId);
-                if (!$rt || (int)$rt->rw_id !== (int)$rwId) {
+                if (! $rt || (int) $rt->rw_id !== (int) $rwId) {
                     $validator->errors()->add('rt_id', 'RT tidak sesuai dengan RW yang dipilih.');
                 }
             }
@@ -223,41 +224,41 @@ class StorePendudukRequest extends FormRequest
         // Auto-format NIK
         if ($this->has('nik')) {
             $this->merge([
-                'nik' => preg_replace('/[^0-9]/', '', $this->nik)
+                'nik' => preg_replace('/[^0-9]/', '', $this->nik),
             ]);
         }
 
         // Auto-format nama
         if ($this->has('nama')) {
             $this->merge([
-                'nama' => ucwords(strtolower(trim($this->nama)))
+                'nama' => ucwords(strtolower(trim($this->nama))),
             ]);
         }
 
         // Auto-format tempat lahir
         if ($this->has('tempat_lahir')) {
             $this->merge([
-                'tempat_lahir' => ucwords(strtolower(trim($this->tempat_lahir)))
+                'tempat_lahir' => ucwords(strtolower(trim($this->tempat_lahir))),
             ]);
         }
 
         // Auto-format alamat
         if ($this->has('alamat')) {
             $this->merge([
-                'alamat' => ucwords(strtolower(trim($this->alamat)))
+                'alamat' => ucwords(strtolower(trim($this->alamat))),
             ]);
         }
 
         // Auto-format tanggal_lahir
-        if ($this->has('tanggal_lahir') && !empty($this->tanggal_lahir)) {
+        if ($this->has('tanggal_lahir') && ! empty($this->tanggal_lahir)) {
             try {
                 if (strpos($this->tanggal_lahir, '/') !== false) {
                     $this->merge([
-                        'tanggal_lahir' => \Carbon\Carbon::createFromFormat('d/m/Y', $this->tanggal_lahir)->format('Y-m-d')
+                        'tanggal_lahir' => Carbon::createFromFormat('d/m/Y', $this->tanggal_lahir)->format('Y-m-d'),
                     ]);
                 } else {
                     $this->merge([
-                        'tanggal_lahir' => \Carbon\Carbon::parse($this->tanggal_lahir)->format('Y-m-d')
+                        'tanggal_lahir' => Carbon::parse($this->tanggal_lahir)->format('Y-m-d'),
                     ]);
                 }
             } catch (\Exception $e) {
@@ -270,9 +271,15 @@ class StorePendudukRequest extends FormRequest
             $formattedMembers = [];
             foreach ($this->family_members as $index => $member) {
                 $formattedMember = $member;
-                if (isset($member['nik'])) $formattedMember['nik'] = preg_replace('/[^0-9]/', '', $member['nik']);
-                if (isset($member['nama'])) $formattedMember['nama'] = ucwords(strtolower(trim($member['nama'])));
-                if (isset($member['tempat_lahir'])) $formattedMember['tempat_lahir'] = ucwords(strtolower(trim($member['tempat_lahir'])));
+                if (isset($member['nik'])) {
+                    $formattedMember['nik'] = preg_replace('/[^0-9]/', '', $member['nik']);
+                }
+                if (isset($member['nama'])) {
+                    $formattedMember['nama'] = ucwords(strtolower(trim($member['nama'])));
+                }
+                if (isset($member['tempat_lahir'])) {
+                    $formattedMember['tempat_lahir'] = ucwords(strtolower(trim($member['tempat_lahir'])));
+                }
                 $formattedMembers[$index] = $formattedMember;
             }
             $this->merge(['family_members' => $formattedMembers]);

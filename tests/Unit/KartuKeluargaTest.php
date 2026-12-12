@@ -2,10 +2,10 @@
 
 namespace Tests\Unit;
 
-use Tests\TestCase;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class KartuKeluargaTest extends TestCase
 {
@@ -14,17 +14,17 @@ class KartuKeluargaTest extends TestCase
     public function test_kk_anggota_aktif_relationship_excludes_deleted_residents()
     {
         $kk = KartuKeluarga::factory()->create();
-        
+
         $aktif = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
-            'nama' => 'Aktif'
+            'nama' => 'Aktif',
         ]);
-        
+
         $mutasi = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
-            'nama' => 'Meninggal'
+            'nama' => 'Meninggal',
         ]);
-        
+
         $mutasi->delete(); // Soft delete
 
         $this->assertCount(1, $kk->anggotaAktif);
@@ -37,7 +37,7 @@ class KartuKeluargaTest extends TestCase
         KartuKeluarga::factory()->create(['status_kk' => 'normal']);
         KartuKeluarga::factory()->create(['status_kk' => 'bermasalah']);
         KartuKeluarga::factory()->create(['status_kk' => 'bermasalah_sementara']);
-        
+
         $this->assertCount(2, KartuKeluarga::bermasalah()->get());
         $this->assertCount(1, KartuKeluarga::normal()->get());
     }
@@ -46,7 +46,7 @@ class KartuKeluargaTest extends TestCase
     {
         $kkNormal = KartuKeluarga::factory()->make(['status_kk' => 'normal']);
         $kkBermasalah = KartuKeluarga::factory()->make(['status_kk' => 'bermasalah']);
-        
+
         $this->assertFalse($kkNormal->isBermasalah());
         $this->assertTrue($kkBermasalah->isBermasalah());
     }

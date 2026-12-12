@@ -3,22 +3,22 @@
 namespace App\Services\Administrasi\Buku;
 
 use App\Contracts\BukuAdministrasiInterface;
-use Illuminate\Support\Carbon;
+use App\Models\AsetInventaris;
 
 class BukuTanahKasDesaService implements BukuAdministrasiInterface
 {
     public function getData(array $filters, bool $isExport)
     {
-        $query = \App\Models\AsetInventaris::query()
+        $query = AsetInventaris::query()
             ->with(['barang', 'mutasis'])          // mutasis wajib untuk saldo_kwantitas accessor
-            ->whereHas('barang', fn($q) => $q->where('kode_barang', 'like', '2.%'))
+            ->whereHas('barang', fn ($q) => $q->where('kode_barang', 'like', '2.%'))
             ->orderBy('tanggal_perolehan', 'asc');
 
-        if (!empty($filters['search'])) {
-            $query->where(function($q) use ($filters) {
+        if (! empty($filters['search'])) {
+            $query->where(function ($q) use ($filters) {
                 $q->where('nama_barang_override', 'like', "%{$filters['search']}%")
-                  ->orWhere('lokasi', 'like', "%{$filters['search']}%")
-                  ->orWhereHas('barang', fn($q2) => $q2->where('nama_barang', 'like', "%{$filters['search']}%"));
+                    ->orWhere('lokasi', 'like', "%{$filters['search']}%")
+                    ->orWhereHas('barang', fn ($q2) => $q2->where('nama_barang', 'like', "%{$filters['search']}%"));
             });
         }
 
@@ -27,7 +27,6 @@ class BukuTanahKasDesaService implements BukuAdministrasiInterface
 
     public function getQuery(array $filters)
     {
-        throw new \Exception("Method getQuery() not implemented for BukuTanahKasDesaService.");
+        throw new \Exception('Method getQuery() not implemented for BukuTanahKasDesaService.');
     }
-
 }

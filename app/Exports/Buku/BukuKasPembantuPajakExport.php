@@ -2,21 +2,25 @@
 
 namespace App\Exports\Buku;
 
+use App\Models\DesaSetting;
+use App\Models\StrukturDesa;
+use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Maatwebsite\Excel\Concerns\FromView;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
-use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Events\AfterSheet;
-use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class BukuKasPembantuPajakExport implements FromView, ShouldAutoSize, WithStyles, WithTitle, WithEvents
+class BukuKasPembantuPajakExport implements FromView, ShouldAutoSize, WithEvents, WithStyles, WithTitle
 {
     protected $viewName;
+
     protected $viewData;
 
     public function __construct(string $viewName, array $viewData)
@@ -43,13 +47,13 @@ class BukuKasPembantuPajakExport implements FromView, ShouldAutoSize, WithStyles
     public function registerEvents(): array
     {
         return [
-            AfterSheet::class => function(AfterSheet $event) {
+            AfterSheet::class => function (AfterSheet $event) {
                 $sheet = $event->sheet->getDelegate();
-                
-                $namaDesa = strtoupper(\App\Models\DesaSetting::getValue('nama_desa', 'CIBATU'));
-                $kecamatan = strtoupper(\App\Models\DesaSetting::getValue('kecamatan', 'CIBATU'));
-                $kabupaten = strtoupper(\App\Models\DesaSetting::getValue('kabupaten', 'PURWAKARTA'));
-                $namaDesaCamel = \App\Models\DesaSetting::getValue('nama_desa', 'Cibatu');
+
+                $namaDesa = strtoupper(DesaSetting::getValue('nama_desa', 'CIBATU'));
+                $kecamatan = strtoupper(DesaSetting::getValue('kecamatan', 'CIBATU'));
+                $kabupaten = strtoupper(DesaSetting::getValue('kabupaten', 'PURWAKARTA'));
+                $namaDesaCamel = DesaSetting::getValue('nama_desa', 'Cibatu');
                 $tahun = $this->viewData['filters']['tahun'] ?? date('Y');
 
                 $sheet->insertNewRowBefore(1, 6);
@@ -57,7 +61,7 @@ class BukuKasPembantuPajakExport implements FromView, ShouldAutoSize, WithStyles
                 $sheet->mergeCells('A1:L1');
                 $sheet->setCellValue('A1', 'BUKU KAS PEMBANTU PAJAK');
                 $sheet->mergeCells('A2:L2');
-                $sheet->setCellValue('A2', 'TAHUN ' . $tahun);
+                $sheet->setCellValue('A2', 'TAHUN '.$tahun);
                 $sheet->mergeCells('A3:L3');
                 $sheet->setCellValue('A3', "DESA {$namaDesa}, KECAMATAN {$kecamatan}, KABUPATEN {$kabupaten}");
 
@@ -66,7 +70,7 @@ class BukuKasPembantuPajakExport implements FromView, ShouldAutoSize, WithStyles
 
                 $highestRow = $sheet->getHighestRow();
                 $highestColumn = $sheet->getHighestColumn();
-                
+
                 $sheet->getColumnDimension('A')->setAutoSize(false)->setWidth(5);
                 $sheet->getColumnDimension('B')->setAutoSize(false)->setWidth(15);
                 $sheet->getColumnDimension('C')->setAutoSize(false)->setWidth(30);
@@ -81,7 +85,7 @@ class BukuKasPembantuPajakExport implements FromView, ShouldAutoSize, WithStyles
                 $sheet->getColumnDimension('L')->setAutoSize(false)->setWidth(20);
 
                 if ($highestRow >= 9) {
-                    $range = 'A7:' . $highestColumn . $highestRow;
+                    $range = 'A7:'.$highestColumn.$highestRow;
                     $sheet->getStyle($range)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
                     $sheet->getStyle($range)->getAlignment()->setVertical(Alignment::VERTICAL_TOP)->setWrapText(true);
                 }
@@ -92,34 +96,34 @@ class BukuKasPembantuPajakExport implements FromView, ShouldAutoSize, WithStyles
                 $sheet->getStyle('A7:L9')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFF3F4F6');
 
                 $ttdRow = $highestRow + 3;
-                $sheet->setCellValue('K' . $ttdRow, $namaDesaCamel . ', ' . \Carbon\Carbon::now()->translatedFormat('d F Y'));
-                
-                $sheet->setCellValue('C' . ($ttdRow + 1), 'MENGETAHUI,');
-                $sheet->setCellValue('C' . ($ttdRow + 2), 'SEKRETARIS DESA');
-                $sheet->setCellValue('K' . ($ttdRow + 1), "KEPALA DESA {$namaDesa}");
-                
-                $kades = \App\Models\StrukturDesa::where('kategori', 'kepala_desa')->where('status_aktif', true)->first();
-                $sekdes = \App\Models\StrukturDesa::where('kategori', 'sekretaris')->where('status_aktif', true)->first();
+                $sheet->setCellValue('K'.$ttdRow, $namaDesaCamel.', '.Carbon::now()->translatedFormat('d F Y'));
+
+                $sheet->setCellValue('C'.($ttdRow + 1), 'MENGETAHUI,');
+                $sheet->setCellValue('C'.($ttdRow + 2), 'SEKRETARIS DESA');
+                $sheet->setCellValue('K'.($ttdRow + 1), "KEPALA DESA {$namaDesa}");
+
+                $kades = StrukturDesa::where('kategori', 'kepala_desa')->where('status_aktif', true)->first();
+                $sekdes = StrukturDesa::where('kategori', 'sekretaris')->where('status_aktif', true)->first();
                 $namaKades = $kades ? $kades->nama : '..........................................';
                 $namaSekdes = $sekdes ? $sekdes->nama : '..........................................';
 
                 $ttdRowEnd = $ttdRow + 6;
-                $sheet->setCellValue('C' . $ttdRowEnd, $namaSekdes);
-                $sheet->setCellValue('K' . $ttdRowEnd, $namaKades);
-                
-                $sheet->getStyle('C' . $ttdRowEnd)->getFont()->setBold(true)->setUnderline(true);
-                $sheet->getStyle('K' . $ttdRowEnd)->getFont()->setBold(true)->setUnderline(true);
+                $sheet->setCellValue('C'.$ttdRowEnd, $namaSekdes);
+                $sheet->setCellValue('K'.$ttdRowEnd, $namaKades);
 
-                $sheet->getStyle('C' . $ttdRow . ':E' . $ttdRowEnd)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle('J' . $ttdRow . ':L' . $ttdRowEnd)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $sheet->mergeCells('C' . $ttdRow . ':E' . $ttdRow);
-                $sheet->mergeCells('C' . ($ttdRow + 1) . ':E' . ($ttdRow + 1));
-                $sheet->mergeCells('C' . ($ttdRow + 2) . ':E' . ($ttdRow + 2));
-                $sheet->mergeCells('C' . $ttdRowEnd . ':E' . $ttdRowEnd);
-                
-                $sheet->mergeCells('J' . $ttdRow . ':L' . $ttdRow);
-                $sheet->mergeCells('J' . ($ttdRow + 1) . ':L' . ($ttdRow + 1));
-                $sheet->mergeCells('J' . $ttdRowEnd . ':L' . $ttdRowEnd);
+                $sheet->getStyle('C'.$ttdRowEnd)->getFont()->setBold(true)->setUnderline(true);
+                $sheet->getStyle('K'.$ttdRowEnd)->getFont()->setBold(true)->setUnderline(true);
+
+                $sheet->getStyle('C'.$ttdRow.':E'.$ttdRowEnd)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle('J'.$ttdRow.':L'.$ttdRowEnd)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->mergeCells('C'.$ttdRow.':E'.$ttdRow);
+                $sheet->mergeCells('C'.($ttdRow + 1).':E'.($ttdRow + 1));
+                $sheet->mergeCells('C'.($ttdRow + 2).':E'.($ttdRow + 2));
+                $sheet->mergeCells('C'.$ttdRowEnd.':E'.$ttdRowEnd);
+
+                $sheet->mergeCells('J'.$ttdRow.':L'.$ttdRow);
+                $sheet->mergeCells('J'.($ttdRow + 1).':L'.($ttdRow + 1));
+                $sheet->mergeCells('J'.$ttdRowEnd.':L'.$ttdRowEnd);
             },
         ];
     }

@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Http\Controllers\Api\VerifikasiSuratApiController;
 
 class VerifikasiSuratWebController extends Controller
 {
     public function show($token)
     {
-        $apiResponse = app(\App\Http\Controllers\Api\VerifikasiSuratApiController::class)->verify($token);
-        
+        $apiResponse = app(VerifikasiSuratApiController::class)->verify($token);
+
         $statusCode = $apiResponse->getStatusCode();
         $responseData = json_decode($apiResponse->getContent(), true);
 

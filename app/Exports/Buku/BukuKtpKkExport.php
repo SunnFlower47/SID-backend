@@ -2,17 +2,22 @@
 
 namespace App\Exports\Buku;
 
+use App\Models\DesaSetting;
+use App\Models\StrukturDesa;
+use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\FromQuery;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithCustomStartCell;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class BukuKtpKkExport implements FromQuery, WithHeadings, WithMapping, WithStyles, WithCustomStartCell, ShouldAutoSize
+class BukuKtpKkExport implements FromQuery, ShouldAutoSize, WithCustomStartCell, WithHeadings, WithMapping, WithStyles
 {
     protected $query;
+
     protected $rowNumber = 1;
 
     public function __construct($query)
@@ -52,15 +57,15 @@ class BukuKtpKkExport implements FromQuery, WithHeadings, WithMapping, WithStyle
                 'ORANG TUA',
                 '',
                 'TGL MULAI TINGGAL DI DESA',
-                'KET'
+                'KET',
             ],
             [
                 '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
-                'AYAH', 'IBU', '', ''
+                'AYAH', 'IBU', '', '',
             ],
             [
-                '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19'
-            ]
+                '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19',
+            ],
         ];
     }
 
@@ -68,14 +73,14 @@ class BukuKtpKkExport implements FromQuery, WithHeadings, WithMapping, WithStyle
     {
         $ttl = '-';
         if ($item->tempat_lahir || $item->tanggal_lahir) {
-            $ttl = ($item->tempat_lahir ?? '') . ', ' . ($item->tanggal_lahir ? date('d-m-Y', strtotime($item->tanggal_lahir)) : '');
+            $ttl = ($item->tempat_lahir ?? '').', '.($item->tanggal_lahir ? date('d-m-Y', strtotime($item->tanggal_lahir)) : '');
         }
 
         $tanggalMasuk = $item->created_at ? date('d-m-Y', strtotime($item->created_at)) : '-';
-        
+
         $tanggalDikeluarkan = '-';
         if ($item->kartuKeluarga && ($item->kartuKeluarga->tempat_dikeluarkan || $item->kartuKeluarga->tanggal_dikeluarkan)) {
-            $tanggalDikeluarkan = ($item->kartuKeluarga->tempat_dikeluarkan ?? '') . ', ' . ($item->kartuKeluarga->tanggal_dikeluarkan ? date('d-m-Y', strtotime($item->kartuKeluarga->tanggal_dikeluarkan)) : '');
+            $tanggalDikeluarkan = ($item->kartuKeluarga->tempat_dikeluarkan ?? '').', '.($item->kartuKeluarga->tanggal_dikeluarkan ? date('d-m-Y', strtotime($item->kartuKeluarga->tanggal_dikeluarkan)) : '');
         }
 
         return [
@@ -97,22 +102,22 @@ class BukuKtpKkExport implements FromQuery, WithHeadings, WithMapping, WithStyle
             $item->nama_ayah ?? '-',
             $item->nama_ibu ?? '-',
             $tanggalMasuk,
-            $item->keterangan ?? '-'
+            $item->keterangan ?? '-',
         ];
     }
 
     public function styles(Worksheet $sheet)
     {
-        $desa = strtoupper(\App\Models\DesaSetting::getValue('nama_desa', 'CIBATU'));
-        $kades = strtoupper(\App\Models\StrukturDesa::where('jabatan', 'Kepala Desa')->value('nama') ?? '..................');
-        $sekdes = strtoupper(\App\Models\StrukturDesa::where('jabatan', 'Sekretaris Desa')->value('nama') ?? '..................');
+        $desa = strtoupper(DesaSetting::getValue('nama_desa', 'CIBATU'));
+        $kades = strtoupper(StrukturDesa::where('jabatan', 'Kepala Desa')->value('nama') ?? '..................');
+        $sekdes = strtoupper(StrukturDesa::where('jabatan', 'Sekretaris Desa')->value('nama') ?? '..................');
 
         // Main Header
         $sheet->mergeCells('A1:S1');
         $sheet->setCellValue('A1', "BUKU KARTU TANDA PENDUDUK DAN BUKU KARTU KELUARGA DESA {$desa}");
         $sheet->mergeCells('A2:S2');
-        $sheet->setCellValue('A2', "(Lampiran XV — Permendagri No. 47 Tahun 2016)");
-        
+        $sheet->setCellValue('A2', '(Lampiran XV — Permendagri No. 47 Tahun 2016)');
+
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
         $sheet->getStyle('A2')->getFont()->setBold(false)->setSize(11);
         $sheet->getStyle('A1:A2')->getAlignment()->setHorizontal('center');
@@ -120,18 +125,18 @@ class BukuKtpKkExport implements FromQuery, WithHeadings, WithMapping, WithStyle
         // Table Headers
         $sheet->getStyle('A4:S6')->getFont()->setBold(true);
         $sheet->getStyle('A4:S6')->getAlignment()->setHorizontal('center')->setVertical('center');
-        $sheet->getStyle('A4:S6')->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
+        $sheet->getStyle('A4:S6')->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
         // Header Merges
         $columnsToMerge = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'R', 'S'];
         foreach ($columnsToMerge as $col) {
             $sheet->mergeCells("{$col}4:{$col}5");
         }
-        $sheet->mergeCells("P4:Q4"); // ORANG TUA
+        $sheet->mergeCells('P4:Q4'); // ORANG TUA
 
         $lastRow = $sheet->getHighestRow();
-        $sheet->getStyle("A4:S{$lastRow}")->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
-        
+        $sheet->getStyle("A4:S{$lastRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+
         $sheet->getStyle("A7:A{$lastRow}")->getAlignment()->setHorizontal('center');
         $sheet->getStyle("E7:E{$lastRow}")->getAlignment()->setHorizontal('center');
         $sheet->getStyle("G7:G{$lastRow}")->getAlignment()->setHorizontal('center');
@@ -139,20 +144,20 @@ class BukuKtpKkExport implements FromQuery, WithHeadings, WithMapping, WithStyle
 
         // Footer TTD
         $footerRow = $lastRow + 3;
-        $tanggal = \Carbon\Carbon::now()->translatedFormat('d F Y');
-        
-        $sheet->setCellValue("E{$footerRow}", "MENGETAHUI");
+        $tanggal = Carbon::now()->translatedFormat('d F Y');
+
+        $sheet->setCellValue("E{$footerRow}", 'MENGETAHUI');
         $sheet->setCellValue("P{$footerRow}", "Desa {$desa}, {$tanggal}");
-        
+
         $footerRow++;
         $sheet->setCellValue("E{$footerRow}", "KEPALA DESA {$desa}");
-        $sheet->setCellValue("P{$footerRow}", "SEKRETARIS DESA");
-        
+        $sheet->setCellValue("P{$footerRow}", 'SEKRETARIS DESA');
+
         $footerRow += 4;
         $sheet->setCellValue("E{$footerRow}", $kades);
         $sheet->setCellValue("P{$footerRow}", $sekdes);
-        
-        $sheet->getStyle("E" . ($footerRow - 5) . ":P{$footerRow}")->getAlignment()->setHorizontal('center');
+
+        $sheet->getStyle('E'.($footerRow - 5).":P{$footerRow}")->getAlignment()->setHorizontal('center');
         $sheet->getStyle("E{$footerRow}")->getFont()->setBold(true)->setUnderline(true);
         $sheet->getStyle("P{$footerRow}")->getFont()->setBold(true)->setUnderline(true);
 

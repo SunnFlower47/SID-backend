@@ -2,10 +2,9 @@
 
 namespace App\Observers;
 
-use App\Models\Penduduk;
 use App\Models\KartuKeluarga;
-use App\Console\Commands\SyncKartuKeluarga;
-use Illuminate\Support\Facades\Artisan;
+use App\Models\Penduduk;
+use App\Services\Kependudukan\KartuKeluargaService;
 use App\Services\Kependudukan\VillageStatisticsService;
 
 class PendudukObserver
@@ -16,6 +15,7 @@ class PendudukObserver
     {
         $this->statsService = $statsService;
     }
+
     /**
      * Handle the Penduduk "created" event.
      */
@@ -59,11 +59,11 @@ class PendudukObserver
         // Reset flag status KK jika yang di-restore adalah Kepala Keluarga
         if ($penduduk->kedudukan_keluarga === 'Kepala Keluarga' && $penduduk->kartu_keluarga_id) {
             KartuKeluarga::where('id', $penduduk->kartu_keluarga_id)->update([
-                'status_kk'           => 'normal',
-                'mutasi_penyebab_id'  => null,
-                'kk_sementara_id'     => null,
+                'status_kk' => 'normal',
+                'mutasi_penyebab_id' => null,
+                'kk_sementara_id' => null,
                 'kk_bermasalah_sejak' => null,
-                'catatan_bermasalah'  => null,
+                'catatan_bermasalah' => null,
             ]);
         }
         $this->statsService->clearStats();
@@ -74,7 +74,9 @@ class PendudukObserver
      */
     private function recalculateKK($kkId)
     {
-        if (empty($kkId)) return;
-        app(\App\Services\Kependudukan\KartuKeluargaService::class)->recalculate($kkId);
+        if (empty($kkId)) {
+            return;
+        }
+        app(KartuKeluargaService::class)->recalculate($kkId);
     }
 }

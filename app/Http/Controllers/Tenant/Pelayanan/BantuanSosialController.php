@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Tenant\Pelayanan;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BantuanSosial\StoreBantuanSosialRequest;
-use App\Http\Requests\BantuanSosial\UpdateBantuanSosialRequest;
 use App\Http\Requests\BantuanSosial\StorePenerimaRequest;
+use App\Http\Requests\BantuanSosial\UpdateBantuanSosialRequest;
 use App\Http\Requests\BantuanSosial\UpdatePenerimaRequest;
 use App\Models\BantuanSosial;
 use App\Models\PenerimaBantuanSosial;
@@ -27,30 +27,30 @@ class BantuanSosialController extends Controller
 
         $query = BantuanSosial::withCount('penerima');
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
-        if (!empty($filters['jenis_bantuan'])) {
+        if (! empty($filters['jenis_bantuan'])) {
             $query->where('jenis_bantuan', $filters['jenis_bantuan']);
         }
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $query->where(function ($q) use ($filters) {
                 $q->where('nama_program', 'like', "%{$filters['search']}%")
-                  ->orWhere('deskripsi', 'like', "%{$filters['search']}%");
+                    ->orWhere('deskripsi', 'like', "%{$filters['search']}%");
             });
         }
-        if (!empty($filters['tahun'])) {
+        if (! empty($filters['tahun'])) {
             $query->where(function ($q) use ($filters) {
                 $q->whereYear('tanggal_mulai', $filters['tahun'])
-                  ->orWhereYear('tanggal_selesai', $filters['tahun'])
-                  ->orWhere('periode', 'like', "%{$filters['tahun']}%");
+                    ->orWhereYear('tanggal_selesai', $filters['tahun'])
+                    ->orWhere('periode', 'like', "%{$filters['tahun']}%");
             });
         }
 
         return Inertia::render('Tenant/BantuanSosial/Index', [
             'bantuanSosials' => $query->orderBy('created_at', 'desc')->paginate(15)->withQueryString(),
-            'stats'          => $this->service->getStats(),
-            'filters'        => $filters,
+            'stats' => $this->service->getStats(),
+            'filters' => $filters,
         ]);
     }
 
@@ -62,6 +62,7 @@ class BantuanSosialController extends Controller
     public function store(StoreBantuanSosialRequest $request)
     {
         BantuanSosial::create($request->validated());
+
         return redirect()->route('bantuan-sosial.index')
             ->with('success', 'Program bantuan sosial berhasil ditambahkan!');
     }
@@ -85,6 +86,7 @@ class BantuanSosialController extends Controller
     public function update(UpdateBantuanSosialRequest $request, BantuanSosial $bantuanSosial)
     {
         $bantuanSosial->update($request->validated());
+
         return redirect()->route('bantuan-sosial.index')
             ->with('success', 'Program bantuan sosial berhasil diperbarui!');
     }
@@ -92,6 +94,7 @@ class BantuanSosialController extends Controller
     public function destroy(BantuanSosial $bantuanSosial)
     {
         $bantuanSosial->delete();
+
         return redirect()->route('bantuan-sosial.index')
             ->with('success', 'Program bantuan sosial berhasil dihapus!');
     }
@@ -105,13 +108,13 @@ class BantuanSosialController extends Controller
 
         $result = $this->service->getBantuanByNik($request->nik);
 
-        if (!$result['found']) {
+        if (! $result['found']) {
             return response()->json(['success' => false, 'message' => 'NIK tidak ditemukan'], 404);
         }
 
         return response()->json([
             'success' => true,
-            'data'    => ['penduduk' => $result['penduduk'], 'bantuan_sosials' => $result['bantuan']],
+            'data' => ['penduduk' => $result['penduduk'], 'bantuan_sosials' => $result['bantuan']],
         ]);
     }
 
@@ -123,13 +126,13 @@ class BantuanSosialController extends Controller
     {
         return Inertia::render('Tenant/BantuanSosial/Penerima/Index', [
             'bantuanSosial' => $bantuanSosial,
-            'penerima'      => $bantuanSosial->penerima()->with('penduduk')->paginate(15)->withQueryString(),
+            'penerima' => $bantuanSosial->penerima()->with('penduduk')->paginate(15)->withQueryString(),
         ]);
     }
 
     public function penerimaCreate(BantuanSosial $bantuanSosial)
     {
-        if (!$this->service->isEditable($bantuanSosial)) {
+        if (! $this->service->isEditable($bantuanSosial)) {
             return redirect()->route('bantuan-sosial.penerima.index', $bantuanSosial)
                 ->with('error', 'Program bantuan ini telah selesai/kadaluarsa dan tidak dapat menambah penerima lagi.');
         }
@@ -141,14 +144,14 @@ class BantuanSosialController extends Controller
 
     public function penerimaStore(StorePenerimaRequest $request, BantuanSosial $bantuanSosial)
     {
-        if (!$this->service->isEditable($bantuanSosial)) {
+        if (! $this->service->isEditable($bantuanSosial)) {
             return back()->with('error', 'Gagal: Program bantuan ini telah selesai atau kadaluarsa.');
         }
 
         try {
             $result = $this->service->storePenerima($bantuanSosial, $request->penduduk_ids, $request);
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal menambahkan penerima: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menambahkan penerima: '.$e->getMessage());
         }
 
         if ($result['success'] === 0 && $result['skipped'] > 0) {
@@ -167,33 +170,33 @@ class BantuanSosialController extends Controller
     {
         return Inertia::render('Tenant/BantuanSosial/Penerima/Show', [
             'bantuanSosial' => $bantuanSosial,
-            'penerima'      => $penerima->load('penduduk'),
+            'penerima' => $penerima->load('penduduk'),
         ]);
     }
 
     public function penerimaEdit(BantuanSosial $bantuanSosial, PenerimaBantuanSosial $penerima)
     {
-        if (!$this->service->isEditable($bantuanSosial)) {
+        if (! $this->service->isEditable($bantuanSosial)) {
             return redirect()->route('bantuan-sosial.penerima.index', $bantuanSosial)
                 ->with('error', 'Program bantuan ini telah selesai/kadaluarsa. Data tidak dapat diubah.');
         }
 
         return Inertia::render('Tenant/BantuanSosial/Penerima/Edit', [
             'bantuanSosial' => $bantuanSosial,
-            'penerima'      => $penerima->load('penduduk'),
+            'penerima' => $penerima->load('penduduk'),
         ]);
     }
 
     public function penerimaUpdate(UpdatePenerimaRequest $request, BantuanSosial $bantuanSosial, PenerimaBantuanSosial $penerima)
     {
-        if (!$this->service->isEditable($bantuanSosial)) {
+        if (! $this->service->isEditable($bantuanSosial)) {
             return back()->with('error', 'Gagal: Program bantuan ini telah selesai atau kadaluarsa.');
         }
 
         try {
             $this->service->updatePenerima($penerima, $request);
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal memperbarui penerima: ' . $e->getMessage());
+            return back()->with('error', 'Gagal memperbarui penerima: '.$e->getMessage());
         }
 
         return redirect()->route('bantuan-sosial.penerima.index', $bantuanSosial)
@@ -202,7 +205,7 @@ class BantuanSosialController extends Controller
 
     public function penerimaDestroy(BantuanSosial $bantuanSosial, PenerimaBantuanSosial $penerima)
     {
-        if (!$this->service->isEditable($bantuanSosial)) {
+        if (! $this->service->isEditable($bantuanSosial)) {
             return back()->with('error', 'Gagal: Data tidak dapat dihapus karena program telah selesai/kadaluarsa.');
         }
 

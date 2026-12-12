@@ -13,16 +13,16 @@ return new class extends Migration
     {
         Schema::create('penduduks', function (Blueprint $table) {
             $table->id();
-            
+
             // Relational ID (Source of Truth for Wilayah and NKK)
             $table->foreignId('kartu_keluarga_id')->nullable()->constrained('kartu_keluargas')->nullOnDelete();
-            
+
             $table->string('nik')->unique();
             $table->string('nama');
             $table->string('jenis_kelamin', 20);
             $table->string('tempat_lahir')->nullable();
             $table->date('tanggal_lahir')->nullable();
-            
+
             $table->string('agama')->nullable();
             $table->string('status_perkawinan')->nullable();
             $table->string('kedudukan_keluarga')->nullable();
@@ -30,9 +30,9 @@ return new class extends Migration
             $table->string('pekerjaan')->nullable();
             $table->string('nama_ayah')->nullable();
             $table->string('nama_ibu')->nullable();
-            
+
             $table->text('keterangan')->nullable();
-            
+
             $table->softDeletes();
             $table->timestamps();
 

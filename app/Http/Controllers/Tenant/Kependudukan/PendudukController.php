@@ -2,21 +2,22 @@
 
 namespace App\Http\Controllers\Tenant\Kependudukan;
 
+use App\Exports\PendudukExport;
 use App\Http\Controllers\Controller;
-
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
-use App\Models\Penduduk;
 use App\Http\Requests\Kependudukan\StorePendudukRequest;
 use App\Http\Requests\Kependudukan\UpdatePendudukRequest;
-use App\Services\Kependudukan\PendudukService;
-use App\Exports\PendudukExport;
+use App\Models\Dusun;
+use App\Models\KartuKeluarga;
+use App\Models\Penduduk;
 use App\Models\Rt;
 use App\Models\Rw;
-use Maatwebsite\Excel\Facades\Excel;
-use Illuminate\Support\Facades\Log;
-use Carbon\Carbon;
+use App\Services\Kependudukan\KartuKeluargaService;
+use App\Services\Kependudukan\PendudukService;
+use App\Services\Kependudukan\VillageStatisticsService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PendudukController extends Controller
 {
@@ -42,14 +43,14 @@ class PendudukController extends Controller
             ->orderByFamilyRole();
 
         $penduduks = $query->paginate(50);
-        
-        $statsService = app(\App\Services\Kependudukan\VillageStatisticsService::class);
-        $stats = once(fn() => $statsService->getDashboardStats())['basic'];
+
+        $statsService = app(VillageStatisticsService::class);
+        $stats = once(fn () => $statsService->getDashboardStats())['basic'];
 
         // Filter Lists (Fetched from Master Tables)
-        $rtList = \App\Models\Rt::orderBy('kode')->get();
-        $rwList = \App\Models\Rw::orderBy('kode')->get();
-        $dusunList = \App\Models\Dusun::orderBy('nama')->get();
+        $rtList = Rt::orderBy('kode')->get();
+        $rwList = Rw::orderBy('kode')->get();
+        $dusunList = Dusun::orderBy('nama')->get();
 
         return Inertia::render('Tenant/Penduduk/Index', [
             'penduduks' => $penduduks,
@@ -57,7 +58,7 @@ class PendudukController extends Controller
             'rtList' => $rtList,
             'rwList' => $rwList,
             'dusunList' => $dusunList,
-            'filters' => $request->all()
+            'filters' => $request->all(),
         ]);
     }
 
@@ -71,7 +72,7 @@ class PendudukController extends Controller
         return Inertia::render('Tenant/Penduduk/Create', [
             'existingNKKs' => $this->pendudukService->getExistingNKKs(),
             'rws' => Rw::orderBy('kode')->get(), // Small list for basic dropdown
-            'masterRwOptions' => $this->pendudukService->getMasterRwOptions()
+            'masterRwOptions' => $this->pendudukService->getMasterRwOptions(),
         ]);
     }
 
@@ -84,9 +85,9 @@ class PendudukController extends Controller
 
         try {
             $validated = $request->validated();
-            
+
             // Automatically set dusun_id if rt_id is provided but dusun_id is missing
-            if (!empty($validated['rt_id']) && empty($validated['dusun_id'])) {
+            if (! empty($validated['rt_id']) && empty($validated['dusun_id'])) {
                 $rtModel = Rt::find($validated['rt_id']);
                 if ($rtModel) {
                     $validated['dusun_id'] = $rtModel->dusun_id;
@@ -98,15 +99,15 @@ class PendudukController extends Controller
                 $request->input('family_members', [])
             );
 
-            $familyCount = count(array_filter($request->input('family_members', []), fn($m) => !empty($m['nik'])));
-            $message = 'Data penduduk berhasil ditambahkan!' . ($familyCount > 0 ? " Beserta {$familyCount} anggota keluarga." : '');
+            $familyCount = count(array_filter($request->input('family_members', []), fn ($m) => ! empty($m['nik'])));
+            $message = 'Data penduduk berhasil ditambahkan!'.($familyCount > 0 ? " Beserta {$familyCount} anggota keluarga." : '');
 
             return redirect()->route('penduduk.index', $this->getFilterRedirect($request, $penduduk))
                 ->with('success', $message);
         } catch (\Exception $e) {
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'Gagal menambahkan data penduduk: ' . $e->getMessage());
+                ->with('error', 'Gagal menambahkan data penduduk: '.$e->getMessage());
         }
     }
 
@@ -118,14 +119,15 @@ class PendudukController extends Controller
         Gate::authorize('penduduk.view');
 
         $penduduk->load([
-            'mutasis', 
-            'kartuKeluarga.rtMaster', 
-            'kartuKeluarga.rwMaster', 
+            'mutasis',
+            'kartuKeluarga.rtMaster',
+            'kartuKeluarga.rwMaster',
             'kartuKeluarga.dusunMaster',
-            'kartuKeluarga.penduduks'
+            'kartuKeluarga.penduduks',
         ]);
+
         return Inertia::render('Tenant/Penduduk/Show', [
-            'penduduk' => $penduduk
+            'penduduk' => $penduduk,
         ]);
     }
 
@@ -135,11 +137,11 @@ class PendudukController extends Controller
     public function edit(Penduduk $penduduk)
     {
         Gate::authorize('penduduk.edit');
-        
+
         return Inertia::render('Tenant/Penduduk/Edit', [
             'penduduk' => $penduduk->load('kartuKeluarga.rtMaster', 'kartuKeluarga.rwMaster', 'kartuKeluarga.dusunMaster'),
             'rws' => Rw::orderBy('kode')->get(),
-            'masterRwOptions' => $this->pendudukService->getMasterRwOptions()
+            'masterRwOptions' => $this->pendudukService->getMasterRwOptions(),
         ]);
     }
 
@@ -152,9 +154,9 @@ class PendudukController extends Controller
 
         try {
             $validated = $request->validated();
-            
+
             // Sync dusun_id if rt_id changed
-            if (!empty($validated['rt_id']) && $validated['rt_id'] != $penduduk->rt_id) {
+            if (! empty($validated['rt_id']) && $validated['rt_id'] != $penduduk->rt_id) {
                 // dusun_id is no longer stored on penduduk
             }
 
@@ -165,7 +167,7 @@ class PendudukController extends Controller
         } catch (\Exception $e) {
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'Gagal memperbarui data penduduk: ' . $e->getMessage());
+                ->with('error', 'Gagal memperbarui data penduduk: '.$e->getMessage());
         }
     }
 
@@ -178,10 +180,11 @@ class PendudukController extends Controller
 
         try {
             $penduduk->delete();
+
             return redirect()->route('penduduk.index', $this->getFilterRedirect(request(), $penduduk))
                 ->with('success', 'Data penduduk berhasil dihapus!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Gagal menghapus penduduk: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal menghapus penduduk: '.$e->getMessage());
         }
     }
 
@@ -193,7 +196,8 @@ class PendudukController extends Controller
         Gate::authorize('penduduk.export');
         set_time_limit(300);
         ini_set('memory_limit', '512M');
-        return Excel::download(new PendudukExport($request), 'data_penduduk_' . now()->format('Y-m-d_H-i-s') . '.xlsx');
+
+        return Excel::download(new PendudukExport($request), 'data_penduduk_'.now()->format('Y-m-d_H-i-s').'.xlsx');
     }
 
     /**
@@ -210,15 +214,15 @@ class PendudukController extends Controller
         ]);
 
         $rtModel = Rt::find($validated['rt_id']);
-        if (!$rtModel || (int)$rtModel->rw_id !== (int)$validated['rw_id']) {
+        if (! $rtModel || (int) $rtModel->rw_id !== (int) $validated['rw_id']) {
             return redirect()->back()->withInput()->with('error', 'RT tidak sesuai dengan RW yang dipilih.');
         }
 
         $validated['dusun_id'] = $rtModel->dusun_id;
 
         try {
-            $kk = \App\Models\KartuKeluarga::where('nkk', $nkk)->firstOrFail();
-            
+            $kk = KartuKeluarga::where('nkk', $nkk)->firstOrFail();
+
             $kk->update([
                 'alamat' => $validated['alamat'],
                 'rt_id' => $validated['rt_id'],
@@ -226,12 +230,12 @@ class PendudukController extends Controller
                 'dusun_id' => $validated['dusun_id'],
             ]);
 
-            app(\App\Services\Kependudukan\KartuKeluargaService::class)->recalculate($kk->id);
+            app(KartuKeluargaService::class)->recalculate($kk->id);
 
             return redirect()->route('penduduk.index', $this->getFilterRedirect($request))
-                ->with('success', "Alamat keluarga berhasil diperbarui lewat tabel Kartu Keluarga!");
+                ->with('success', 'Alamat keluarga berhasil diperbarui lewat tabel Kartu Keluarga!');
         } catch (\Exception $e) {
-            return redirect()->back()->withInput()->with('error', 'Gagal update alamat: ' . $e->getMessage());
+            return redirect()->back()->withInput()->with('error', 'Gagal update alamat: '.$e->getMessage());
         }
     }
 
@@ -250,15 +254,21 @@ class PendudukController extends Controller
             parse_str(parse_url($request->header('referer'), PHP_URL_QUERY) ?? '', $filters);
         }
 
-        $filters = array_filter($filters, fn($v) => $v !== null && $v !== ''); 
+        $filters = array_filter($filters, fn ($v) => $v !== null && $v !== '');
 
-        if (!empty($filters) && $penduduk) {
+        if (! empty($filters) && $penduduk) {
             $visible = true;
-            if (($filters['rt_id'] ?? null) && $filters['rt_id'] != $penduduk->rt_id) $visible = false;
-            if (($filters['rw_id'] ?? null) && $filters['rw_id'] != $penduduk->rw_id) $visible = false;
-            if (($filters['dusun_id'] ?? null) && $filters['dusun_id'] != $penduduk->dusun_id) $visible = false;
-            
-            if (!$visible) {
+            if (($filters['rt_id'] ?? null) && $filters['rt_id'] != $penduduk->rt_id) {
+                $visible = false;
+            }
+            if (($filters['rw_id'] ?? null) && $filters['rw_id'] != $penduduk->rw_id) {
+                $visible = false;
+            }
+            if (($filters['dusun_id'] ?? null) && $filters['dusun_id'] != $penduduk->dusun_id) {
+                $visible = false;
+            }
+
+            if (! $visible) {
                 $filters['rt_id'] = $penduduk->rt_id;
                 $filters['rw_id'] = $penduduk->rw_id;
                 $filters['dusun_id'] = $penduduk->dusun_id;
@@ -274,13 +284,18 @@ class PendudukController extends Controller
     public function checkNIKExists(Request $request)
     {
         $nik = $request->get('nik');
-        if (strlen($nik) !== 16) return response()->json(['exists' => false]);
-        
+        if (strlen($nik) !== 16) {
+            return response()->json(['exists' => false]);
+        }
+
         $query = Penduduk::withWilayah()->where('nik', $nik);
-        if ($request->exclude_id) $query->where('id', '!=', $request->exclude_id);
-        
+        if ($request->exclude_id) {
+            $query->where('id', '!=', $request->exclude_id);
+        }
+
         $penduduk = $query->first();
-        return response()->json(['exists' => !!$penduduk, 'data' => $penduduk]);
+
+        return response()->json(['exists' => (bool) $penduduk, 'data' => $penduduk]);
     }
 
     /**
@@ -289,19 +304,19 @@ class PendudukController extends Controller
     public function search(Request $request)
     {
         $query = $request->get('q');
-        
+
         if (strlen($query) < 3) {
-             return response()->json([]);
+            return response()->json([]);
         }
 
         try {
-            $penduduks = Penduduk::where(function($q) use ($query) {
-                            $q->where('nama', 'like', "%{$query}%")
-                              ->orWhere('nik', 'like', "%{$query}%");
-                        })
-                        ->limit(10)
-                        ->get(['id', 'nama', 'nik', 'kartu_keluarga_id', 'pekerjaan']);
-                        
+            $penduduks = Penduduk::where(function ($q) use ($query) {
+                $q->where('nama', 'like', "%{$query}%")
+                    ->orWhere('nik', 'like', "%{$query}%");
+            })
+                ->limit(10)
+                ->get(['id', 'nama', 'nik', 'kartu_keluarga_id', 'pekerjaan']);
+
             return response()->json($penduduks);
         } catch (\Exception $e) {
             return response()->json(['error' => $e->getMessage()], 500);

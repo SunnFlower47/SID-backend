@@ -2,15 +2,16 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Casts\Attribute;
-use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class PenerimaBantuanSosial extends Model
 {
     use LogsActivity;
+
     protected $fillable = [
         'bantuan_sosial_id',
         'penduduk_id',
@@ -19,13 +20,13 @@ class PenerimaBantuanSosial extends Model
         'tanggal_penerimaan',
         'status_penerimaan',
         'keterangan',
-        'data_tambahan'
+        'data_tambahan',
     ];
 
     protected $casts = [
         'tanggal_penerimaan' => 'date',
         'nilai_diterima' => 'decimal:2',
-        'data_tambahan' => 'array'
+        'data_tambahan' => 'array',
     ];
 
     /**
@@ -58,7 +59,7 @@ class PenerimaBantuanSosial extends Model
     protected function nilaiDiterimaFormatted(): Attribute
     {
         return Attribute::make(
-            get: fn () => 'Rp ' . number_format((float) $this->nilai_diterima, 0, ',', '.')
+            get: fn () => 'Rp '.number_format((float) $this->nilai_diterima, 0, ',', '.')
         );
     }
 
@@ -68,7 +69,7 @@ class PenerimaBantuanSosial extends Model
     protected function statusPenerimaanLabel(): Attribute
     {
         return Attribute::make(
-            get: fn () => match($this->status_penerimaan) {
+            get: fn () => match ($this->status_penerimaan) {
                 'aktif' => 'Aktif',
                 'ditangguhkan' => 'Ditangguhkan',
                 'dihentikan' => 'Dihentikan',

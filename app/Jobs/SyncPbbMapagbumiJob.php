@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\PajakPbbObjek;
+use App\Models\PajakPbbTagihan;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -16,6 +17,7 @@ class SyncPbbMapagbumiJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     protected $pbbObjek;
+
     protected $delaySeconds;
 
     /**
@@ -34,23 +36,23 @@ class SyncPbbMapagbumiJob implements ShouldQueue
     {
         try {
             $nop = str_replace(['.', '-'], '', $this->pbbObjek->nop);
-            
-            $response = Http::timeout(30)->withoutVerifying()->get('https://mapagbumi.purwakartakab.go.id/nop?nop=' . $nop);
-            
+
+            $response = Http::timeout(30)->withoutVerifying()->get('https://mapagbumi.purwakartakab.go.id/nop?nop='.$nop);
+
             if ($response->successful()) {
                 $html = $response->body();
-                
+
                 // Extract data-page attribute
                 if (preg_match('/<div[^>]*id="app"[^>]*data-page="([^"]+)"/', $html, $matches)) {
                     $jsonStr = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
                     $data = json_decode($jsonStr, true);
-                    
+
                     if (isset($data['props'])) {
                         $props = $data['props'];
 
                         // Extract uncensored name from dataSppt if available
                         $uncensoredName = null;
-                        if (!empty($props['dataSppt']) && isset($props['dataSppt'][0]['nm_wp_sppt'])) {
+                        if (! empty($props['dataSppt']) && isset($props['dataSppt'][0]['nm_wp_sppt'])) {
                             $uncensoredName = $props['dataSppt'][0]['nm_wp_sppt'];
                         }
 
@@ -65,18 +67,18 @@ class SyncPbbMapagbumiJob implements ShouldQueue
 
                         if ($uncensoredName) {
                             $updateData['nama_wp'] = $uncensoredName;
-                        } else if (empty($this->pbbObjek->nama_wp)) {
+                        } elseif (empty($this->pbbObjek->nama_wp)) {
                             // Hanya gunakan nama bersensor jika DB masih kosong
                             $updateData['nama_wp'] = $props['nm_wp'] ?? null;
                         }
 
                         $this->pbbObjek->update($updateData);
-                        
+
                         // Delete old tagihan to replace with new ones
                         $this->pbbObjek->tagihans()->delete();
-                        
+
                         // Insert new tagihan
-                        if (!empty($props['dataSppt'])) {
+                        if (! empty($props['dataSppt'])) {
                             $tagihans = [];
                             foreach ($props['dataSppt'] as $sppt) {
                                 $tagihans[] = [
@@ -91,17 +93,17 @@ class SyncPbbMapagbumiJob implements ShouldQueue
                                     'updated_at' => now(),
                                 ];
                             }
-                            
+
                             // Batch insert
-                            \App\Models\PajakPbbTagihan::insert($tagihans);
+                            PajakPbbTagihan::insert($tagihans);
                         }
                     }
                 }
             } else {
-                Log::warning("Gagal fetch data NOP: {$nop}, status HTTP: " . $response->status());
+                Log::warning("Gagal fetch data NOP: {$nop}, status HTTP: ".$response->status());
             }
         } catch (\Exception $e) {
-            Log::error("Error saat scraping NOP {$this->pbbObjek->nop}: " . $e->getMessage());
+            Log::error("Error saat scraping NOP {$this->pbbObjek->nop}: ".$e->getMessage());
         }
 
         // Delay to prevent rate limiting

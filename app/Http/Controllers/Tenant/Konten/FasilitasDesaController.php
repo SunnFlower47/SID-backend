@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Tenant\Konten;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\FasilitasDesa;
-use Inertia\Inertia;
 use App\Http\Requests\Konten\StoreFasilitasDesaRequest;
 use App\Http\Requests\Konten\UpdateFasilitasDesaRequest;
+use App\Models\Dusun;
+use App\Models\FasilitasDesa;
+use App\Models\Rt;
+use App\Models\Rw;
 use App\Services\System\FileUploadService;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class FasilitasDesaController extends Controller
 {
@@ -26,15 +29,15 @@ class FasilitasDesaController extends Controller
     public function index(Request $request)
     {
         return Inertia::render('Tenant/FasilitasDesa/Index', [
-            'fasilitas' => Inertia::defer(fn() => FasilitasDesa::query()
-                ->when($request->search, function($query, $search) {
+            'fasilitas' => Inertia::defer(fn () => FasilitasDesa::query()
+                ->when($request->search, function ($query, $search) {
                     $query->where('nama', 'like', "%{$search}%")
-                          ->orWhere('alamat', 'like', "%{$search}%");
+                        ->orWhere('alamat', 'like', "%{$search}%");
                 })
-                ->when($request->jenis, function($query, $jenis) {
+                ->when($request->jenis, function ($query, $jenis) {
                     $query->where('jenis', $jenis);
                 })
-                ->when($request->status, function($query, $status) {
+                ->when($request->status, function ($query, $status) {
                     $query->where('status_aktif', $status === 'aktif');
                 })
                 ->with(['rt', 'rw', 'dusun'])
@@ -42,7 +45,7 @@ class FasilitasDesaController extends Controller
                 ->paginate(15)
                 ->withQueryString()
             ),
-            'stats' => Inertia::defer(fn() => [
+            'stats' => Inertia::defer(fn () => [
                 'total' => FasilitasDesa::count(),
                 'aktif' => FasilitasDesa::where('status_aktif', true)->count(),
                 'pendidikan' => FasilitasDesa::where('jenis', 'sekolah')->count(),
@@ -50,7 +53,7 @@ class FasilitasDesaController extends Controller
                 'ibadah' => FasilitasDesa::whereIn('jenis', ['masjid', 'gereja'])->count(),
             ]),
             'filters' => $request->all(['search', 'jenis', 'status']),
-            'jenisOptions' => $this->getJenisOptions()
+            'jenisOptions' => $this->getJenisOptions(),
         ]);
     }
 
@@ -62,11 +65,11 @@ class FasilitasDesaController extends Controller
         return Inertia::render('Tenant/FasilitasDesa/Create', [
             'jenisOptions' => $this->getJenisOptions(),
             'wilayah' => [
-                'dusun' => \App\Models\Dusun::all(),
-                'rw' => \App\Models\Rw::all(),
-                'rt' => \App\Models\Rt::all(),
+                'dusun' => Dusun::all(),
+                'rw' => Rw::all(),
+                'rt' => Rt::all(),
             ],
-            'masterRwOptions' => $this->getMasterRwOptions()
+            'masterRwOptions' => $this->getMasterRwOptions(),
         ]);
     }
 
@@ -96,8 +99,9 @@ class FasilitasDesaController extends Controller
     public function show(FasilitasDesa $fasilitasDesa)
     {
         $fasilitasDesa->load(['rt', 'rw', 'dusun']);
+
         return Inertia::render('Tenant/FasilitasDesa/Show', [
-            'fasilitas' => $fasilitasDesa
+            'fasilitas' => $fasilitasDesa,
         ]);
     }
 
@@ -110,11 +114,11 @@ class FasilitasDesaController extends Controller
             'fasilitas' => $fasilitasDesa,
             'jenisOptions' => $this->getJenisOptions(),
             'wilayah' => [
-                'dusun' => \App\Models\Dusun::all(),
-                'rw' => \App\Models\Rw::all(),
-                'rt' => \App\Models\Rt::all(),
+                'dusun' => Dusun::all(),
+                'rw' => Rw::all(),
+                'rt' => Rt::all(),
             ],
-            'masterRwOptions' => $this->getMasterRwOptions()
+            'masterRwOptions' => $this->getMasterRwOptions(),
         ]);
     }
 
@@ -170,19 +174,19 @@ class FasilitasDesaController extends Controller
 
     private function getMasterRwOptions()
     {
-        return \App\Models\Rw::with('rts')->orderBy('kode')->get()->map(function($rw) {
+        return Rw::with('rts')->orderBy('kode')->get()->map(function ($rw) {
             return [
                 'id' => $rw->id,
                 'kode' => $rw->kode,
                 'nama' => $rw->nama,
-                'rts' => $rw->rts->map(function($rt) {
+                'rts' => $rw->rts->map(function ($rt) {
                     return [
                         'id' => $rt->id,
                         'kode' => $rt->kode,
                         'dusun_id' => $rt->dusun_id,
-                        'dusun' => optional($rt->dusun)->nama
+                        'dusun' => optional($rt->dusun)->nama,
                     ];
-                })
+                }),
             ];
         });
     }

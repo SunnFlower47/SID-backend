@@ -3,17 +3,18 @@
 namespace App\Exports;
 
 use Maatwebsite\Excel\Concerns\FromArray;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use Maatwebsite\Excel\Concerns\WithColumnFormatting;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Style\Color;
-use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Color;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class PajakPbbTemplateExport implements FromArray, WithHeadings, WithStyles, WithColumnWidths, WithColumnFormatting
+class PajakPbbTemplateExport implements FromArray, WithColumnFormatting, WithColumnWidths, WithHeadings, WithStyles
 {
     public function array(): array
     {
@@ -36,7 +37,7 @@ class PajakPbbTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
     {
         return [
             // Ensure NOP is formatted as text so it doesn't become scientific notation (3.2E+17)
-            'A' => \PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_TEXT,
+            'A' => NumberFormat::FORMAT_TEXT,
         ];
     }
 
@@ -94,7 +95,7 @@ class PajakPbbTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 'color' => ['argb' => 'FF6B7280'], // Gray-500
             ],
         ]);
-        
+
         // Text align center and red color for the warning text row
         $sheet->getStyle('A4:B4')->applyFromArray([
             'font' => [
@@ -103,7 +104,7 @@ class PajakPbbTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
             ],
             'alignment' => [
                 'horizontal' => Alignment::HORIZONTAL_CENTER,
-            ]
+            ],
         ]);
 
         $sheet->getRowDimension(1)->setRowHeight(30);

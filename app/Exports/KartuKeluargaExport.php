@@ -2,20 +2,21 @@
 
 namespace App\Exports;
 
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use Maatwebsite\Excel\Concerns\WithColumnFormatting;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class KartuKeluargaExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithColumnWidths, WithColumnFormatting
+class KartuKeluargaExport implements FromCollection, WithColumnFormatting, WithColumnWidths, WithHeadings, WithMapping, WithStyles
 {
     protected $request;
 
@@ -31,9 +32,9 @@ class KartuKeluargaExport implements FromCollection, WithHeadings, WithMapping, 
             ->leftJoin('rws', 'kk.rw_id', '=', 'rws.id')
             ->leftJoin('dusuns', 'kk.dusun_id', '=', 'dusuns.id')
             ->leftJoin('penduduks as p', 'p.kartu_keluarga_id', '=', 'kk.id')
-            ->leftJoin('mutasis as m', function($join) {
+            ->leftJoin('mutasis as m', function ($join) {
                 $join->on('m.penduduk_id', '=', 'p.id')
-                     ->whereIn('m.jenis_mutasi', ['kematian', 'pindah_keluar', 'pisah_kk']);
+                    ->whereIn('m.jenis_mutasi', ['kematian', 'pindah_keluar', 'pisah_kk']);
             })
             ->select([
                 'kk.nkk',
@@ -49,29 +50,29 @@ class KartuKeluargaExport implements FromCollection, WithHeadings, WithMapping, 
                 'kk.anggota_pisah_kk',
                 'kk.status_kk',
                 'kk.created_at as tanggal_dibuat',
-                'kk.updated_at as tanggal_update'
+                'kk.updated_at as tanggal_update',
             ])
             ->groupBy('kk.id', 'kk.nkk', 'kk.nama_kepala_keluarga', 'rts.kode', 'rws.kode', 'dusuns.nama', 'kk.alamat', 'kk.jumlah_anggota', 'kk.anggota_aktif', 'kk.anggota_meninggal', 'kk.anggota_pindah', 'kk.anggota_pisah_kk', 'kk.status_kk', 'kk.created_at', 'kk.updated_at');
 
         // Apply filters from request
         if ($this->request) {
             // Search filter
-            if (!empty($this->request['search'])) {
+            if (! empty($this->request['search'])) {
                 $search = $this->request['search'];
-                $query->where(function($q) use ($search) {
+                $query->where(function ($q) use ($search) {
                     $q->where('kk.nkk', 'like', "%{$search}%")
-                      ->orWhere('kk.nama_kepala_keluarga', 'like', "%{$search}%");
+                        ->orWhere('kk.nama_kepala_keluarga', 'like', "%{$search}%");
                 });
             }
 
             // Wilayah filters
-            if (!empty($this->request['dusun'])) {
+            if (! empty($this->request['dusun'])) {
                 $query->where('kk.dusun_id', $this->request['dusun']);
             }
-            if (!empty($this->request['rw'])) {
+            if (! empty($this->request['rw'])) {
                 $query->where('kk.rw_id', $this->request['rw']);
             }
-            if (!empty($this->request['rt'])) {
+            if (! empty($this->request['rt'])) {
                 $query->where('kk.rt_id', $this->request['rt']);
             }
 
@@ -87,8 +88,8 @@ class KartuKeluargaExport implements FromCollection, WithHeadings, WithMapping, 
         }
 
         return $query
-            ->orderByRaw("CAST(rts.kode AS UNSIGNED)")
-            ->orderByRaw("CAST(rws.kode AS UNSIGNED)")
+            ->orderByRaw('CAST(rts.kode AS UNSIGNED)')
+            ->orderByRaw('CAST(rws.kode AS UNSIGNED)')
             ->orderBy('dusuns.nama')
             ->orderBy('kk.nama_kepala_keluarga')
             ->get();
@@ -111,7 +112,7 @@ class KartuKeluargaExport implements FromCollection, WithHeadings, WithMapping, 
             'ANGGOTA PISAH KK',
             'STATUS KK',
             'TANGGAL DIBUAT',
-            'TANGGAL UPDATE'
+            'TANGGAL UPDATE',
         ];
     }
 
@@ -131,7 +132,7 @@ class KartuKeluargaExport implements FromCollection, WithHeadings, WithMapping, 
 
         return [
             $no,
-            "'" . $kk->nkk, // Add apostrophe prefix to force text format
+            "'".$kk->nkk, // Add apostrophe prefix to force text format
             $kk->nama_kepala_keluarga ?: 'Tidak ada',
             $kk->rt ?: '-',
             $kk->rw ?: '-',
@@ -143,8 +144,8 @@ class KartuKeluargaExport implements FromCollection, WithHeadings, WithMapping, 
             $kk->anggota_pindah,
             $kk->anggota_pisah_kk,
             $status,
-            \Carbon\Carbon::parse($kk->tanggal_dibuat)->format('d/m/Y'),
-            \Carbon\Carbon::parse($kk->tanggal_update)->format('d/m/Y H:i')
+            Carbon::parse($kk->tanggal_dibuat)->format('d/m/Y'),
+            Carbon::parse($kk->tanggal_update)->format('d/m/Y H:i'),
         ];
     }
 
@@ -155,36 +156,36 @@ class KartuKeluargaExport implements FromCollection, WithHeadings, WithMapping, 
             'font' => [
                 'bold' => true,
                 'color' => ['rgb' => 'FFFFFF'],
-                'size' => 12
+                'size' => 12,
             ],
             'fill' => [
                 'fillType' => Fill::FILL_SOLID,
-                'startColor' => ['rgb' => '16A34A'] // Green-600
+                'startColor' => ['rgb' => '16A34A'], // Green-600
             ],
             'alignment' => [
                 'horizontal' => Alignment::HORIZONTAL_CENTER,
-                'vertical' => Alignment::VERTICAL_CENTER
+                'vertical' => Alignment::VERTICAL_CENTER,
             ],
             'borders' => [
                 'allBorders' => [
                     'borderStyle' => Border::BORDER_THIN,
-                    'color' => ['rgb' => '000000']
-                ]
-            ]
+                    'color' => ['rgb' => '000000'],
+                ],
+            ],
         ]);
 
         // Style data rows
         $lastRow = $sheet->getHighestRow();
-        $sheet->getStyle('A2:O' . $lastRow)->applyFromArray([
+        $sheet->getStyle('A2:O'.$lastRow)->applyFromArray([
             'borders' => [
                 'allBorders' => [
                     'borderStyle' => Border::BORDER_THIN,
-                    'color' => ['rgb' => 'CCCCCC']
-                ]
+                    'color' => ['rgb' => 'CCCCCC'],
+                ],
             ],
             'alignment' => [
-                'vertical' => Alignment::VERTICAL_CENTER
-            ]
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
         ]);
 
         // Auto row height
@@ -223,4 +224,3 @@ class KartuKeluargaExport implements FromCollection, WithHeadings, WithMapping, 
         ];
     }
 }
-

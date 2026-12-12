@@ -2,18 +2,18 @@
 
 namespace App\Models;
 
+use App\Traits\HasWilayahLabels;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\HasWilayahLabels;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class KartuKeluarga extends Model
 {
-    use HasWilayahLabels, SoftDeletes, HasFactory, LogsActivity;
+    use HasFactory, HasWilayahLabels, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'nkk',
@@ -78,7 +78,6 @@ class KartuKeluarga extends Model
     {
         return $query->with(['rtMaster', 'rwMaster', 'dusunMaster']);
     }
-
 
     // =========================================================
     // RELATIONS — existing
@@ -159,9 +158,10 @@ class KartuKeluarga extends Model
      */
     public function harisBermasalah(): ?int
     {
-        if (!$this->kk_bermasalah_sejak) {
+        if (! $this->kk_bermasalah_sejak) {
             return null;
         }
+
         return (int) $this->kk_bermasalah_sejak->diffInDays(now());
     }
 

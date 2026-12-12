@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\Berita;
 use App\Http\Resources\BeritaResource;
-use Illuminate\Support\Facades\Validator;
+use App\Models\Berita;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Validator;
 
 class BeritaController extends Controller
 {
@@ -17,7 +17,7 @@ class BeritaController extends Controller
     public function index(Request $request)
     {
         // Cache key berdasarkan parameter request
-        $cacheKey = 'api_berita_index_' . md5(serialize($request->all()));
+        $cacheKey = 'api_berita_index_'.md5(serialize($request->all()));
 
         return Cache::remember($cacheKey, 15, function () use ($request) {
             $query = Berita::published()->with('author');
@@ -29,9 +29,9 @@ class BeritaController extends Controller
 
             // Search
             if ($request->has('search') && $request->search) {
-                $query->where(function($q) use ($request) {
+                $query->where(function ($q) use ($request) {
                     $q->where('judul', 'like', "%{$request->search}%")
-                      ->orWhere('konten', 'like', "%{$request->search}%");
+                        ->orWhere('konten', 'like', "%{$request->search}%");
                 });
             }
 
@@ -41,7 +41,7 @@ class BeritaController extends Controller
             }
 
             $beritas = $query->orderBy('published_at', 'desc')
-                            ->paginate($request->get('per_page', 10));
+                ->paginate($request->get('per_page', 10));
 
             return response()->json([
                 'success' => true,
@@ -50,8 +50,8 @@ class BeritaController extends Controller
                     'current_page' => $beritas->currentPage(),
                     'last_page' => $beritas->lastPage(),
                     'per_page' => $beritas->perPage(),
-                    'total' => $beritas->total()
-                ]
+                    'total' => $beritas->total(),
+                ],
             ]);
         });
     }
@@ -66,30 +66,30 @@ class BeritaController extends Controller
 
         return Cache::remember($cacheKey, 15, function () use ($slug) {
             $berita = Berita::published()
-                            ->with('author')
-                            ->where('slug', $slug)
-                            ->first();
+                ->with('author')
+                ->where('slug', $slug)
+                ->first();
 
-            if (!$berita) {
+            if (! $berita) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Berita tidak ditemukan'
+                    'message' => 'Berita tidak ditemukan',
                 ], 404);
             }
 
             // Get related berita
             $relatedBeritas = Berita::published()
-                                    ->where('kategori', $berita->kategori)
-                                    ->where('id', '!=', $berita->id)
-                                    ->limit(3)
-                                    ->get();
+                ->where('kategori', $berita->kategori)
+                ->where('id', '!=', $berita->id)
+                ->limit(3)
+                ->get();
 
             return response()->json([
                 'success' => true,
                 'data' => [
                     'berita' => new BeritaResource($berita),
-                    'related' => BeritaResource::collection($relatedBeritas)
-                ]
+                    'related' => BeritaResource::collection($relatedBeritas),
+                ],
             ]);
         });
     }
@@ -102,16 +102,16 @@ class BeritaController extends Controller
         // Redis cache untuk 10 menit (featured berita jarang berubah)
         return Cache::remember('api_berita_featured', 15, function () {
             $beritas = Berita::published()
-                            ->featured()
-                            ->select('id', 'judul', 'excerpt', 'gambar', 'slug', 'published_at', 'kategori')
-                            ->with(['author:id,name'])
-                            ->orderBy('published_at', 'desc')
-                            ->limit(5)
-                            ->get();
+                ->featured()
+                ->select('id', 'judul', 'excerpt', 'gambar', 'slug', 'published_at', 'kategori')
+                ->with(['author:id,name'])
+                ->orderBy('published_at', 'desc')
+                ->limit(5)
+                ->get();
 
             return response()->json([
                 'success' => true,
-                'data' => BeritaResource::collection($beritas)
+                'data' => BeritaResource::collection($beritas),
             ]);
         });
     }
@@ -124,13 +124,13 @@ class BeritaController extends Controller
         // Redis cache untuk 1 jam (categories jarang berubah)
         return Cache::remember('api_berita_categories', 15, function () {
             $categories = Berita::published()
-                                ->select('kategori')
-                                ->distinct()
-                                ->pluck('kategori');
+                ->select('kategori')
+                ->distinct()
+                ->pluck('kategori');
 
             return response()->json([
                 'success' => true,
-                'data' => $categories
+                'data' => $categories,
             ]);
         });
     }
@@ -143,15 +143,15 @@ class BeritaController extends Controller
         // Redis cache untuk 5 menit (sering berubah tapi tidak terlalu sering)
         return Cache::remember('api_berita_latest', 15, function () {
             $beritas = Berita::published()
-                            ->select('id', 'judul', 'excerpt', 'gambar', 'slug', 'published_at', 'kategori')
-                            ->with(['author:id,name'])
-                            ->orderBy('published_at', 'desc')
-                            ->limit(6)
-                            ->get();
+                ->select('id', 'judul', 'excerpt', 'gambar', 'slug', 'published_at', 'kategori')
+                ->with(['author:id,name'])
+                ->orderBy('published_at', 'desc')
+                ->limit(6)
+                ->get();
 
             return response()->json([
                 'success' => true,
-                'data' => BeritaResource::collection($beritas)
+                'data' => BeritaResource::collection($beritas),
             ]);
         });
     }
@@ -162,31 +162,31 @@ class BeritaController extends Controller
     public function search(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'q' => 'required|string|min:3|max:255'
+            'q' => 'required|string|min:3|max:255',
         ]);
 
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Query minimal 3 karakter',
-                'errors' => $validator->errors()
+                'errors' => $validator->errors(),
             ], 400);
         }
 
         // Cache search results untuk 30 detik
-        $cacheKey = 'api_berita_search_' . md5($request->input('q'));
+        $cacheKey = 'api_berita_search_'.md5($request->input('q'));
 
         return Cache::remember($cacheKey, 15, function () use ($request) {
             $query = $request->input('q');
             $beritas = Berita::published()
-                            ->with('author')
-                            ->where(function($q) use ($query) {
-                                $q->where('judul', 'like', "%{$query}%")
-                                  ->orWhere('konten', 'like', "%{$query}%")
-                                  ->orWhere('kategori', 'like', "%{$query}%");
-                            })
-                            ->orderBy('published_at', 'desc')
-                            ->paginate($request->get('per_page', 10));
+                ->with('author')
+                ->where(function ($q) use ($query) {
+                    $q->where('judul', 'like', "%{$query}%")
+                        ->orWhere('konten', 'like', "%{$query}%")
+                        ->orWhere('kategori', 'like', "%{$query}%");
+                })
+                ->orderBy('published_at', 'desc')
+                ->paginate($request->get('per_page', 10));
 
             return response()->json([
                 'success' => true,
@@ -195,8 +195,8 @@ class BeritaController extends Controller
                     'current_page' => $beritas->currentPage(),
                     'last_page' => $beritas->lastPage(),
                     'per_page' => $beritas->perPage(),
-                    'total' => $beritas->total()
-                ]
+                    'total' => $beritas->total(),
+                ],
             ]);
         });
     }
@@ -211,10 +211,10 @@ class BeritaController extends Controller
 
         return Cache::remember($cacheKey, 15, function () use ($category) {
             $beritas = Berita::published()
-                            ->with('author')
-                            ->where('kategori', $category)
-                            ->orderBy('published_at', 'desc')
-                            ->paginate(10);
+                ->with('author')
+                ->where('kategori', $category)
+                ->orderBy('published_at', 'desc')
+                ->paginate(10);
 
             return response()->json([
                 'success' => true,
@@ -223,10 +223,9 @@ class BeritaController extends Controller
                     'current_page' => $beritas->currentPage(),
                     'last_page' => $beritas->lastPage(),
                     'per_page' => $beritas->perPage(),
-                    'total' => $beritas->total()
-                ]
+                    'total' => $beritas->total(),
+                ],
             ]);
         });
     }
 }
-

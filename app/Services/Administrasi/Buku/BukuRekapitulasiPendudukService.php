@@ -3,7 +3,10 @@
 namespace App\Services\Administrasi\Buku;
 
 use App\Contracts\BukuAdministrasiInterface;
-use Illuminate\Support\Carbon;
+use App\Models\Dusun;
+use App\Models\Penduduk;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Request;
 
 class BukuRekapitulasiPendudukService implements BukuAdministrasiInterface
 {
@@ -18,7 +21,7 @@ class BukuRekapitulasiPendudukService implements BukuAdministrasiInterface
         $startOfMonth = \Carbon\Carbon::create($tahun, $bulan, 1)->startOfMonth();
         $endOfMonth = \Carbon\Carbon::create($tahun, $bulan, 1)->endOfMonth();
 
-        $dusuns = \App\Models\Dusun::orderBy('nama')->get();
+        $dusuns = Dusun::orderBy('nama')->get();
         $rekap = [];
 
         foreach ($dusuns as $d) {
@@ -41,18 +44,20 @@ class BukuRekapitulasiPendudukService implements BukuAdministrasiInterface
             'akhir_wni_l' => 0, 'akhir_wni_p' => 0, 'akhir_wna_l' => 0, 'akhir_wna_p' => 0,
         ];
 
-        $penduduks = \App\Models\Penduduk::withTrashed()
-            ->with(['mutasis' => function($q) use ($endOfMonth) {
+        $penduduks = Penduduk::withTrashed()
+            ->with(['mutasis' => function ($q) use ($endOfMonth) {
                 $q->where('tanggal_mutasi', '<=', $endOfMonth);
             }, 'kartuKeluarga'])
             ->get();
 
         foreach ($penduduks as $p) {
             $dusun_id = $p->kartuKeluarga && $p->kartuKeluarga->dusun_id ? $p->kartuKeluarga->dusun_id : 'unknown';
-            if (!isset($rekap[$dusun_id])) continue;
-            
+            if (! isset($rekap[$dusun_id])) {
+                continue;
+            }
+
             $isL = strtoupper($p->jenis_kelamin) == 'LAKI-LAKI' || strtoupper($p->jenis_kelamin) == 'L';
-            $isWni = true; 
+            $isWni = true;
             if (isset($p->warganegara) && strtoupper($p->warganegara) == 'WNA') {
                 $isWni = false;
             }
@@ -62,12 +67,12 @@ class BukuRekapitulasiPendudukService implements BukuAdministrasiInterface
             if ($entryMutasi && \Carbon\Carbon::parse($entryMutasi->tanggal_mutasi)->lt($entryDate)) {
                 $entryDate = \Carbon\Carbon::parse($entryMutasi->tanggal_mutasi);
             }
-            
+
             $exitMutasi = $p->mutasis->whereIn('jenis_mutasi', ['kematian', 'pindah_keluar'])->sortByDesc('tanggal_mutasi')->first();
 
             $activeAtEnd = false;
             if ($entryDate->lte($endOfMonth)) {
-                if (!$exitMutasi || \Carbon\Carbon::parse($exitMutasi->tanggal_mutasi)->gt($endOfMonth)) {
+                if (! $exitMutasi || \Carbon\Carbon::parse($exitMutasi->tanggal_mutasi)->gt($endOfMonth)) {
                     $activeAtEnd = true;
                 }
             }
@@ -78,18 +83,18 @@ class BukuRekapitulasiPendudukService implements BukuAdministrasiInterface
             $pindah = $p->mutasis->where('jenis_mutasi', 'pindah_keluar')->where('tanggal_mutasi', '>=', $startOfMonth)->first();
 
             $tambah_lahir = $lahir ? 1 : 0;
-            $tambah_datang = (!$lahir && $datang) ? 1 : 0;
-            
-            if (!$tambah_lahir && !$tambah_datang && $entryDate->between($startOfMonth, $endOfMonth)) {
+            $tambah_datang = (! $lahir && $datang) ? 1 : 0;
+
+            if (! $tambah_lahir && ! $tambah_datang && $entryDate->between($startOfMonth, $endOfMonth)) {
                 $tambah_datang = 1;
             }
 
             $kurang_mati = $mati ? 1 : 0;
-            $kurang_pindah = (!$mati && $pindah) ? 1 : 0;
+            $kurang_pindah = (! $mati && $pindah) ? 1 : 0;
 
             $akhir = $activeAtEnd ? 1 : 0;
             $awal = $akhir - ($tambah_lahir + $tambah_datang) + ($kurang_mati + $kurang_pindah);
-            
+
             if ($isWni) {
                 if ($isL) {
                     $rekap[$dusun_id]['akhir_wni_l'] += $akhir;
@@ -125,7 +130,7 @@ class BukuRekapitulasiPendudukService implements BukuAdministrasiInterface
             }
         }
 
-        if ($rekap['unknown']['awal_wni_l'] == 0 && $rekap['unknown']['akhir_wni_l'] == 0 
+        if ($rekap['unknown']['awal_wni_l'] == 0 && $rekap['unknown']['akhir_wni_l'] == 0
             && $rekap['unknown']['awal_wni_p'] == 0 && $rekap['unknown']['akhir_wni_p'] == 0) {
             unset($rekap['unknown']);
         }
@@ -134,23 +139,22 @@ class BukuRekapitulasiPendudukService implements BukuAdministrasiInterface
         // But the frontend expects a pagination object `data` array usually.
         // Let's just return a manual simple paginator format
         $values = array_values($rekap);
-        
+
         if ($isExport) {
             return $values;
         }
 
-        return new \Illuminate\Pagination\LengthAwarePaginator(
+        return new LengthAwarePaginator(
             $values,
             count($values),
             count($values) > 0 ? count($values) : 1,
             1,
-            ['path' => \Illuminate\Support\Facades\Request::url(), 'query' => \Illuminate\Support\Facades\Request::query()]
+            ['path' => Request::url(), 'query' => Request::query()]
         );
     }
 
     public function getQuery(array $filters)
     {
-        throw new \Exception("Method getQuery() not implemented for BukuRekapitulasiPendudukService.");
+        throw new \Exception('Method getQuery() not implemented for BukuRekapitulasiPendudukService.');
     }
-
 }

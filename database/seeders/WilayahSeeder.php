@@ -29,7 +29,7 @@ class WilayahSeeder extends Seeder
             $kodeRw = str_pad($i, 3, '0', STR_PAD_LEFT);
             $rw = Rw::updateOrCreate(['kode' => $kodeRw], [
                 'nama' => "RW {$kodeRw}",
-                'is_active' => true
+                'is_active' => true,
             ]);
 
             // 3. Create RT 001 - 004 for each RW
@@ -37,11 +37,11 @@ class WilayahSeeder extends Seeder
                 $kodeRt = str_pad($j, 3, '0', STR_PAD_LEFT);
                 Rt::updateOrCreate([
                     'kode' => $kodeRt,
-                    'rw_id' => $rw->id
+                    'rw_id' => $rw->id,
                 ], [
                     'dusun_id' => ($i <= 2) ? $dsn1->id : $dsn2->id,
                     'nama' => "RT {$kodeRt}",
-                    'is_active' => true
+                    'is_active' => true,
                 ]);
             }
         }

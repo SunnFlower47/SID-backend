@@ -2,17 +2,16 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Spatie\Activitylog\Traits\LogsActivity;
-use Spatie\Activitylog\LogOptions;
-
 use App\Traits\HasWilayahLabels;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class Umkm extends Model
 {
-    use SoftDeletes, LogsActivity, HasWilayahLabels;
+    use HasWilayahLabels, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'nama_usaha',
@@ -96,7 +95,6 @@ class Umkm extends Model
         return $query->with(['rtMaster', 'rwMaster', 'dusunMaster']);
     }
 
-
     // Accessors
     public function getJenisUsahaLabelAttribute()
     {
@@ -129,7 +127,6 @@ class Umkm extends Model
     {
         return "{$this->alamat_usaha}, RT {$this->rt_label}/RW {$this->rw_label}, {$this->dusun_label}";
     }
-
 
     // Scopes
     public function scopeAktif($query)

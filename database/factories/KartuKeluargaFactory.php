@@ -4,8 +4,6 @@ namespace Database\Factories;
 
 use App\Models\KartuKeluarga;
 use App\Models\Rt;
-use App\Models\Rw;
-use App\Models\Dusun;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class KartuKeluargaFactory extends Factory

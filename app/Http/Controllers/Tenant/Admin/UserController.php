@@ -3,11 +3,10 @@
 namespace App\Http\Controllers\Tenant\Admin;
 
 use App\Http\Controllers\Controller;
-
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
@@ -25,6 +24,7 @@ class UserController extends Controller
         Gate::authorize('users.manage');
 
         $users = User::with('roles')->paginate(20);
+
         return view('settings.users.index', compact('users'));
     }
 
@@ -36,6 +36,7 @@ class UserController extends Controller
         Gate::authorize('users.create');
 
         $roles = Role::all();
+
         return view('settings.users.create', compact('roles'));
     }
 
@@ -51,7 +52,7 @@ class UserController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
             'roles' => 'required|array',
-            'roles.*' => 'exists:roles,id'
+            'roles.*' => 'exists:roles,id',
         ]);
 
         $user = User::create([
@@ -74,6 +75,7 @@ class UserController extends Controller
         Gate::authorize('users.manage');
 
         $user->load('roles');
+
         return view('settings.users.show', compact('user'));
     }
 
@@ -86,6 +88,7 @@ class UserController extends Controller
 
         $roles = Role::all();
         $user->load('roles');
+
         return view('settings.users.edit', compact('user', 'roles'));
     }
 
@@ -98,10 +101,10 @@ class UserController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
+            'email' => 'required|string|email|max:255|unique:users,email,'.$user->id,
             'password' => 'nullable|string|min:8|confirmed',
             'roles' => 'required|array',
-            'roles.*' => 'exists:roles,id'
+            'roles.*' => 'exists:roles,id',
         ]);
 
         $user->update([

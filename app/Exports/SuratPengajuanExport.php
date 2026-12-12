@@ -3,15 +3,17 @@
 namespace App\Exports;
 
 use App\Models\SuratPengajuan;
+use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class SuratPengajuanExport implements FromQuery, WithChunkReading, WithHeadings, WithMapping, WithStyles, WithColumnWidths
+class SuratPengajuanExport implements FromQuery, WithChunkReading, WithColumnWidths, WithHeadings, WithMapping, WithStyles
 {
     protected $filters;
 
@@ -63,7 +65,7 @@ class SuratPengajuanExport implements FromQuery, WithChunkReading, WithHeadings,
             'Tanggal Pengajuan',
             'Tanggal Selesai',
             'Keterangan',
-            'Dibuat Pada'
+            'Dibuat Pada',
         ];
     }
 
@@ -76,15 +78,15 @@ class SuratPengajuanExport implements FromQuery, WithChunkReading, WithHeadings,
             $surat->nomor_surat,
             $surat->surat_type,
             $surat->penduduk->nama ?? '-',
-            $surat->penduduk->nik ? "'" . $surat->penduduk->nik : '-',
+            $surat->penduduk->nik ? "'".$surat->penduduk->nik : '-',
             $surat->penduduk->alamat ?? '-',
-            'RT ' . ($surat->penduduk->rt_label ?? '-') . ' / RW ' . ($surat->penduduk->rw_label ?? '-'),
+            'RT '.($surat->penduduk->rt_label ?? '-').' / RW '.($surat->penduduk->rw_label ?? '-'),
             $surat->penduduk->dusun_label ?? '-',
             $surat->status,
-            $surat->tanggal_pengajuan ? (is_string($surat->tanggal_pengajuan) ? \Carbon\Carbon::parse($surat->tanggal_pengajuan)->format('d/m/Y') : $surat->tanggal_pengajuan->format('d/m/Y')) : '-',
-            $surat->tanggal_selesai ? (is_string($surat->tanggal_selesai) ? \Carbon\Carbon::parse($surat->tanggal_selesai)->format('d/m/Y') : $surat->tanggal_selesai->format('d/m/Y')) : '-',
+            $surat->tanggal_pengajuan ? (is_string($surat->tanggal_pengajuan) ? Carbon::parse($surat->tanggal_pengajuan)->format('d/m/Y') : $surat->tanggal_pengajuan->format('d/m/Y')) : '-',
+            $surat->tanggal_selesai ? (is_string($surat->tanggal_selesai) ? Carbon::parse($surat->tanggal_selesai)->format('d/m/Y') : $surat->tanggal_selesai->format('d/m/Y')) : '-',
             $surat->keterangan ?? '-',
-            $surat->created_at ? $surat->created_at->format('d/m/Y H:i') : '-'
+            $surat->created_at ? $surat->created_at->format('d/m/Y H:i') : '-',
         ];
     }
 
@@ -94,10 +96,10 @@ class SuratPengajuanExport implements FromQuery, WithChunkReading, WithHeadings,
             1 => [
                 'font' => ['bold' => true],
                 'fill' => [
-                    'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                    'startColor' => ['rgb' => 'E1F5FE']
-                ]
-            ]
+                    'fillType' => Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => 'E1F5FE'],
+                ],
+            ],
         ];
     }
 
@@ -116,7 +118,7 @@ class SuratPengajuanExport implements FromQuery, WithChunkReading, WithHeadings,
             'J' => 18,
             'K' => 18,
             'L' => 30,
-            'M' => 18
+            'M' => 18,
         ];
     }
 }

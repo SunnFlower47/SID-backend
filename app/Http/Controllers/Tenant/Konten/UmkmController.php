@@ -3,13 +3,15 @@
 namespace App\Http\Controllers\Tenant\Konten;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\Umkm;
-use App\Models\Rw;
-use Inertia\Inertia;
 use App\Http\Requests\Konten\StoreUmkmRequest;
 use App\Http\Requests\Konten\UpdateUmkmRequest;
+use App\Models\Dusun;
+use App\Models\Rt;
+use App\Models\Rw;
+use App\Models\Umkm;
 use App\Services\System\FileUploadService;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class UmkmController extends Controller
 {
@@ -27,19 +29,19 @@ class UmkmController extends Controller
     public function index(Request $request)
     {
         return Inertia::render('Tenant/Umkm/Index', [
-            'umkm' => Inertia::defer(fn() => Umkm::query()
-                ->when($request->search, function($query, $search) {
+            'umkm' => Inertia::defer(fn () => Umkm::query()
+                ->when($request->search, function ($query, $search) {
                     $query->where('nama_usaha', 'like', "%{$search}%")
-                          ->orWhere('nama_pemilik', 'like', "%{$search}%")
-                          ->orWhere('alamat_usaha', 'like', "%{$search}%");
+                        ->orWhere('nama_pemilik', 'like', "%{$search}%")
+                        ->orWhere('alamat_usaha', 'like', "%{$search}%");
                 })
-                ->when($request->status, function($query, $status) {
+                ->when($request->status, function ($query, $status) {
                     $query->where('status_usaha', $status);
                 })
-                ->when($request->jenis_usaha, function($query, $jenis) {
+                ->when($request->jenis_usaha, function ($query, $jenis) {
                     $query->where('jenis_usaha', $jenis);
                 })
-                ->when($request->is_unggulan, function($query, $is_unggulan) {
+                ->when($request->is_unggulan, function ($query, $is_unggulan) {
                     $query->where('is_unggulan', $is_unggulan === 'true');
                 })
                 ->with(['rt', 'rw', 'dusun'])
@@ -47,14 +49,14 @@ class UmkmController extends Controller
                 ->paginate(15)
                 ->withQueryString()
             ),
-            'stats' => Inertia::defer(fn() => [
+            'stats' => Inertia::defer(fn () => [
                 'total' => Umkm::count(),
                 'aktif' => Umkm::where('status_usaha', 'aktif')->count(),
                 'unggulan' => Umkm::where('is_unggulan', true)->count(),
                 'verified' => Umkm::where('is_verified', true)->count(),
             ]),
             'filters' => $request->all(['search', 'status', 'jenis_usaha', 'is_unggulan']),
-            'jenisOptions' => $this->getJenisOptions()
+            'jenisOptions' => $this->getJenisOptions(),
         ]);
     }
 
@@ -66,11 +68,11 @@ class UmkmController extends Controller
         return Inertia::render('Tenant/Umkm/Create', [
             'jenisOptions' => $this->getJenisOptions(),
             'wilayah' => [
-                'dusun' => \App\Models\Dusun::all(),
-                'rw' => \App\Models\Rw::all(),
-                'rt' => \App\Models\Rt::all(),
+                'dusun' => Dusun::all(),
+                'rw' => Rw::all(),
+                'rt' => Rt::all(),
             ],
-            'masterRwOptions' => $this->getMasterRwOptions()
+            'masterRwOptions' => $this->getMasterRwOptions(),
         ]);
     }
 
@@ -105,8 +107,9 @@ class UmkmController extends Controller
     public function show(Umkm $umkm)
     {
         $umkm->load(['rt', 'rw', 'dusun']);
+
         return Inertia::render('Tenant/Umkm/Show', [
-            'umkm' => $umkm
+            'umkm' => $umkm,
         ]);
     }
 
@@ -119,11 +122,11 @@ class UmkmController extends Controller
             'umkm' => $umkm,
             'jenisOptions' => $this->getJenisOptions(),
             'wilayah' => [
-                'dusun' => \App\Models\Dusun::all(),
-                'rw' => \App\Models\Rw::all(),
-                'rt' => \App\Models\Rt::all(),
+                'dusun' => Dusun::all(),
+                'rw' => Rw::all(),
+                'rt' => Rt::all(),
             ],
-            'masterRwOptions' => $this->getMasterRwOptions()
+            'masterRwOptions' => $this->getMasterRwOptions(),
         ]);
     }
 
@@ -163,7 +166,6 @@ class UmkmController extends Controller
             ->with('success', 'Data UMKM berhasil diperbarui!');
     }
 
-
     public function destroy(Umkm $umkm)
     {
         // Delete photos
@@ -196,18 +198,18 @@ class UmkmController extends Controller
 
     private function getMasterRwOptions()
     {
-        return Rw::with('rts')->orderBy('kode')->get()->map(function($rw) {
+        return Rw::with('rts')->orderBy('kode')->get()->map(function ($rw) {
             return [
                 'id' => $rw->id,
                 'kode' => $rw->kode,
-                'rts' => $rw->rts->map(function($rt) {
+                'rts' => $rw->rts->map(function ($rt) {
                     return [
                         'id' => $rt->id,
                         'kode' => $rt->kode,
                         'dusun' => optional($rt->dusunMaster)->nama,
-                        'dusun_id' => $rt->dusun_id
+                        'dusun_id' => $rt->dusun_id,
                     ];
-                })
+                }),
             ];
         });
     }

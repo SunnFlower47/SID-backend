@@ -1,9 +1,9 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Tenant\Laporan\StatisticsController;
 use App\Http\Controllers\Tenant\Laporan\ComparisonController;
 use App\Http\Controllers\Tenant\Laporan\LaporanController;
+use App\Http\Controllers\Tenant\Laporan\StatisticsController;
+use Illuminate\Support\Facades\Route;
 
 // MODULE 4: Laporan & Statistik
 Route::middleware([])->group(function () {

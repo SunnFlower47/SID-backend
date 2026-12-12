@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Tenant\Kependudukan;
 
 use App\Http\Controllers\Controller;
-
 use App\Models\Penduduk;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
 
 class TrashPendudukController extends Controller
 {
@@ -24,18 +24,18 @@ class TrashPendudukController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('nama', 'like', "%{$search}%")
-                  ->orWhere('nik', 'like', "%{$search}%")
-                  ->orWhereHas('kartuKeluarga', function($sq) use ($search) {
-                      $sq->where('nkk', 'like', "%{$search}%");
-                  });
+                    ->orWhere('nik', 'like', "%{$search}%")
+                    ->orWhereHas('kartuKeluarga', function ($sq) use ($search) {
+                        $sq->where('nkk', 'like', "%{$search}%");
+                    });
             });
         }
 
-        return \Inertia\Inertia::render('Tenant/Trash/Penduduk/Index', [
-            'penduduks' => \Inertia\Inertia::defer(fn() => $query->latest('deleted_at')->paginate(10)->withQueryString()),
-            'filters' => $request->only(['search'])
+        return Inertia::render('Tenant/Trash/Penduduk/Index', [
+            'penduduks' => Inertia::defer(fn () => $query->latest('deleted_at')->paginate(10)->withQueryString()),
+            'filters' => $request->only(['search']),
         ]);
     }
 
@@ -61,7 +61,7 @@ class TrashPendudukController extends Controller
 
         $penduduk = Penduduk::onlyTrashed()->findOrFail($id);
         $nama = $penduduk->nama;
-        
+
         DB::beginTransaction();
         try {
             $penduduk->forceDelete();
@@ -70,7 +70,8 @@ class TrashPendudukController extends Controller
             return back()->with('success', "Data penduduk {$nama} telah dihapus permanen dari sistem.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', "Gagal menghapus data: " . $e->getMessage());
+
+            return back()->with('error', 'Gagal menghapus data: '.$e->getMessage());
         }
     }
 }

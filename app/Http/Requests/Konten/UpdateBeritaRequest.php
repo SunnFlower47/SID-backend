@@ -20,7 +20,7 @@ class UpdateBeritaRequest extends FormRequest
             'status' => 'required|in:draft,published',
             'kategori' => 'required|string|max:100',
             'excerpt' => 'nullable|string|max:500',
-            'featured' => 'boolean'
+            'featured' => 'boolean',
         ];
     }
 }

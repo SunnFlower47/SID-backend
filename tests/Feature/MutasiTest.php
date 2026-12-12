@@ -2,13 +2,13 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Foundation\Testing\WithFaker;
-use Tests\TestCase;
-use App\Models\User;
-use App\Models\Penduduk;
-use App\Models\Mutasi;
 use App\Models\KartuKeluarga;
+use App\Models\Penduduk;
+use App\Models\Rt;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
 
 class MutasiTest extends TestCase
 {
@@ -22,10 +22,10 @@ class MutasiTest extends TestCase
         // Create user for authentication
         // Create user for authentication
         $this->user = User::factory()->create();
-        
+
         // Assign permission (using Spatie Permission)
         // We assume the system uses Spatie Permission
-        $role = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
+        $role = Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
         $this->user->assignRole($role);
 
         $this->actingAs($this->user);
@@ -72,7 +72,7 @@ class MutasiTest extends TestCase
             'tanggal_pemakaman' => now()->addDay()->toDateString(),
             'jam_pemakaman' => '09:00',
             'lokasi_pemakaman' => 'TPU Cibatu',
-            'alasan' => 'Sakit Tua'
+            'alasan' => 'Sakit Tua',
         ]);
 
         // 4. Assertions
@@ -87,13 +87,13 @@ class MutasiTest extends TestCase
 
         // Check Resident Soft Deleted
         $this->assertSoftDeleted('penduduks', [
-            'id' => $penduduk->id
+            'id' => $penduduk->id,
         ]);
-        
+
         // Check Kartu Keluarga Summary Updated (If Observer/Service works)
         $this->assertDatabaseHas('kartu_keluargas', [
             'id' => $kk->id,
-            'anggota_meninggal' => 1
+            'anggota_meninggal' => 1,
         ]);
     }
 
@@ -124,23 +124,23 @@ class MutasiTest extends TestCase
             'kategori_mutasi' => 'luar_kota',
             'tanggal_mutasi' => now()->toDateString(),
             'asal_tujuan' => 'Jakarta',
-            'alasan' => 'Pindah Kerja'
+            'alasan' => 'Pindah Kerja',
         ]);
 
         $response->assertRedirect(route('mutasi.data.index'));
-        
+
         $this->assertDatabaseHas('mutasis', [
             'penduduk_id' => $penduduk->id,
             'jenis_mutasi' => 'pindah_keluar',
         ]);
 
         $this->assertSoftDeleted('penduduks', [
-            'id' => $penduduk->id
+            'id' => $penduduk->id,
         ]);
-        
+
         $this->assertDatabaseHas('kartu_keluargas', [
             'id' => $kk->id,
-            'anggota_pindah' => 1
+            'anggota_pindah' => 1,
         ]);
     }
 
@@ -177,7 +177,7 @@ class MutasiTest extends TestCase
             'status_asuransi' => 'BPJS PBI',
             'cacat_type' => 'Tidak Ada',
             'sakit_menahun' => 'Tidak Ada',
-            'telepon' => '08123456789'
+            'telepon' => '08123456789',
         ]);
 
         $response->assertRedirect(route('mutasi.data.index'));
@@ -187,13 +187,13 @@ class MutasiTest extends TestCase
             'golongan_darah' => 'O',
             'no_akta_lahir' => 'AKTA-NEW-11',
             'status_asuransi' => 'BPJS PBI',
-            'telepon' => '08123456789'
+            'telepon' => '08123456789',
         ]);
     }
 
     public function test_mutasi_pindah_masuk_with_enrichment_fields()
     {
-        $rt = \App\Models\Rt::factory()->create();
+        $rt = Rt::factory()->create();
 
         $response = $this->post(route('mutasi.data.store'), [
             'jenis_mutasi' => 'pindah_masuk',
@@ -236,9 +236,9 @@ class MutasiTest extends TestCase
                     'no_akta_lahir' => 'AKTA-NEW-13',
                     'status_pendidikan' => 'Sedang Sekolah',
                     'telepon' => '08123456711',
-                    'status_asuransi' => 'BPJS Mandiri'
-                ]
-            ]
+                    'status_asuransi' => 'BPJS Mandiri',
+                ],
+            ],
         ]);
 
         $response->assertRedirect(route('mutasi.data.index'));
@@ -248,7 +248,7 @@ class MutasiTest extends TestCase
             'golongan_darah' => 'AB',
             'warganegara' => 'WNI',
             'no_akta_lahir' => 'AKTA-NEW-12',
-            'telepon' => '08123456799'
+            'telepon' => '08123456799',
         ]);
 
         $this->assertDatabaseHas('penduduks', [
@@ -256,8 +256,7 @@ class MutasiTest extends TestCase
             'golongan_darah' => 'B',
             'warganegara' => 'WNI',
             'no_akta_lahir' => 'AKTA-NEW-13',
-            'status_pendidikan' => 'Sedang Sekolah'
+            'status_pendidikan' => 'Sedang Sekolah',
         ]);
     }
 }
-    

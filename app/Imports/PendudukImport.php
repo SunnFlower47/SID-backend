@@ -2,24 +2,22 @@
 
 namespace App\Imports;
 
+use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
+use App\Services\Kependudukan\KartuKeluargaService;
 use App\Traits\WilayahResolver;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithValidation;
-use Maatwebsite\Excel\Concerns\WithChunkReading;
 
-class PendudukImport implements ToCollection, WithHeadingRow, WithValidation, WithChunkReading
+class PendudukImport implements ToCollection, WithChunkReading, WithHeadingRow, WithValidation
 {
     use WilayahResolver;
 
-    /**
-     * @param Collection $collection
-     */
     public function collection(Collection $collection)
     {
         $affectedKkIds = [];
@@ -43,7 +41,7 @@ class PendudukImport implements ToCollection, WithHeadingRow, WithValidation, Wi
                 );
 
                 // 3. Find or Create Kartu Keluarga
-                $kk = \App\Models\KartuKeluarga::withTrashed()->firstOrCreate(
+                $kk = KartuKeluarga::withTrashed()->firstOrCreate(
                     ['nkk' => $nkk],
                     [
                         'nama_kepala_keluarga' => $this->mapKedudukanKeluarga($row['kedudukan_keluarga'] ?? '') === 'Kepala Keluarga' ? $nama : 'Belum Ditentukan',
@@ -88,15 +86,16 @@ class PendudukImport implements ToCollection, WithHeadingRow, WithValidation, Wi
                 );
 
             } catch (\Exception $e) {
-                Log::error('Error importing row: ' . $e->getMessage());
+                Log::error('Error importing row: '.$e->getMessage());
+
                 continue;
             }
         }
 
         // 5. Batch Recalculate Statistics (The Magic Performance Fix) ⚡
         $uniqueKkIds = array_unique($affectedKkIds);
-        if (!empty($uniqueKkIds)) {
-            $kkService = app(\App\Services\Kependudukan\KartuKeluargaService::class);
+        if (! empty($uniqueKkIds)) {
+            $kkService = app(KartuKeluargaService::class);
             $kkService->recalculateMultiple($uniqueKkIds);
         }
     }
@@ -107,13 +106,13 @@ class PendudukImport implements ToCollection, WithHeadingRow, WithValidation, Wi
     private function mapJenisKelamin($value)
     {
         $value = strtoupper(trim($value));
-        
+
         if (in_array($value, ['L', 'LAKI-LAKI', 'LAKI LAKI', 'PRIA', 'MALE'])) {
             return 'LAKI-LAKI';
         } elseif (in_array($value, ['P', 'PEREMPUAN', 'WANITA', 'FEMALE'])) {
             return 'PEREMPUAN';
         }
-        
+
         return 'LAKI-LAKI'; // Default
     }
 
@@ -123,7 +122,7 @@ class PendudukImport implements ToCollection, WithHeadingRow, WithValidation, Wi
     private function mapAgama($value)
     {
         $value = strtolower(trim($value));
-        
+
         $agamaMap = [
             'islam' => 'Islam',
             'kristen' => 'Kristen',
@@ -133,7 +132,7 @@ class PendudukImport implements ToCollection, WithHeadingRow, WithValidation, Wi
             'khonghucu' => 'Khonghucu',
             'konghucu' => 'Khonghucu',
         ];
-        
+
         return $agamaMap[$value] ?? 'Islam';
     }
 
@@ -143,14 +142,14 @@ class PendudukImport implements ToCollection, WithHeadingRow, WithValidation, Wi
     private function mapStatusPerkawinan($value)
     {
         $value = strtolower(trim($value));
-        
+
         $statusMap = [
             'belum kawin' => 'Belum Kawin',
             'kawin' => 'Kawin',
             'cerai hidup' => 'Cerai Hidup',
             'cerai mati' => 'Cerai Mati',
         ];
-        
+
         return $statusMap[$value] ?? 'Belum Kawin';
     }
 
@@ -160,7 +159,7 @@ class PendudukImport implements ToCollection, WithHeadingRow, WithValidation, Wi
     private function mapKedudukanKeluarga($value)
     {
         $value = strtolower(trim($value));
-        
+
         $kedudukanMap = [
             'kepala keluarga' => 'Kepala Keluarga',
             'istri' => 'Istri',
@@ -173,7 +172,7 @@ class PendudukImport implements ToCollection, WithHeadingRow, WithValidation, Wi
             'pembantu' => 'Pembantu',
             'lainnya' => 'Lainnya',
         ];
-        
+
         return $kedudukanMap[$value] ?? 'Anak';
     }
 
@@ -183,7 +182,7 @@ class PendudukImport implements ToCollection, WithHeadingRow, WithValidation, Wi
     private function mapPendidikan($value)
     {
         $value = strtolower(trim($value));
-        
+
         $pendidikanMap = [
             'tidak/belum sekolah' => 'Tidak/Belum Sekolah',
             'tidak tamat sd/sederajat' => 'Tidak Tamat SD/Sederajat',
@@ -196,7 +195,7 @@ class PendudukImport implements ToCollection, WithHeadingRow, WithValidation, Wi
             'strata ii' => 'Strata II',
             'strata iii' => 'Strata III',
         ];
-        
+
         return $pendidikanMap[$value] ?? 'Tidak/Belum Sekolah';
     }
 
@@ -228,9 +227,10 @@ class PendudukImport implements ToCollection, WithHeadingRow, WithValidation, Wi
             }
 
             // Try Carbon parsing
-            return \Carbon\Carbon::parse($dateString)->format('Y-m-d');
+            return Carbon::parse($dateString)->format('Y-m-d');
         } catch (\Exception $e) {
-            Log::warning('Could not parse date: ' . $dateString);
+            Log::warning('Could not parse date: '.$dateString);
+
             return null;
         }
     }

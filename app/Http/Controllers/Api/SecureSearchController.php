@@ -13,7 +13,7 @@ class SecureSearchController extends Controller
      */
     public function getRateLimitStatus(Request $request)
     {
-        $key = 'secure-search:' . $request->ip();
+        $key = 'secure-search:'.$request->ip();
         $attempts = RateLimiter::attempts($key);
         $remaining = RateLimiter::remaining($key, 10);
         $availableIn = RateLimiter::availableIn($key);
@@ -21,12 +21,12 @@ class SecureSearchController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'attempts'    => $attempts,
-                'remaining'   => $remaining,
+                'attempts' => $attempts,
+                'remaining' => $remaining,
                 'available_in' => $availableIn,
-                'limit'       => 30,
-                'window'      => 60
-            ]
+                'limit' => 30,
+                'window' => 60,
+            ],
         ]);
     }
 }

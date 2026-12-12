@@ -4,13 +4,14 @@ namespace App\Exports;
 
 use App\Models\Umkm;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class UmkmExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithColumnWidths
+class UmkmExport implements FromCollection, WithColumnWidths, WithHeadings, WithMapping, WithStyles
 {
     protected $filters;
 
@@ -64,7 +65,7 @@ class UmkmExport implements FromCollection, WithHeadings, WithMapping, WithStyle
             'Produk Unggulan',
             'Unggulan',
             'Terverifikasi',
-            'Dibuat Pada'
+            'Dibuat Pada',
         ];
     }
 
@@ -76,23 +77,23 @@ class UmkmExport implements FromCollection, WithHeadings, WithMapping, WithStyle
             $no++,
             $umkm->nama_usaha,
             $umkm->nama_pemilik,
-            $umkm->nik_pemilik ? "'" . $umkm->nik_pemilik : '-',
+            $umkm->nik_pemilik ? "'".$umkm->nik_pemilik : '-',
             $umkm->alamat_usaha,
-            'RT ' . $umkm->rt_label . ' / RW ' . $umkm->rw_label,
+            'RT '.$umkm->rt_label.' / RW '.$umkm->rw_label,
             $umkm->dusun_label,
             $umkm->no_telepon ?? '-',
             $umkm->email ?? '-',
             $umkm->jenis_usaha_label,
             $umkm->deskripsi_usaha,
-            'Rp ' . number_format($umkm->modal_awal, 0, ',', '.'),
-            'Rp ' . number_format($umkm->omset_bulanan, 0, ',', '.'),
+            'Rp '.number_format($umkm->modal_awal, 0, ',', '.'),
+            'Rp '.number_format($umkm->omset_bulanan, 0, ',', '.'),
             $umkm->jumlah_karyawan,
             $umkm->status_usaha_label,
             $umkm->tanggal_berdiri ? $umkm->tanggal_berdiri->format('d/m/Y') : '-',
             is_array($umkm->produk_unggulan) ? implode(', ', $umkm->produk_unggulan) : '-',
             $umkm->is_unggulan ? 'Ya' : 'Tidak',
             $umkm->is_verified ? 'Ya' : 'Tidak',
-            $umkm->created_at->format('d/m/Y H:i')
+            $umkm->created_at->format('d/m/Y H:i'),
         ];
     }
 
@@ -102,10 +103,10 @@ class UmkmExport implements FromCollection, WithHeadings, WithMapping, WithStyle
             1 => [
                 'font' => ['bold' => true],
                 'fill' => [
-                    'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                    'startColor' => ['rgb' => 'F3E5F5']
-                ]
-            ]
+                    'fillType' => Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => 'F3E5F5'],
+                ],
+            ],
         ];
     }
 
@@ -131,7 +132,7 @@ class UmkmExport implements FromCollection, WithHeadings, WithMapping, WithStyle
             'Q' => 25,
             'R' => 10,
             'S' => 12,
-            'T' => 18
+            'T' => 18,
         ];
     }
 }

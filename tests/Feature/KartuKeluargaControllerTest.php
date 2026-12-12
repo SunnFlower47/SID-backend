@@ -2,16 +2,13 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use App\Models\User;
-use App\Models\Penduduk;
 use App\Models\KartuKeluarga;
-use App\Models\Rt;
-use App\Models\Rw;
-use App\Models\Dusun;
+use App\Models\Penduduk;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Spatie\Permission\Models\Role;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
 
 class KartuKeluargaControllerTest extends TestCase
 {
@@ -47,12 +44,12 @@ class KartuKeluargaControllerTest extends TestCase
         Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'nama' => 'Kepala',
-            'kedudukan_keluarga' => 'Kepala Keluarga'
+            'kedudukan_keluarga' => 'Kepala Keluarga',
         ]);
         Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'nama' => 'Anggota',
-            'kedudukan_keluarga' => 'Anak'
+            'kedudukan_keluarga' => 'Anak',
         ]);
 
         $response = $this->actingAs($this->user)
@@ -76,7 +73,7 @@ class KartuKeluargaControllerTest extends TestCase
             ->delete(route('kk.destroy', '1111222233334444'));
 
         $response->assertRedirect(route('kk.index'));
-        
+
         $this->assertSoftDeleted('kartu_keluargas', ['id' => $kk->id]);
         $this->assertSoftDeleted('penduduks', ['id' => $p1->id]);
         $this->assertSoftDeleted('penduduks', ['id' => $p2->id]);
@@ -85,7 +82,7 @@ class KartuKeluargaControllerTest extends TestCase
     public function test_kk_sync_summary_works()
     {
         $kk = KartuKeluarga::factory()->create();
-        
+
         // This route usually triggers recalculations
         $response = $this->actingAs($this->user)
             ->post(route('kk.sync-summary'));

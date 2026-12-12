@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\DesaSetting;
+use Illuminate\Database\Seeder;
 
 class DesaSettingsSeeder extends Seeder
 {
@@ -21,7 +21,7 @@ class DesaSettingsSeeder extends Seeder
             ['key' => 'email', 'value' => 'desacibatu.2001@gmail.com', 'type' => 'text', 'group' => 'general', 'description' => 'Email Desa'],
             ['key' => 'telepon', 'value' => '(0264) 123456', 'type' => 'text', 'group' => 'general', 'description' => 'Telepon Desa'],
             ['key' => 'website', 'value' => 'https://desa-cibatu.id', 'type' => 'text', 'group' => 'general', 'description' => 'Website Desa'],
-            
+
             // Logos
             ['key' => 'logo_desa', 'value' => '/logo desa cibatu.png', 'type' => 'image', 'group' => 'logo', 'description' => 'Logo Desa'],
             ['key' => 'logo_kabupaten', 'value' => null, 'type' => 'image', 'group' => 'logo', 'description' => 'Logo Kabupaten'],
@@ -46,7 +46,7 @@ class DesaSettingsSeeder extends Seeder
         foreach ($settings as $setting) {
             DesaSetting::updateOrCreate(['key' => $setting['key']], $setting);
         }
-        
+
         echo "Desa Settings Seeded Successfully!\n";
     }
 }

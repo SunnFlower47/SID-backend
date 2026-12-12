@@ -81,4 +81,3 @@ class SettingsPolicy
         return $user->hasPermissionTo('roles.delete');
     }
 }
-

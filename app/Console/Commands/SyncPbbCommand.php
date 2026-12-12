@@ -2,9 +2,9 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use App\Models\PajakPbbObjek;
 use App\Jobs\SyncPbbMapagbumiJob;
+use App\Models\PajakPbbObjek;
+use Illuminate\Console\Command;
 
 class SyncPbbCommand extends Command
 {
@@ -28,7 +28,7 @@ class SyncPbbCommand extends Command
     public function handle()
     {
         $limit = (int) $this->option('limit');
-        
+
         $this->info("Memulai proses sinkronisasi PBB (Maksimal: {$limit} NOP)...");
 
         // Ambil NOP yang belum pernah disinkronisasi atau terakhir sinkron > 1 hari
@@ -39,7 +39,8 @@ class SyncPbbCommand extends Command
             ->get();
 
         if ($objeks->isEmpty()) {
-            $this->info("Semua NOP sudah mutakhir.");
+            $this->info('Semua NOP sudah mutakhir.');
+
             return;
         }
 

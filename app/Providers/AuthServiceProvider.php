@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\Mutasi;
 use App\Models\Penduduk;
+use App\Policies\KartuKeluargaPolicy;
 use App\Policies\MutasiPolicy;
 use App\Policies\PendudukPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
@@ -19,7 +20,7 @@ class AuthServiceProvider extends ServiceProvider
     protected $policies = [
         Penduduk::class => PendudukPolicy::class,
         Mutasi::class => MutasiPolicy::class,
-        KartuKeluarga::class => \App\Policies\KartuKeluargaPolicy::class,
+        KartuKeluarga::class => KartuKeluargaPolicy::class,
     ];
 
     /**

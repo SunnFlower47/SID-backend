@@ -2,9 +2,11 @@
 
 namespace App\Services\Kependudukan;
 
+use App\Models\DesaSetting;
 use App\Models\Penduduk;
 use App\Models\PendudukDomisili;
 use App\Models\SuratPengajuan;
+use App\Models\SuratType;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -52,26 +54,26 @@ class PendudukDomisiliService
             // Cek apakah NIK ini sudah ada di database domisili
             $existing = PendudukDomisili::where('nik', $data['nik'])->first();
 
-            $tanggalMasuk  = Carbon::parse($data['tanggal_masuk'] ?? now());
+            $tanggalMasuk = Carbon::parse($data['tanggal_masuk'] ?? now());
             $tanggalBerlaku = isset($data['tanggal_berlaku']) ? Carbon::parse($data['tanggal_berlaku']) : $tanggalMasuk->copy()->addMonths(3);
 
             if ($existing) {
                 // Jika sudah ada, kita perbarui datanya (Auto-Renewal/Update)
                 $existing->update(array_merge($data, [
                     'tanggal_berlaku' => $tanggalBerlaku->toDateString(),
-                    'status'          => 'aktif', 
+                    'status' => 'aktif',
                     'perpanjangan_ke' => $existing->status === 'aktif' ? ($existing->perpanjangan_ke + 1) : 0,
-                    'updated_at'      => now(),
+                    'updated_at' => now(),
                 ]));
                 $domisili = $existing;
-                $keterangan = $existing->status === 'aktif' ? "Perpanjangan otomatis via pembuatan surat baru." : "Aktivasi kembali data domisili.";
+                $keterangan = $existing->status === 'aktif' ? 'Perpanjangan otomatis via pembuatan surat baru.' : 'Aktivasi kembali data domisili.';
             } else {
                 // Jika benar-benar baru
                 $domisili = PendudukDomisili::create(array_merge($data, [
                     'tanggal_berlaku' => $tanggalBerlaku->toDateString(),
-                    'status'          => 'aktif',
+                    'status' => 'aktif',
                     'perpanjangan_ke' => 0,
-                    'created_by'      => Auth::id(),
+                    'created_by' => Auth::id(),
                 ]));
                 $keterangan = 'Pembuatan awal surat keterangan domisili.';
             }
@@ -85,14 +87,14 @@ class PendudukDomisiliService
                 $nomorSurat = $surat ? $surat->nomor_surat : null;
                 $domisili->update([
                     'nomor_surat' => $nomorSurat,
-                    'surat_pengajuan_id' => $suratId
+                    'surat_pengajuan_id' => $suratId,
                 ]);
             } else {
                 // Generate nomor surat baru (Jika dibuat langsung dari menu Domisili)
-                $type = \App\Models\SuratType::find('keterangan-domisili');
+                $type = SuratType::find('keterangan-domisili');
                 $kodeSurat = $type ? $type->kode : 'SKD';
-                $nomorSurat = \App\Models\DesaSetting::generateNomorSurat($kodeSurat);
-                
+                $nomorSurat = DesaSetting::generateNomorSurat($kodeSurat);
+
                 $domisili->update(['nomor_surat' => $nomorSurat]);
 
                 // Catat di tabel surat_pengajuans
@@ -116,6 +118,7 @@ class PendudukDomisiliService
                 $this->validateNikNotActiveInDomisili($data['nik'], $domisili->id);
             }
             $domisili->update($data);
+
             return $domisili->refresh();
         });
     }
@@ -134,15 +137,15 @@ class PendudukDomisiliService
             // Ini untuk mengatasi kasus warga telat perpanjang berbulan-bulan
             $newTanggalBerlaku = now()->addMonths(3);
 
-            $type = \App\Models\SuratType::find('keterangan-domisili');
+            $type = SuratType::find('keterangan-domisili');
             $kodeSurat = $type ? $type->kode : 'SKD';
-            $nomorSurat = \App\Models\DesaSetting::generateNomorSurat($kodeSurat);
+            $nomorSurat = DesaSetting::generateNomorSurat($kodeSurat);
 
             $domisili->update([
                 'tanggal_berlaku' => $newTanggalBerlaku->toDateString(),
-                'status'          => 'aktif',
+                'status' => 'aktif',
                 'perpanjangan_ke' => $domisili->perpanjangan_ke + 1,
-                'nomor_surat'     => $nomorSurat,
+                'nomor_surat' => $nomorSurat,
             ]);
 
             $keterangan = "Perpanjangan ke-{$domisili->perpanjangan_ke}. Berlaku s/d {$newTanggalBerlaku->format('d/m/Y')}.";
@@ -162,9 +165,10 @@ class PendudukDomisiliService
                 throw new \Exception('Domisili ini sudah dicabut sebelumnya.');
             }
             $domisili->update([
-                'status'  => 'dicabut',
+                'status' => 'dicabut',
                 'catatan' => "Dicabut oleh admin. Alasan: {$alasan}",
             ]);
+
             return $domisili->refresh();
         });
     }
@@ -175,41 +179,41 @@ class PendudukDomisiliService
     private function createSuratRecord(PendudukDomisili $domisili, string $nomorSurat, string $keterangan): SuratPengajuan
     {
         return SuratPengajuan::create([
-            'nik_pengaju'         => $domisili->nik,
-            'nama_pengaju'        => $domisili->nama,
-            'jenis_surat'         => 'keterangan-domisili',
-            'nomor_surat'         => $nomorSurat,
-            'keperluan'           => $domisili->keperluan_domisili ?? 'Keterangan Domisili',
-            'tanggal_surat'       => now()->toDateString(),
+            'nik_pengaju' => $domisili->nik,
+            'nama_pengaju' => $domisili->nama,
+            'jenis_surat' => 'keterangan-domisili',
+            'nomor_surat' => $nomorSurat,
+            'keperluan' => $domisili->keperluan_domisili ?? 'Keterangan Domisili',
+            'tanggal_surat' => now()->toDateString(),
             'keterangan_tambahan' => $keterangan,
-            'status'              => 'selesai',
-            'admin_id'            => Auth::id(),
-            'approved_at'         => now(),
-            'completed_at'        => now(),
-            'data_tambahan'       => [
-                'nik'               => $domisili->nik,
-                'nama'              => $domisili->nama,
-                'tempat_lahir'      => $domisili->tempat_lahir,
-                'tanggal_lahir'     => $domisili->tanggal_lahir?->toDateString(),
-                'jenis_kelamin'     => $domisili->jenis_kelamin, // L or P
-                'agama'             => $domisili->agama,
+            'status' => 'selesai',
+            'admin_id' => Auth::id(),
+            'approved_at' => now(),
+            'completed_at' => now(),
+            'data_tambahan' => [
+                'nik' => $domisili->nik,
+                'nama' => $domisili->nama,
+                'tempat_lahir' => $domisili->tempat_lahir,
+                'tanggal_lahir' => $domisili->tanggal_lahir?->toDateString(),
+                'jenis_kelamin' => $domisili->jenis_kelamin, // L or P
+                'agama' => $domisili->agama,
                 'status_perkawinan' => $domisili->status_perkawinan,
-                'kewarganegaraan'   => $domisili->kewarganegaraan,
-                'pekerjaan'         => $domisili->pekerjaan,
-                'asal_daerah'       => $domisili->asal_daerah,
-                'alamat_asal'       => $domisili->alamat_asal,
-                'alamat_tinggal'    => $domisili->alamat_tinggal,
-                'rt_id'             => $domisili->rt_id,
-                'rw_id'             => $domisili->rw_id,
-                'dusun_id'          => $domisili->dusun_id,
-                'tanggal_masuk'     => $domisili->tanggal_masuk?->toDateString(),
-                'tanggal_berlaku'   => $domisili->tanggal_berlaku?->toDateString(),
-                'perpanjangan_ke'   => $domisili->perpanjangan_ke,
-                'keperluan'         => $domisili->keperluan_domisili,
+                'kewarganegaraan' => $domisili->kewarganegaraan,
+                'pekerjaan' => $domisili->pekerjaan,
+                'asal_daerah' => $domisili->asal_daerah,
+                'alamat_asal' => $domisili->alamat_asal,
+                'alamat_tinggal' => $domisili->alamat_tinggal,
+                'rt_id' => $domisili->rt_id,
+                'rw_id' => $domisili->rw_id,
+                'dusun_id' => $domisili->dusun_id,
+                'tanggal_masuk' => $domisili->tanggal_masuk?->toDateString(),
+                'tanggal_berlaku' => $domisili->tanggal_berlaku?->toDateString(),
+                'perpanjangan_ke' => $domisili->perpanjangan_ke,
+                'keperluan' => $domisili->keperluan_domisili,
                 // also keep the display strings for easy detail viewing
-                'rt_label'          => optional($domisili->rt)->kode,
-                'rw_label'          => optional($domisili->rw)->kode,
-                'dusun_label'       => optional($domisili->dusun)->nama,
+                'rt_label' => optional($domisili->rt)->kode,
+                'rw_label' => optional($domisili->rw)->kode,
+                'dusun_label' => optional($domisili->dusun)->nama,
             ],
         ]);
     }

@@ -2,14 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Casts\Attribute;
-use Spatie\Activitylog\Traits\LogsActivity;
+use Illuminate\Database\Eloquent\Model;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class ContactMessage extends Model
 {
     use LogsActivity;
+
     protected $fillable = [
         'nama',
         'email',
@@ -21,7 +22,7 @@ class ContactMessage extends Model
         'user_agent',
         'read_at',
         'replied_at',
-        'admin_reply'
+        'admin_reply',
     ];
 
     protected $casts = [
@@ -67,7 +68,7 @@ class ContactMessage extends Model
     protected function statusLabel(): Attribute
     {
         return Attribute::make(
-            get: fn () => match($this->status) {
+            get: fn () => match ($this->status) {
                 'unread' => 'Belum Dibaca',
                 'read' => 'Sudah Dibaca',
                 'replied' => 'Sudah Dijawab',
@@ -83,7 +84,7 @@ class ContactMessage extends Model
     protected function statusColor(): Attribute
     {
         return Attribute::make(
-            get: fn () => match($this->status) {
+            get: fn () => match ($this->status) {
                 'unread' => 'danger',
                 'read' => 'warning',
                 'replied' => 'success',
@@ -100,7 +101,7 @@ class ContactMessage extends Model
     {
         $this->update([
             'status' => 'read',
-            'read_at' => now()
+            'read_at' => now(),
         ]);
     }
 
@@ -112,7 +113,7 @@ class ContactMessage extends Model
         $this->update([
             'status' => 'replied',
             'replied_at' => now(),
-            'admin_reply' => $adminReply
+            'admin_reply' => $adminReply,
         ]);
     }
 

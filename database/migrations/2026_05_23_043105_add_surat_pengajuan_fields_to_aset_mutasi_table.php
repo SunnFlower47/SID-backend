@@ -16,14 +16,14 @@ return new class extends Migration
             $table->unsignedBigInteger('sk_surat_id')->nullable()->after('berita_acara_surat_id');
 
             $table->foreign('berita_acara_surat_id')
-                  ->references('id')
-                  ->on('surat_pengajuans')
-                  ->onDelete('set null');
+                ->references('id')
+                ->on('surat_pengajuans')
+                ->onDelete('set null');
 
             $table->foreign('sk_surat_id')
-                  ->references('id')
-                  ->on('surat_pengajuans')
-                  ->onDelete('set null');
+                ->references('id')
+                ->on('surat_pengajuans')
+                ->onDelete('set null');
         });
     }
 

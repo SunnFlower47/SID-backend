@@ -3,15 +3,15 @@
 namespace App\Services\Administrasi\Buku;
 
 use App\Contracts\BukuAdministrasiInterface;
-use Illuminate\Support\Carbon;
+use App\Models\MutasiBank;
 
 class BukuBankDesaService implements BukuAdministrasiInterface
 {
     public function getData(array $filters, bool $isExport)
     {
-        $query = \App\Models\MutasiBank::query()->orderBy('tanggal_mutasi', 'asc')->orderBy('id', 'asc');
-        
-        if (!empty($filters['start_date']) && !empty($filters['end_date'])) {
+        $query = MutasiBank::query()->orderBy('tanggal_mutasi', 'asc')->orderBy('id', 'asc');
+
+        if (! empty($filters['start_date']) && ! empty($filters['end_date'])) {
             $startDate = \Carbon\Carbon::parse($filters['start_date'])->startOfDay();
             $endDate = \Carbon\Carbon::parse($filters['end_date'])->endOfDay();
             $query->whereBetween('tanggal_mutasi', [$startDate, $endDate]);
@@ -34,7 +34,6 @@ class BukuBankDesaService implements BukuAdministrasiInterface
 
     public function getQuery(array $filters)
     {
-        throw new \Exception("Method getQuery() not implemented for BukuBankDesaService.");
+        throw new \Exception('Method getQuery() not implemented for BukuBankDesaService.');
     }
-
 }

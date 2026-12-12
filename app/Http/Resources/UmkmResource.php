@@ -26,7 +26,7 @@ class UmkmResource extends JsonResource
             'nama_usaha' => $this->nama_usaha,
             'nama_pemilik' => $this->nama_pemilik,
             // Zero Trust: Sensor NIK agar tidak bocor ke publik
-            'nik_pemilik' => $this->nik_pemilik ? substr($this->nik_pemilik, 0, 4) . '********' . substr($this->nik_pemilik, -4) : null,
+            'nik_pemilik' => $this->nik_pemilik ? substr($this->nik_pemilik, 0, 4).'********'.substr($this->nik_pemilik, -4) : null,
             'alamat_usaha' => $this->alamat_usaha,
             'alamat_lengkap' => $this->alamat_lengkap,
             'rt_id' => $this->rt_id,
@@ -50,8 +50,8 @@ class UmkmResource extends JsonResource
             'foto_usaha' => $this->foto_usaha,
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
-            'is_unggulan' => (bool)$this->is_unggulan,
-            'is_verified' => (bool)$this->is_verified,
+            'is_unggulan' => (bool) $this->is_unggulan,
+            'is_verified' => (bool) $this->is_verified,
         ];
     }
 }

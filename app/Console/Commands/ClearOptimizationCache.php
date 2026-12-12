@@ -41,7 +41,7 @@ class ClearOptimizationCache extends Command
                 'penduduk_rw_list',
                 'penduduk_dusun_list',
                 'desa_info',
-                'kartu_keluarga_list'
+                'kartu_keluarga_list',
             ];
 
             foreach ($caches as $cache) {
@@ -58,9 +58,3 @@ class ClearOptimizationCache extends Command
         return Command::SUCCESS;
     }
 }
-
-
-
-
-
-

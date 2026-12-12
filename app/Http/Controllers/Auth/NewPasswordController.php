@@ -11,16 +11,19 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class NewPasswordController extends Controller
 {
     /**
      * Display the password reset view.
      */
-    public function create(Request $request): \Inertia\Response
+    public function create(Request $request): Response
     {
-        return \Inertia\Inertia::render('Auth/ResetPassword', [
+        return Inertia::render('Auth/ResetPassword', [
             'token' => $request->route('token'),
             'email' => $request->email,
         ]);
@@ -29,7 +32,7 @@ class NewPasswordController extends Controller
     /**
      * Handle an incoming new password request.
      *
-     * @throws \Illuminate\Validation\ValidationException
+     * @throws ValidationException
      */
     public function store(Request $request): RedirectResponse
     {
@@ -61,15 +64,15 @@ class NewPasswordController extends Controller
             return redirect()->route('login')->with('success', 'Password berhasil direset! Silakan login dengan password baru.');
         } else {
             // Handle specific error cases
-            $errorMessage = match($status) {
+            $errorMessage = match ($status) {
                 Password::INVALID_TOKEN => 'Token reset password tidak valid atau sudah digunakan.',
                 Password::INVALID_USER => 'Email tidak ditemukan.',
                 Password::THROTTLED => 'Terlalu banyak percobaan. Silakan coba lagi nanti.',
                 default => 'Terjadi kesalahan saat reset password. Silakan coba lagi.'
             };
-            
+
             return back()->withInput($request->only('email'))
-                        ->withErrors(['email' => $errorMessage]);
+                ->withErrors(['email' => $errorMessage]);
         }
     }
 }

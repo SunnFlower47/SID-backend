@@ -3,15 +3,15 @@
 namespace App\Services\Administrasi\Buku;
 
 use App\Contracts\BukuAdministrasiInterface;
-use Illuminate\Support\Carbon;
+use App\Models\BukuEkspedisi;
 
 class BukuEkspedisiService implements BukuAdministrasiInterface
 {
     public function getData(array $filters, bool $isExport)
     {
-        $query = \App\Models\BukuEkspedisi::query()->orderBy('tanggal_pengiriman', 'desc');
-        
-        if (!empty($filters['start_date']) && !empty($filters['end_date'])) {
+        $query = BukuEkspedisi::query()->orderBy('tanggal_pengiriman', 'desc');
+
+        if (! empty($filters['start_date']) && ! empty($filters['end_date'])) {
             $startDate = \Carbon\Carbon::parse($filters['start_date'])->startOfDay();
             $endDate = \Carbon\Carbon::parse($filters['end_date'])->endOfDay();
             $query->whereBetween('tanggal_pengiriman', [$startDate, $endDate]);
@@ -22,7 +22,6 @@ class BukuEkspedisiService implements BukuAdministrasiInterface
 
     public function getQuery(array $filters)
     {
-        throw new \Exception("Method getQuery() not implemented for BukuEkspedisiService.");
+        throw new \Exception('Method getQuery() not implemented for BukuEkspedisiService.');
     }
-
 }

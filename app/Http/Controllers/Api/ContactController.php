@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ContactMessage;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 class ContactController extends Controller
 {
@@ -22,14 +22,14 @@ class ContactController extends Controller
                 'email' => 'required|email|max:255',
                 'telepon' => 'required|string|max:20',
                 'subjek' => 'required|string|max:255',
-                'pesan' => 'required|string|max:2000'
+                'pesan' => 'required|string|max:2000',
             ]);
 
             if ($validator->fails()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Data tidak valid',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
 
@@ -45,7 +45,7 @@ class ContactController extends Controller
                 'pesan' => $data['pesan'],
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
-                'status' => 'unread'
+                'status' => 'unread',
             ]);
 
             // Log the contact message
@@ -54,7 +54,7 @@ class ContactController extends Controller
                 'nama' => $data['nama'],
                 'email' => $data['email'],
                 'subjek' => $data['subjek'],
-                'timestamp' => now()
+                'timestamp' => now(),
             ]);
 
             return response()->json([
@@ -65,17 +65,17 @@ class ContactController extends Controller
                     'nama' => $data['nama'],
                     'email' => $data['email'],
                     'subjek' => $data['subjek'],
-                    'timestamp' => now()->format('d/m/Y H:i:s')
-                ]
+                    'timestamp' => now()->format('d/m/Y H:i:s'),
+                ],
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Error in contact submit: ' . $e->getMessage());
+            Log::error('Error in contact submit: '.$e->getMessage());
 
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan saat mengirim pesan. Silakan coba lagi.',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -96,19 +96,19 @@ class ContactController extends Controller
                 'kabupaten' => 'Purwakarta',
                 'provinsi' => 'Jawa Barat',
                 'jam_kerja' => 'Senin - Jumat: 08:00 - 16:00',
-                'jam_kerja_weekend' => 'Sabtu: 08:00 - 12:00'
+                'jam_kerja_weekend' => 'Sabtu: 08:00 - 12:00',
             ];
 
             return response()->json([
                 'success' => true,
-                'data' => $contactInfo
+                'data' => $contactInfo,
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil informasi kontak',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }

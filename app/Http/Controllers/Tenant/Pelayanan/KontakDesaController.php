@@ -2,16 +2,21 @@
 
 namespace App\Http\Controllers\Tenant\Pelayanan;
 
+use App\Helpers\StorageHelper;
 use App\Http\Controllers\Controller;
-
-use Illuminate\Http\Request;
+use App\Models\Dusun;
 use App\Models\KontakDesa;
 use App\Models\MasterJabatan;
+use App\Models\Rt;
+use App\Models\Rw;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Inertia\Inertia;
+
 class KontakDesaController extends Controller
 {
-        public function __construct()
+    public function __construct()
     {
         $this->middleware(['auth', 'can:surat.view']);
     }
@@ -26,10 +31,10 @@ class KontakDesaController extends Controller
         // Search
         if ($request->has('search') && $request->search) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('nama', 'like', "%{$search}%")
-                  ->orWhere('jabatan', 'like', "%{$search}%")
-                  ->orWhere('alamat', 'like', "%{$search}%");
+                    ->orWhere('jabatan', 'like', "%{$search}%")
+                    ->orWhere('alamat', 'like', "%{$search}%");
             });
         }
 
@@ -53,14 +58,14 @@ class KontakDesaController extends Controller
             'kontak_utama' => KontakDesa::whereIn('jenis', ['kantor_desa', 'kepala_desa'])->count(),
         ];
 
-        return \Inertia\Inertia::render('Tenant/KontakDesa/Index', [
+        return Inertia::render('Tenant/KontakDesa/Index', [
             'kontak' => $kontak,
             'stats' => $stats,
             'filters' => $request->all(['search', 'jenis', 'status']),
-            'jenisOptions' => MasterJabatan::forKontak()->get()->map(fn($j) => [
+            'jenisOptions' => MasterJabatan::forKontak()->get()->map(fn ($j) => [
                 'value' => $j->slug,
-                'label' => $j->nama
-            ])
+                'label' => $j->nama,
+            ]),
         ]);
     }
 
@@ -69,16 +74,16 @@ class KontakDesaController extends Controller
      */
     public function create()
     {
-        return \Inertia\Inertia::render('Tenant/KontakDesa/Create', [
-            'jenisOptions' => MasterJabatan::forKontak()->get()->map(fn($j) => [
+        return Inertia::render('Tenant/KontakDesa/Create', [
+            'jenisOptions' => MasterJabatan::forKontak()->get()->map(fn ($j) => [
                 'value' => $j->slug,
-                'label' => $j->nama
+                'label' => $j->nama,
             ]),
             'wilayah' => [
-                'dusun' => \App\Models\Dusun::all(),
-                'rw' => \App\Models\Rw::all(),
-                'rt' => \App\Models\Rt::all(),
-            ]
+                'dusun' => Dusun::all(),
+                'rw' => Rw::all(),
+                'rt' => Rt::all(),
+            ],
         ]);
     }
 
@@ -136,8 +141,9 @@ class KontakDesaController extends Controller
     public function show(KontakDesa $kontakDesa)
     {
         $kontakDesa->load(['rt', 'rw', 'dusun']);
-        return \Inertia\Inertia::render('Tenant/KontakDesa/Show', [
-            'kontak' => $kontakDesa
+
+        return Inertia::render('Tenant/KontakDesa/Show', [
+            'kontak' => $kontakDesa,
         ]);
     }
 
@@ -146,17 +152,17 @@ class KontakDesaController extends Controller
      */
     public function edit(KontakDesa $kontakDesa)
     {
-        return \Inertia\Inertia::render('Tenant/KontakDesa/Edit', [
+        return Inertia::render('Tenant/KontakDesa/Edit', [
             'kontak' => $kontakDesa,
-            'jenisOptions' => MasterJabatan::forKontak()->get()->map(fn($j) => [
+            'jenisOptions' => MasterJabatan::forKontak()->get()->map(fn ($j) => [
                 'value' => $j->slug,
-                'label' => $j->nama
+                'label' => $j->nama,
             ]),
             'wilayah' => [
-                'dusun' => \App\Models\Dusun::all(),
-                'rw' => \App\Models\Rw::all(),
-                'rt' => \App\Models\Rt::all(),
-            ]
+                'dusun' => Dusun::all(),
+                'rw' => Rw::all(),
+                'rt' => Rt::all(),
+            ],
         ]);
     }
 
@@ -201,7 +207,7 @@ class KontakDesaController extends Controller
         if ($request->hasFile('foto')) {
             // Delete old photo
             if ($kontakDesa->foto) {
-                \App\Helpers\StorageHelper::deleteFile($kontakDesa->foto);
+                StorageHelper::deleteFile($kontakDesa->foto);
             }
             $data['foto'] = $request->file('foto')->store('kontak-desa');
         } else {
@@ -221,7 +227,7 @@ class KontakDesaController extends Controller
     public function destroy(KontakDesa $kontakDesa)
     {
         if ($kontakDesa->foto) {
-            \App\Helpers\StorageHelper::deleteFile($kontakDesa->foto);
+            StorageHelper::deleteFile($kontakDesa->foto);
         }
 
         $kontakDesa->delete();

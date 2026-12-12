@@ -36,7 +36,7 @@ class AsetInventaris extends Model
     public function mutasis(): HasMany
     {
         return $this->hasMany(AsetMutasi::class, 'aset_inventaris_id')
-                    ->orderBy('tanggal');
+            ->orderBy('tanggal');
     }
 
     // ── Accessor ──────────────────────────────────────────────────────────────

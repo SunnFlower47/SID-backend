@@ -2,9 +2,10 @@
 
 namespace App\Observers;
 
+use App\Models\KartuKeluarga;
 use App\Models\Mutasi;
 use App\Models\Penduduk;
-use App\Models\KartuKeluarga;
+use App\Services\Kependudukan\KartuKeluargaService;
 use App\Services\Kependudukan\VillageStatisticsService;
 
 class MutasiObserver
@@ -15,6 +16,7 @@ class MutasiObserver
     {
         $this->statsService = $statsService;
     }
+
     /**
      * Handle the Mutasi "created" event.
      */
@@ -24,7 +26,7 @@ class MutasiObserver
 
         // BARU (Fase 2): Deteksi dan flag KK bermasalah
         $this->checkAndFlagKKBermasalah($mutasi);
-        
+
         $this->statsService->clearStats();
     }
 
@@ -64,14 +66,14 @@ class MutasiObserver
     private function checkAndFlagKKBermasalah(Mutasi $mutasi): void
     {
         // Hanya proses 3 jenis mutasi yang bisa menyebabkan KK kehilangan kepala
-        if (!in_array($mutasi->jenis_mutasi, ['kematian', 'pindah_keluar', 'pisah_kk'])) {
+        if (! in_array($mutasi->jenis_mutasi, ['kematian', 'pindah_keluar', 'pisah_kk'])) {
             return;
         }
 
         // Ambil penduduk yang dimutasi (termasuk yang sudah di-soft delete)
         $penduduk = Penduduk::withTrashed()->find($mutasi->penduduk_id);
 
-        if (!$penduduk || !$penduduk->kartu_keluarga_id) {
+        if (! $penduduk || ! $penduduk->kartu_keluarga_id) {
             return;
         }
 
@@ -89,7 +91,7 @@ class MutasiObserver
             $kk = $penduduk->kartuKeluarga;
         }
 
-        if (!$kk) {
+        if (! $kk) {
             return;
         }
 
@@ -103,10 +105,10 @@ class MutasiObserver
 
         // Flag KK sebagai bermasalah
         $kk->update([
-            'status_kk'           => 'bermasalah',
-            'mutasi_penyebab_id'  => $mutasi->id,
+            'status_kk' => 'bermasalah',
+            'mutasi_penyebab_id' => $mutasi->id,
             'kk_bermasalah_sejak' => now(),
-            'catatan_bermasalah'  => "KK ({$penduduk->nama}) - {$mutasi->jenis_mutasi}.",
+            'catatan_bermasalah' => "KK ({$penduduk->nama}) - {$mutasi->jenis_mutasi}.",
         ]);
     }
 
@@ -118,7 +120,7 @@ class MutasiObserver
     {
         $penduduk = Penduduk::withTrashed()->find($pendudukId);
         if ($penduduk && $penduduk->kartu_keluarga_id) {
-            app(\App\Services\Kependudukan\KartuKeluargaService::class)->recalculate($penduduk->kartu_keluarga_id);
+            app(KartuKeluargaService::class)->recalculate($penduduk->kartu_keluarga_id);
         }
     }
 }

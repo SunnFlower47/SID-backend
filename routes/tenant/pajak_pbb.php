@@ -1,7 +1,7 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Tenant\Keuangan\PajakPbbController;
+use Illuminate\Support\Facades\Route;
 
 Route::prefix('pajak-pbb')->name('pajak-pbb.')->group(function () {
     Route::get('/', [PajakPbbController::class, 'index'])->name('index')->middleware('can:pajak_pbb.view');

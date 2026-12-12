@@ -26,7 +26,7 @@ class WilayahMasterSeeder extends Seeder
             $rwKode = $this->normalizeKode($row->rw, 3);
             $dusunNama = $this->normalizeDusun($row->dusun);
 
-            if (!$rtKode || !$rwKode) {
+            if (! $rtKode || ! $rwKode) {
                 continue;
             }
 
@@ -69,7 +69,7 @@ class WilayahMasterSeeder extends Seeder
             );
 
             // Backfill dusun jika RT sudah ada tapi dusun belum terisi
-            if (!$rt->dusun_id && $dusun) {
+            if (! $rt->dusun_id && $dusun) {
                 $rt->dusun_id = $dusun->id;
                 $rt->save();
             }

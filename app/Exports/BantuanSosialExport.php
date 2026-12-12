@@ -4,13 +4,14 @@ namespace App\Exports;
 
 use App\Models\BantuanSosial;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class BantuanSosialExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithColumnWidths
+class BantuanSosialExport implements FromCollection, WithColumnWidths, WithHeadings, WithMapping, WithStyles
 {
     protected $filters;
 
@@ -24,7 +25,7 @@ class BantuanSosialExport implements FromCollection, WithHeadings, WithMapping, 
         $query = BantuanSosial::with(['penerima.penduduk']);
 
         if (isset($this->filters['program']) && $this->filters['program']) {
-            $query->where('nama_program', 'like', '%' . $this->filters['program'] . '%');
+            $query->where('nama_program', 'like', '%'.$this->filters['program'].'%');
         }
 
         if (isset($this->filters['jenis']) && $this->filters['jenis']) {
@@ -52,7 +53,7 @@ class BantuanSosialExport implements FromCollection, WithHeadings, WithMapping, 
             'Total Nilai Bantuan',
             'Status',
             'Dibuat Pada',
-            'Diupdate Pada'
+            'Diupdate Pada',
         ];
     }
 
@@ -69,10 +70,10 @@ class BantuanSosialExport implements FromCollection, WithHeadings, WithMapping, 
             $bantuan->tanggal_mulai ? $bantuan->tanggal_mulai->format('d/m/Y') : '-',
             $bantuan->tanggal_selesai ? $bantuan->tanggal_selesai->format('d/m/Y') : '-',
             $bantuan->penerima->count(),
-            'Rp ' . number_format($bantuan->penerima->sum('nilai_bantuan'), 0, ',', '.'),
+            'Rp '.number_format($bantuan->penerima->sum('nilai_bantuan'), 0, ',', '.'),
             $bantuan->status,
             $bantuan->created_at->format('d/m/Y H:i'),
-            $bantuan->updated_at->format('d/m/Y H:i')
+            $bantuan->updated_at->format('d/m/Y H:i'),
         ];
     }
 
@@ -82,10 +83,10 @@ class BantuanSosialExport implements FromCollection, WithHeadings, WithMapping, 
             1 => [
                 'font' => ['bold' => true],
                 'fill' => [
-                    'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                    'startColor' => ['rgb' => 'E3F2FD']
-                ]
-            ]
+                    'fillType' => Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => 'E3F2FD'],
+                ],
+            ],
         ];
     }
 
@@ -103,7 +104,7 @@ class BantuanSosialExport implements FromCollection, WithHeadings, WithMapping, 
             'I' => 20,
             'J' => 10,
             'K' => 18,
-            'L' => 18
+            'L' => 18,
         ];
     }
 }

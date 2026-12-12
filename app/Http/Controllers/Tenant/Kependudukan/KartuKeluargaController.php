@@ -2,19 +2,22 @@
 
 namespace App\Http\Controllers\Tenant\Kependudukan;
 
+use App\Exports\KartuKeluargaExport;
 use App\Http\Controllers\Controller;
-
+use App\Models\Dusun;
+use App\Models\KartuKeluarga;
 use App\Models\Mutasi;
 use App\Models\Penduduk;
-use App\Models\KartuKeluarga;
-use App\Exports\KartuKeluargaExport;
+use App\Models\Rt;
+use App\Models\Rw;
 use App\Services\Kependudukan\KartuKeluargaService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Maatwebsite\Excel\Facades\Excel;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Inertia\Inertia;
+use Maatwebsite\Excel\Facades\Excel;
 
 class KartuKeluargaController extends Controller
 {
@@ -42,9 +45,9 @@ class KartuKeluargaController extends Controller
 
         // Filter by Search
         if ($search) {
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('nkk', 'like', "%{$search}%")
-                  ->orWhere('nama_kepala_keluarga', 'like', "%{$search}%");
+                    ->orWhere('nama_kepala_keluarga', 'like', "%{$search}%");
             });
         }
 
@@ -58,28 +61,34 @@ class KartuKeluargaController extends Controller
         }
 
         // Filter by Wilayah
-        if ($dusun_id) $query->where('dusun_id', $dusun_id);
-        if ($rw_id) $query->where('rw_id', $rw_id);
-        if ($rt_id) $query->where('rt_id', $rt_id);
+        if ($dusun_id) {
+            $query->where('dusun_id', $dusun_id);
+        }
+        if ($rw_id) {
+            $query->where('rw_id', $rw_id);
+        }
+        if ($rt_id) {
+            $query->where('rt_id', $rt_id);
+        }
 
         // Sort and Paginate
         $kartuKeluarga = $query->orderBy('updated_at', 'desc')->paginate(20)->withQueryString();
 
         // Statistics
         $stats = [
-            'total'       => KartuKeluarga::count(),
-            'aktif'       => KartuKeluarga::where('anggota_aktif', '>', 0)->count(),
-            'bermasalah'  => KartuKeluarga::bermasalah()->count(),
-            'kosong'      => KartuKeluarga::where('anggota_aktif', 0)->count(),
+            'total' => KartuKeluarga::count(),
+            'aktif' => KartuKeluarga::where('anggota_aktif', '>', 0)->count(),
+            'bermasalah' => KartuKeluarga::bermasalah()->count(),
+            'kosong' => KartuKeluarga::where('anggota_aktif', 0)->count(),
         ];
 
         return Inertia::render('Tenant/KartuKeluarga/Index', [
             'kartuKeluarga' => $kartuKeluarga,
-            'stats'         => $stats,
-            'filters'       => $request->all(['search', 'status', 'dusun_id', 'rw_id', 'rt_id']),
-            'dusunList'     => \App\Models\Dusun::orderBy('nama')->get(['id', 'nama']),
-            'rwList'        => \App\Models\Rw::orderBy('kode')->get(['id', 'kode']),
-            'rtList'        => \App\Models\Rt::orderBy('kode')->get(['id', 'kode']),
+            'stats' => $stats,
+            'filters' => $request->all(['search', 'status', 'dusun_id', 'rw_id', 'rt_id']),
+            'dusunList' => Dusun::orderBy('nama')->get(['id', 'nama']),
+            'rwList' => Rw::orderBy('kode')->get(['id', 'kode']),
+            'rtList' => Rt::orderBy('kode')->get(['id', 'kode']),
         ]);
     }
 
@@ -91,7 +100,7 @@ class KartuKeluargaController extends Controller
         Gate::authorize('kartu_keluarga.create');
 
         return Inertia::render('Tenant/KartuKeluarga/Create', [
-            'masterRwOptions' => $this->kkService->getMasterRwOptions()
+            'masterRwOptions' => $this->kkService->getMasterRwOptions(),
         ]);
     }
 
@@ -126,12 +135,12 @@ class KartuKeluargaController extends Controller
 
         try {
             $this->kkService->createKK($validated);
+
             return redirect()->route('kk.index')->with('success', 'Kartu Keluarga berhasil dibuat');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Gagal membuat KK: ' . $e->getMessage())->withInput();
+            return redirect()->back()->with('error', 'Gagal membuat KK: '.$e->getMessage())->withInput();
         }
     }
-
 
     /**
      * Display the specified resource.
@@ -139,18 +148,18 @@ class KartuKeluargaController extends Controller
     public function show($nkk)
     {
         $kk = KartuKeluarga::where('nkk', $nkk)->firstOrFail();
-        
+
         $kartuKeluarga = Penduduk::withTrashed()
             ->where('kartu_keluarga_id', $kk->id)
-            ->with(['mutasis' => fn($q) => $q->latest('tanggal_mutasi')->latest('id')])
+            ->with(['mutasis' => fn ($q) => $q->latest('tanggal_mutasi')->latest('id')])
             ->orderByRaw("CASE WHEN LOWER(kedudukan_keluarga) = 'kepala keluarga' THEN 1 ELSE 2 END")
             ->get();
 
         return Inertia::render('Tenant/KartuKeluarga/Show', [
             'kk' => $kk,
             'kartuKeluarga' => $kartuKeluarga,
-            'kepalaKeluarga' => $kartuKeluarga->filter(fn($p) => strtolower($p->kedudukan_keluarga) === 'kepala keluarga')->first(),
-            'anggotaKeluarga' => $kartuKeluarga->filter(fn($p) => strtolower($p->kedudukan_keluarga) !== 'kepala keluarga')->values(),
+            'kepalaKeluarga' => $kartuKeluarga->filter(fn ($p) => strtolower($p->kedudukan_keluarga) === 'kepala keluarga')->first(),
+            'anggotaKeluarga' => $kartuKeluarga->filter(fn ($p) => strtolower($p->kedudukan_keluarga) !== 'kepala keluarga')->values(),
             'nkk' => $nkk,
         ]);
     }
@@ -164,7 +173,7 @@ class KartuKeluargaController extends Controller
 
         $kk = KartuKeluarga::where('nkk', $nkk)->firstOrFail();
         $members = Penduduk::where('kartu_keluarga_id', $kk->id)->get();
-        
+
         if ($members->isEmpty()) {
             abort(404, 'Kartu Keluarga tidak memiliki anggota');
         }
@@ -173,7 +182,7 @@ class KartuKeluargaController extends Controller
             'kk' => $kk,
             'kartuKeluarga' => $members,
             'nkk' => $nkk,
-            'masterRwOptions' => $this->kkService->getMasterRwOptions()
+            'masterRwOptions' => $this->kkService->getMasterRwOptions(),
         ]);
     }
 
@@ -197,12 +206,12 @@ class KartuKeluargaController extends Controller
 
         try {
             $this->kkService->updateKK($kk, $validated);
+
             return redirect()->route('kk.show', $nkk)->with('success', 'Kartu Keluarga berhasil diperbarui');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Gagal memperbarui KK: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal memperbarui KK: '.$e->getMessage());
         }
     }
-
 
     /**
      * Remove the specified resource from storage.
@@ -214,9 +223,10 @@ class KartuKeluargaController extends Controller
 
         try {
             $this->kkService->deleteKK($kk);
+
             return redirect()->route('kk.index')->with('success', 'Kartu Keluarga berhasil dihapus');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Gagal menghapus data: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal menghapus data: '.$e->getMessage());
         }
     }
 
@@ -231,18 +241,18 @@ class KartuKeluargaController extends Controller
             set_time_limit(300);
             ini_set('memory_limit', '512M');
 
-            $filename = 'data_kartu_keluarga_' . now()->format('Y-m-d') . '.xlsx';
+            $filename = 'data_kartu_keluarga_'.now()->format('Y-m-d').'.xlsx';
+
             return Excel::download(new KartuKeluargaExport($request), $filename);
 
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Gagal mengexport Excel: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal mengexport Excel: '.$e->getMessage());
         }
     }
 
     /**
      * Auto-update kepala keluarga logic (Simplified to rely on Observer mostly, but keeping specific logic for manual trigger)
      */
-
     public function syncSummary()
     {
         Gate::authorize('kartu_keluarga.edit');
@@ -250,17 +260,18 @@ class KartuKeluargaController extends Controller
         try {
             set_time_limit(900);
             $total = $this->kkService->syncSummary();
+
             return redirect()->route('kk.index')->with('success', "Audit selesai! {$total} KK telah disinkronisasi.");
         } catch (\Throwable $e) {
-            return redirect()->route('kk.index')->with('error', 'Gagal memproses audit data: ' . $e->getMessage());
+            return redirect()->route('kk.index')->with('error', 'Gagal memproses audit data: '.$e->getMessage());
         }
     }
-
 
     public function getKkBermasalah()
     {
         // FASE 5: pakai scope bermasalah() yang presisi
         $data = KartuKeluarga::bermasalah()->orderBy('updated_at', 'desc')->get();
+
         return response()->json(['success' => true, 'data' => $data]);
     }
 
@@ -279,30 +290,30 @@ class KartuKeluargaController extends Controller
      */
     public function indexBermasalah(Request $request)
     {
-        $tab    = $request->get('tab', 'pending');
+        $tab = $request->get('tab', 'pending');
         $search = $request->get('search');
         $status = $request->get('status');
 
         $baseQuery = KartuKeluarga::query()
-            ->when($search, fn($q) => $q->where(fn($q) => $q->where('nkk', 'like', "%{$search}%")->orWhere('nama_kepala_keluarga', 'like', "%{$search}%")));
+            ->when($search, fn ($q) => $q->where(fn ($q) => $q->where('nkk', 'like', "%{$search}%")->orWhere('nama_kepala_keluarga', 'like', "%{$search}%")));
 
         if ($tab === 'resolved') {
             $kkList = (clone $baseQuery)->where('status_kk', 'resolved')->orderBy('updated_at', 'desc')->paginate(20)->withQueryString();
         } else {
-            $kkList = (clone $baseQuery)->bermasalah()->when($status, fn($q) => $q->where('status_kk', $status))->orderBy('kk_bermasalah_sejak', 'asc')->paginate(20)->withQueryString();
+            $kkList = (clone $baseQuery)->bermasalah()->when($status, fn ($q) => $q->where('status_kk', $status))->orderBy('kk_bermasalah_sejak', 'asc')->paginate(20)->withQueryString();
         }
 
         $stats = [
-            'bermasalah'           => KartuKeluarga::where('status_kk', 'bermasalah')->count(),
+            'bermasalah' => KartuKeluarga::where('status_kk', 'bermasalah')->count(),
             'bermasalah_sementara' => KartuKeluarga::where('status_kk', 'bermasalah_sementara')->count(),
-            'resolved'             => KartuKeluarga::where('status_kk', 'resolved')->count(),
+            'resolved' => KartuKeluarga::where('status_kk', 'resolved')->count(),
         ];
         $stats['pending_total'] = $stats['bermasalah'] + $stats['bermasalah_sementara'];
 
         return Inertia::render('Tenant/KartuKeluarga/Bermasalah/Index', [
             'kkList' => $kkList,
-            'stats'  => $stats,
-            'tab'    => $tab,
+            'stats' => $stats,
+            'tab' => $tab,
             'search' => $search,
             'status' => $status,
         ]);
@@ -315,21 +326,21 @@ class KartuKeluargaController extends Controller
     {
         $kk = KartuKeluarga::where('nkk', $nkk)->firstOrFail();
 
-        if (!$kk->isBermasalah()) {
+        if (! $kk->isBermasalah()) {
             return redirect()->route('kk.show', $nkk)->with('info', 'KK ini tidak dalam status bermasalah.');
         }
 
         $anggotaAktif = Penduduk::where('kartu_keluarga_id', $kk->id)
             ->orderByRaw("FIELD(kedudukan_keluarga,'Istri','Suami','Anak','Menantu','Cucu','Orang Tua','Mertua','Saudara')")
             ->get()
-            ->map(fn($a) => tap($a, fn($p) => $p->umur = $p->tanggal_lahir ? \Carbon\Carbon::parse($p->tanggal_lahir)->age : 0));
+            ->map(fn ($a) => tap($a, fn ($p) => $p->umur = $p->tanggal_lahir ? Carbon::parse($p->tanggal_lahir)->age : 0));
 
         return Inertia::render('Tenant/KartuKeluarga/Bermasalah/Show', [
-            'kkRecord'       => $kk,
-            'nkk'            => $nkk,
-            'anggotaAktif'   => $anggotaAktif,
+            'kkRecord' => $kk,
+            'nkk' => $nkk,
+            'anggotaAktif' => $anggotaAktif,
             'mutasiPenyebab' => $kk->mutasiPenyebab()->with('penduduk')->first(),
-            'kkSementara'    => $kk->kkSementara,
+            'kkSementara' => $kk->kkSementara,
         ]);
     }
 
@@ -346,9 +357,10 @@ class KartuKeluargaController extends Controller
 
         try {
             $this->kkService->resolveKkSementara($kk, $request->kandidat_id);
+
             return redirect()->route('kk.bermasalah', $nkk)->with('success', 'Kandidat berhasil ditunjuk sebagai Kepala Keluarga sementara.');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Gagal: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal: '.$e->getMessage());
         }
     }
 
@@ -365,9 +377,10 @@ class KartuKeluargaController extends Controller
 
         try {
             $newKk = $this->kkService->resolveKkPermanen($kk, $request->nkk_baru);
+
             return redirect()->route('kk.show', $newKk->nkk)->with('success', "KK berhasil diselesaikan secara permanen. NKK baru: {$newKk->nkk}.");
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Gagal: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal: '.$e->getMessage());
         }
     }
 
@@ -383,9 +396,10 @@ class KartuKeluargaController extends Controller
 
         try {
             $this->kkService->batalkanSementara($kk);
+
             return redirect()->route('kk.bermasalah', $nkk)->with('success', 'Penunjukan KK sementara berhasil dibatalkan.');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Gagal: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal: '.$e->getMessage());
         }
     }
 
@@ -393,19 +407,21 @@ class KartuKeluargaController extends Controller
     {
         Gate::authorize('kartu_keluarga.export');
         // Keep existing PDF logic...
-         try {
+        try {
             $kkRecord = KartuKeluarga::where('nkk', $nkk)->first();
-            if (!$kkRecord) return back()->with('error', 'KK null');
-            
-             $kepalaKeluarga = Penduduk::where('kartu_keluarga_id', $kkRecord->id)->where('kedudukan_keluarga', 'Kepala Keluarga')->first();
-             $anggotaKeluarga = Penduduk::where('kartu_keluarga_id', $kkRecord->id)->orderByRaw("CASE
+            if (! $kkRecord) {
+                return back()->with('error', 'KK null');
+            }
+
+            $kepalaKeluarga = Penduduk::where('kartu_keluarga_id', $kkRecord->id)->where('kedudukan_keluarga', 'Kepala Keluarga')->first();
+            $anggotaKeluarga = Penduduk::where('kartu_keluarga_id', $kkRecord->id)->orderByRaw("CASE
                     WHEN kedudukan_keluarga = 'Kepala Keluarga' THEN 1
                     WHEN kedudukan_keluarga = 'Istri' THEN 2
                     WHEN kedudukan_keluarga = 'Anak' THEN 3
                     ELSE 9 END")->get();
-                    
+
             $kk = $kkRecord; // For backward compatibility in template if it uses $kk->nkk
-                    
+
             $desaInfo = DB::table('desa_settings')->where('key', 'like', '%desa%')->pluck('value', 'key')->toArray();
             $desaInfoObj = (object) [
                 'nama_desa' => $desaInfo['desa_nama'] ?? 'Desa Cibatu',
@@ -413,24 +429,25 @@ class KartuKeluargaController extends Controller
                 'kabupaten' => $desaInfo['desa_kabupaten'] ?? 'Kabupaten',
                 'provinsi' => $desaInfo['desa_provinsi'] ?? 'Provinsi',
                 'kode_pos' => $desaInfo['desa_kode_pos'] ?? '12345',
-                'nip_kepala_dinas' => $desaInfo['nip_kepala_dinas'] ?? '-'
+                'nip_kepala_dinas' => $desaInfo['nip_kepala_dinas'] ?? '-',
             ];
 
-             $pdf = Pdf::loadView('kartu-keluarga.pdf-template', [
+            $pdf = Pdf::loadView('kartu-keluarga.pdf-template', [
                 'kk' => $kk,
                 'kepalaKeluarga' => $kepalaKeluarga,
                 'anggotaKeluarga' => $anggotaKeluarga,
-                'desaInfo' => $desaInfoObj
+                'desaInfo' => $desaInfoObj,
             ]);
+
             return $pdf->download('KK_'.$nkk.'.pdf');
-         } catch (\Exception $e) {
-             return back()->with('error', $e->getMessage());
-         }
+        } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
     }
-    
-    
+
     // Static helper (kept for compatibility)
-    public static function getTotalKK() {
+    public static function getTotalKK()
+    {
         return KartuKeluarga::count();
     }
 }

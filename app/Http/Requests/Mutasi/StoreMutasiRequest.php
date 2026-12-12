@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Mutasi;
 
+use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -202,10 +203,10 @@ class StoreMutasiRequest extends FormRequest
                 return;
             }
 
-            $hasExisting = !empty($this->input('nkk'));
-            $hasNew = !empty($this->input('nkk_new'));
+            $hasExisting = ! empty($this->input('nkk'));
+            $hasNew = ! empty($this->input('nkk_new'));
 
-            if (!$hasExisting && !$hasNew) {
+            if (! $hasExisting && ! $hasNew) {
                 $validator->errors()->add('nkk', 'Pilih KK existing atau isi NKK baru.');
             }
 
@@ -256,10 +257,10 @@ class StoreMutasiRequest extends FormRequest
         $mergeData = [];
 
         // Normalize tanggal_lahir if present
-        if ($this->has('tanggal_lahir') && !empty($this->tanggal_lahir)) {
+        if ($this->has('tanggal_lahir') && ! empty($this->tanggal_lahir)) {
             if (strpos($this->tanggal_lahir, '/') !== false) {
                 try {
-                    $mergeData['tanggal_lahir'] = \Carbon\Carbon::createFromFormat('d/m/Y', $this->tanggal_lahir)->format('Y-m-d');
+                    $mergeData['tanggal_lahir'] = Carbon::createFromFormat('d/m/Y', $this->tanggal_lahir)->format('Y-m-d');
                 } catch (\Exception $e) {
                     // Let validation handle incorrect formats
                 }
@@ -267,10 +268,10 @@ class StoreMutasiRequest extends FormRequest
         }
 
         // Normalize tanggal_mutasi if present
-        if ($this->has('tanggal_mutasi') && !empty($this->tanggal_mutasi)) {
+        if ($this->has('tanggal_mutasi') && ! empty($this->tanggal_mutasi)) {
             if (strpos($this->tanggal_mutasi, '/') !== false) {
                 try {
-                    $mergeData['tanggal_mutasi'] = \Carbon\Carbon::createFromFormat('d/m/Y', $this->tanggal_mutasi)->format('Y-m-d');
+                    $mergeData['tanggal_mutasi'] = Carbon::createFromFormat('d/m/Y', $this->tanggal_mutasi)->format('Y-m-d');
                 } catch (\Exception $e) {
                     // Let validation handle incorrect formats
                 }
@@ -278,19 +279,18 @@ class StoreMutasiRequest extends FormRequest
         }
 
         // Normalize tanggal_pemakaman if present
-        if ($this->has('tanggal_pemakaman') && !empty($this->tanggal_pemakaman)) {
+        if ($this->has('tanggal_pemakaman') && ! empty($this->tanggal_pemakaman)) {
             if (strpos($this->tanggal_pemakaman, '/') !== false) {
                 try {
-                    $mergeData['tanggal_pemakaman'] = \Carbon\Carbon::createFromFormat('d/m/Y', $this->tanggal_pemakaman)->format('Y-m-d');
+                    $mergeData['tanggal_pemakaman'] = Carbon::createFromFormat('d/m/Y', $this->tanggal_pemakaman)->format('Y-m-d');
                 } catch (\Exception $e) {
                     // Let validation handle incorrect formats
                 }
             }
         }
 
-        if (!empty($mergeData)) {
+        if (! empty($mergeData)) {
             $this->merge($mergeData);
         }
     }
 }
-

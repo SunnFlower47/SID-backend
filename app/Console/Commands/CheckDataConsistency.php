@@ -2,13 +2,14 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\Penduduk;
 use Carbon\Carbon;
+use Illuminate\Console\Command;
 
 class CheckDataConsistency extends Command
 {
     protected $signature = 'data:check-consistency';
+
     protected $description = 'Check data consistency and report inconsistencies';
 
     public function handle()
@@ -56,7 +57,7 @@ class CheckDataConsistency extends Command
         $this->info('📊 RINGKASAN KONSISTENSI DATA');
         $this->info('==============================');
         $this->info("Total penduduk: {$totalPenduduk}");
-        $this->info("Total masalah ditemukan: " . count($issues));
+        $this->info('Total masalah ditemukan: '.count($issues));
 
         if (count($issues) > 0) {
             $this->newLine();
@@ -64,7 +65,7 @@ class CheckDataConsistency extends Command
             $this->warn('==========================');
 
             foreach ($issues as $index => $issue) {
-                $this->line(($index + 1) . ". {$issue}");
+                $this->line(($index + 1).". {$issue}");
             }
 
             $this->newLine();
@@ -109,7 +110,8 @@ class CheckDataConsistency extends Command
             }
         }
 
-        $this->info("   Ditemukan " . count($issues) . " masalah umur vs status perkawinan");
+        $this->info('   Ditemukan '.count($issues).' masalah umur vs status perkawinan');
+
         return $issues;
     }
 
@@ -128,7 +130,8 @@ class CheckDataConsistency extends Command
             }
         }
 
-        $this->info("   Ditemukan " . count($issues) . " masalah jenis kelamin vs kedudukan keluarga");
+        $this->info('   Ditemukan '.count($issues).' masalah jenis kelamin vs kedudukan keluarga');
+
         return $issues;
     }
 
@@ -157,7 +160,8 @@ class CheckDataConsistency extends Command
             }
         }
 
-        $this->info("   Ditemukan " . count($issues) . " masalah kedudukan keluarga vs status perkawinan");
+        $this->info('   Ditemukan '.count($issues).' masalah kedudukan keluarga vs status perkawinan');
+
         return $issues;
     }
 
@@ -176,7 +180,8 @@ class CheckDataConsistency extends Command
             $issues[] = "NIK {$duplicate->nik} duplikat: {$names}";
         }
 
-        $this->info("   Ditemukan " . count($issues) . " NIK duplikat");
+        $this->info('   Ditemukan '.count($issues).' NIK duplikat');
+
         return $issues;
     }
 
@@ -209,7 +214,8 @@ class CheckDataConsistency extends Command
             }
         }
 
-        $this->info("   Ditemukan " . count($issues) . " masalah tanggal lahir");
+        $this->info('   Ditemukan '.count($issues).' masalah tanggal lahir');
+
         return $issues;
     }
 
@@ -226,7 +232,8 @@ class CheckDataConsistency extends Command
             }
         }
 
-        $this->info("   Ditemukan " . count($issues) . " masalah field wajib kosong");
+        $this->info('   Ditemukan '.count($issues).' masalah field wajib kosong');
+
         return $issues;
     }
 }

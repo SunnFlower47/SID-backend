@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Services\Pelayanan\SuratService;
 
 class TestSuratController extends Controller
@@ -18,8 +17,8 @@ class TestSuratController extends Controller
     {
         // 1. Data yang mau kita suntikkan (Nanti ini dari database)
         $data = [
-            'nama'   => 'SAM PROJECT',
-            'nik'    => '3201019908870001',
+            'nama' => 'SAM PROJECT',
+            'nik' => '3201019908870001',
             'alamat' => 'Desa Cibatu, RT 01/RW 02',
         ];
 

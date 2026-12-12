@@ -26,7 +26,7 @@ class BeritaResource extends JsonResource
             'featured' => (bool) $this->featured,
             'author' => $this->author ? [
                 'id' => $this->author->id,
-                'name' => $this->author->name
+                'name' => $this->author->name,
             ] : null,
             'published_at' => $this->published_at ? $this->published_at->format('Y-m-d H:i:s') : null,
             // 'created_at' dan 'updated_at' disembunyikan agar payload lebih ringan

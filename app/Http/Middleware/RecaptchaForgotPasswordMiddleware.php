@@ -16,7 +16,7 @@ class RecaptchaForgotPasswordMiddleware
     public function handle(Request $request, Closure $next): Response
     {
         // Hanya validasi untuk forgot password
-        if (!$request->is('forgot-password') && !$request->is('auth/forgot-password')) {
+        if (! $request->is('forgot-password') && ! $request->is('auth/forgot-password')) {
             return $next($request);
         }
 
@@ -27,32 +27,32 @@ class RecaptchaForgotPasswordMiddleware
 
         $recaptchaResponse = $request->input('g-recaptcha-response');
 
-        if (!$recaptchaResponse) {
+        if (! $recaptchaResponse) {
             return back()->withErrors([
-                'g-recaptcha-response' => 'Mohon verifikasi bahwa Anda bukan robot.'
+                'g-recaptcha-response' => 'Mohon verifikasi bahwa Anda bukan robot.',
             ])->withInput($request->except('password'));
         }
 
         // Verify reCAPTCHA v2
         $secretKey = config('services.recaptcha.v2_secret_key');
 
-        if (!$secretKey) {
+        if (! $secretKey) {
             return back()->withErrors([
-                'g-recaptcha-response' => 'Konfigurasi reCAPTCHA tidak valid.'
+                'g-recaptcha-response' => 'Konfigurasi reCAPTCHA tidak valid.',
             ])->withInput($request->except('password'));
         }
 
         $response = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
             'secret' => $secretKey,
             'response' => $recaptchaResponse,
-            'remoteip' => $request->ip()
+            'remoteip' => $request->ip(),
         ]);
 
         $recaptchaData = $response->json();
 
-        if (!$recaptchaData['success']) {
+        if (! $recaptchaData['success']) {
             return back()->withErrors([
-                'g-recaptcha-response' => 'Verifikasi reCAPTCHA gagal. Silakan coba lagi.'
+                'g-recaptcha-response' => 'Verifikasi reCAPTCHA gagal. Silakan coba lagi.',
             ])->withInput($request->except('password'));
         }
 

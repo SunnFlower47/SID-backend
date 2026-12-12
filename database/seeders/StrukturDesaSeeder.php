@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\StrukturDesa;
+use Illuminate\Database\Seeder;
 
 class StrukturDesaSeeder extends Seeder
 {
@@ -32,7 +32,7 @@ class StrukturDesaSeeder extends Seeder
                 $p
             );
         }
-        
+
         echo "Struktur Desa Seeded Successfully!\n";
     }
 }

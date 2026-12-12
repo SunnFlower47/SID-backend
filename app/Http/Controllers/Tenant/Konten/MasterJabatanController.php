@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\MasterJabatan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class MasterJabatanController extends Controller
@@ -87,7 +86,7 @@ class MasterJabatanController extends Controller
     {
         $request->validate([
             'ids' => 'required|array',
-            'ids.*' => 'exists:master_jabatans,id'
+            'ids.*' => 'exists:master_jabatans,id',
         ]);
 
         foreach ($request->ids as $index => $id) {

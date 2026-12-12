@@ -14,8 +14,8 @@ class CheckDomisiliController extends Controller
     public function __invoke(Request $request)
     {
         $nik = $request->get('nik');
-        
-        if (!$nik || strlen($nik) < 16) {
+
+        if (! $nik || strlen($nik) < 16) {
             return response()->json(['exists' => false]);
         }
 
@@ -40,7 +40,7 @@ class CheckDomisiliController extends Controller
                     'dusun_id' => $domisili->dusun_id,
                     'tanggal_masuk' => $domisili->tanggal_masuk?->toDateString(),
                     'tanggal_berlaku' => $domisili->tanggal_berlaku?->toDateString(),
-                ]
+                ],
             ]);
         }
 

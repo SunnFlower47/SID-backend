@@ -2,17 +2,18 @@
 
 namespace App\Http\Controllers\Tenant\Admin;
 
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\AsetExport;
 use App\Exports\BantuanSosialExport;
+use App\Exports\KartuKeluargaExport;
+use App\Exports\PendudukExport;
 use App\Exports\PenerimaBantuanSosialExport;
 use App\Exports\PengaduanExport;
-use App\Exports\UmkmExport;
 use App\Exports\SuratPengajuanExport;
-use App\Exports\PendudukExport;
-use App\Exports\KartuKeluargaExport;
-use App\Exports\AsetExport;
+use App\Exports\UmkmExport;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Maatwebsite\Excel\Facades\Excel;
 
 class ExportController extends Controller
 {
@@ -28,7 +29,8 @@ class ExportController extends Controller
     public function exportBantuanSosial(Request $request)
     {
         $filters = $request->only(['program', 'jenis', 'tahun']);
-        $filename = 'bantuan_sosial_' . date('Y-m-d_H-i-s') . '.xlsx';
+        $filename = 'bantuan_sosial_'.date('Y-m-d_H-i-s').'.xlsx';
+
         return Excel::download(new BantuanSosialExport($filters), $filename);
     }
 
@@ -38,7 +40,8 @@ class ExportController extends Controller
     public function exportPenerimaBantuanSosial(Request $request)
     {
         $filters = $request->only(['program', 'tahun', 'dusun']);
-        $filename = 'penerima_bantuan_sosial_' . date('Y-m-d_H-i-s') . '.xlsx';
+        $filename = 'penerima_bantuan_sosial_'.date('Y-m-d_H-i-s').'.xlsx';
+
         return Excel::download(new PenerimaBantuanSosialExport($filters), $filename);
     }
 
@@ -48,7 +51,8 @@ class ExportController extends Controller
     public function exportPengaduan(Request $request)
     {
         $filters = $request->only(['status', 'kategori', 'tahun', 'bulan']);
-        $filename = 'pengaduan_' . date('Y-m-d_H-i-s') . '.xlsx';
+        $filename = 'pengaduan_'.date('Y-m-d_H-i-s').'.xlsx';
+
         return Excel::download(new PengaduanExport($filters), $filename);
     }
 
@@ -58,7 +62,8 @@ class ExportController extends Controller
     public function exportUmkm(Request $request)
     {
         $filters = $request->only(['jenis_usaha', 'status_usaha', 'is_unggulan', 'is_verified']);
-        $filename = 'umkm_' . date('Y-m-d_H-i-s') . '.xlsx';
+        $filename = 'umkm_'.date('Y-m-d_H-i-s').'.xlsx';
+
         return Excel::download(new UmkmExport($filters), $filename);
     }
 
@@ -68,7 +73,8 @@ class ExportController extends Controller
     public function exportSuratPengajuan(Request $request)
     {
         $filters = $request->only(['jenis_surat', 'status', 'tahun', 'bulan']);
-        $filename = 'surat_pengajuan_' . date('Y-m-d_H-i-s') . '.xlsx';
+        $filename = 'surat_pengajuan_'.date('Y-m-d_H-i-s').'.xlsx';
+
         return Excel::download(new SuratPengajuanExport($filters), $filename);
     }
 
@@ -77,7 +83,8 @@ class ExportController extends Controller
      */
     public function exportPenduduk(Request $request)
     {
-        $filename = 'penduduk_' . date('Y-m-d_H-i-s') . '.xlsx';
+        $filename = 'penduduk_'.date('Y-m-d_H-i-s').'.xlsx';
+
         return Excel::download(new PendudukExport($request), $filename);
     }
 
@@ -87,7 +94,8 @@ class ExportController extends Controller
     public function exportKartuKeluarga(Request $request)
     {
         $filters = $request->only(['dusun', 'rt', 'rw']);
-        $filename = 'kartu_keluarga_' . date('Y-m-d_H-i-s') . '.xlsx';
+        $filename = 'kartu_keluarga_'.date('Y-m-d_H-i-s').'.xlsx';
+
         return Excel::download(new KartuKeluargaExport($filters), $filename);
     }
 
@@ -96,7 +104,8 @@ class ExportController extends Controller
      */
     public function exportAset(Request $request)
     {
-        $filename = 'aset_inventaris_' . date('Y-m-d_H-i-s') . '.xlsx';
+        $filename = 'aset_inventaris_'.date('Y-m-d_H-i-s').'.xlsx';
+
         return Excel::download(new AsetExport($request), $filename);
     }
 
@@ -105,6 +114,6 @@ class ExportController extends Controller
      */
     public function index()
     {
-        return \Inertia\Inertia::render('Tenant/Export/Index');
+        return Inertia::render('Tenant/Export/Index');
     }
 }

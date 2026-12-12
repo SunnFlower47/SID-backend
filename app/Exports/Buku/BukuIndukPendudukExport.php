@@ -2,22 +2,26 @@
 
 namespace App\Exports\Buku;
 
+use App\Models\DesaSetting;
+use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\FromQuery;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
+use Maatwebsite\Excel\Concerns\WithCustomChunkSize;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
-use Maatwebsite\Excel\Concerns\WithCustomChunkSize;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-use Maatwebsite\Excel\Concerns\WithEvents;
-use Maatwebsite\Excel\Concerns\WithCustomStartCell;
-use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Events\AfterSheet;
-use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class BukuIndukPendudukExport implements FromQuery, WithHeadings, WithMapping, WithCustomChunkSize, ShouldAutoSize, WithEvents, WithCustomStartCell, WithColumnFormatting
+class BukuIndukPendudukExport implements FromQuery, ShouldAutoSize, WithColumnFormatting, WithCustomChunkSize, WithCustomStartCell, WithEvents, WithHeadings, WithMapping
 {
     protected $query;
+
     protected $rowNumber = 1;
 
     public function __construct($query)
@@ -60,21 +64,21 @@ class BukuIndukPendudukExport implements FromQuery, WithHeadings, WithMapping, W
                 'KEDUDUKAN DLM KELUARGA',
                 'NIK',
                 'NO. KK',
-                'KET'
+                'KET',
             ],
             [
-                '', '', '', '', 
-                'TEMPAT LAHIR', 'TGL', 
-                '', '', '', '', '', '', '', '', '', ''
-            ]
+                '', '', '', '',
+                'TEMPAT LAHIR', 'TGL',
+                '', '', '', '', '', '', '', '', '', '',
+            ],
         ];
     }
 
     public function map($item): array
     {
-        $tanggalLahir = $item->tanggal_lahir ? \Carbon\Carbon::parse($item->tanggal_lahir)->format('d/m/Y') : '';
+        $tanggalLahir = $item->tanggal_lahir ? Carbon::parse($item->tanggal_lahir)->format('d/m/Y') : '';
         $jk = $item->jenis_kelamin === 'LAKI-LAKI' ? 'L' : 'P';
-        $alamat = trim($item->alamat . ' RT ' . $item->rt_label . ' / RW ' . $item->rw_label);
+        $alamat = trim($item->alamat.' RT '.$item->rt_label.' / RW '.$item->rw_label);
         $nkk = $item->nkk ?? ($item->kartuKeluarga->nkk ?? '');
 
         return [
@@ -91,9 +95,9 @@ class BukuIndukPendudukExport implements FromQuery, WithHeadings, WithMapping, W
             strtoupper($item->warganegara ?: 'WNI'),
             strtoupper($alamat),
             strtoupper($item->kedudukan_keluarga ?: ''),
-            "'" . $item->nik,
-            $nkk ? "'" . $nkk : '',
-            strtoupper($item->keterangan ?: '')
+            "'".$item->nik,
+            $nkk ? "'".$nkk : '',
+            strtoupper($item->keterangan ?: ''),
         ];
     }
 
@@ -108,20 +112,19 @@ class BukuIndukPendudukExport implements FromQuery, WithHeadings, WithMapping, W
     public function registerEvents(): array
     {
         return [
-            AfterSheet::class => function(AfterSheet $event) {
+            AfterSheet::class => function (AfterSheet $event) {
                 $sheet = $event->sheet->getDelegate();
-                $namaDesa = strtoupper(\App\Models\DesaSetting::getValue('nama_desa', 'CIBATU'));
-                $kecamatan = strtoupper(\App\Models\DesaSetting::getValue('kecamatan', 'CIBATU'));
-                $kabupaten = strtoupper(\App\Models\DesaSetting::getValue('kabupaten', 'PURWAKARTA'));
-                $namaDesaCamel = \App\Models\DesaSetting::getValue('nama_desa', 'Cibatu');
+                $namaDesa = strtoupper(DesaSetting::getValue('nama_desa', 'CIBATU'));
+                $kecamatan = strtoupper(DesaSetting::getValue('kecamatan', 'CIBATU'));
+                $kabupaten = strtoupper(DesaSetting::getValue('kabupaten', 'PURWAKARTA'));
+                $namaDesaCamel = DesaSetting::getValue('nama_desa', 'Cibatu');
 
-                
                 // Menulis Kop Surat di baris 1 dan 2
                 $sheet->mergeCells('A1:P1');
-                $sheet->setCellValue('A1', "BUKU INDUK PENDUDUK DESA");
+                $sheet->setCellValue('A1', 'BUKU INDUK PENDUDUK DESA');
                 $sheet->mergeCells('A2:P2');
-                $sheet->setCellValue('A2', "(Lampiran XI — Permendagri No. 47 Tahun 2016)");
-                
+                $sheet->setCellValue('A2', '(Lampiran XI — Permendagri No. 47 Tahun 2016)');
+
                 $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
                 $sheet->getStyle('A2')->getFont()->setBold(false)->setSize(11);
                 $sheet->getStyle('A1:P2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -131,10 +134,10 @@ class BukuIndukPendudukExport implements FromQuery, WithHeadings, WithMapping, W
 
                 // Freeze Header (Baris 1 s.d. 5 akan diam saat di-scroll)
                 $sheet->freezePane('A6');
-                
+
                 // Styling Tabel (Mulai Baris 4 ke bawah)
                 if ($highestRow >= 4) {
-                    $range = 'A4:' . $highestColumn . $highestRow;
+                    $range = 'A4:'.$highestColumn.$highestRow;
 
                     // Set Border
                     $sheet->getStyle($range)
@@ -147,7 +150,7 @@ class BukuIndukPendudukExport implements FromQuery, WithHeadings, WithMapping, W
                         ->getAlignment()
                         ->setVertical(Alignment::VERTICAL_CENTER)
                         ->setWrapText(true);
-                        
+
                     // Styling Header Tabel (Baris 4 & 5)
                     $sheet->getStyle('A4:P5')
                         ->getFont()
@@ -158,15 +161,15 @@ class BukuIndukPendudukExport implements FromQuery, WithHeadings, WithMapping, W
                         ->setVertical(Alignment::VERTICAL_CENTER);
                     $sheet->getStyle('A4:P5')
                         ->getFill()
-                        ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                        ->setFillType(Fill::FILL_SOLID)
                         ->getStartColor()->setARGB('FFF0F0F0');
 
                     // Merge specific header columns (rowspan=2)
                     $columnsToMerge = ['A', 'B', 'C', 'D', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P'];
                     foreach ($columnsToMerge as $col) {
-                        $sheet->mergeCells($col . '4:' . $col . '5');
+                        $sheet->mergeCells($col.'4:'.$col.'5');
                     }
-                    
+
                     // Merge TEMPAT & TANGGAL LAHIR (colspan=2)
                     $sheet->mergeCells('E4:F4');
                 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Pengaduan;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdatePengaduanRequest extends FormRequest
@@ -17,12 +18,12 @@ class UpdatePengaduanRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
-            'status'    => ['required', 'in:baru,diproses,selesai,ditolak'],
+            'status' => ['required', 'in:baru,diproses,selesai,ditolak'],
             'prioritas' => ['required', 'in:rendah,sedang,tinggi,darurat'],
             'tanggapan' => ['nullable', 'string'],
         ];
@@ -36,7 +37,7 @@ class UpdatePengaduanRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'status'    => 'Status Penanganan',
+            'status' => 'Status Penanganan',
             'prioritas' => 'Tingkat Prioritas',
             'tanggapan' => 'Tanggapan Resmi',
         ];

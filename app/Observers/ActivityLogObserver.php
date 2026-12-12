@@ -2,8 +2,8 @@
 
 namespace App\Observers;
 
-use Spatie\Activitylog\Models\Activity;
 use Illuminate\Http\Request;
+use Spatie\Activitylog\Models\Activity;
 
 class ActivityLogObserver
 {
@@ -16,7 +16,7 @@ class ActivityLogObserver
         $request = app(Request::class);
         $activityData = $request->attributes->get('activity_log_data', []);
 
-        if (!empty($activityData)) {
+        if (! empty($activityData)) {
             $activity->ip_address = $activityData['ip_address'] ?? null;
             $activity->user_agent = $activityData['user_agent'] ?? null;
             $activity->url = $activityData['url'] ?? null;

@@ -3,20 +3,19 @@
 namespace App\Http\Controllers\Tenant\Admin;
 
 use App\Http\Controllers\Controller;
-
+use App\Models\DesaSetting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Response;
-use Illuminate\Support\Facades\Artisan;
-use App\Models\DesaSetting;
+use Illuminate\Support\Facades\Storage;
 
 class DesaSettingsController extends Controller
 {
-        public function __construct()
+    public function __construct()
     {
         $this->middleware('auth');
     }
@@ -28,7 +27,6 @@ class DesaSettingsController extends Controller
     {
         return redirect()->route('settings.index');
     }
-
 
     /**
      * Update settings
@@ -42,7 +40,7 @@ class DesaSettingsController extends Controller
             'settings.*.key' => 'required|string',
             'settings.*.value' => 'nullable|string',
             'settings.*.type' => 'required|string|in:text,image,json',
-            'settings.*.group' => 'required|string'
+            'settings.*.group' => 'required|string',
         ]);
 
         foreach ($validated['settings'] as $setting) {
@@ -52,8 +50,8 @@ class DesaSettingsController extends Controller
             if (in_array($setting['type'], ['image', 'json']) && $request->hasFile("files.{$setting['key']}")) {
                 $file = $request->file("files.{$setting['key']}");
                 $extension = $file->getClientOriginalExtension();
-                $filename = $setting['key'] . '_' . time() . '.' . $extension;
-                
+                $filename = $setting['key'].'_'.time().'.'.$extension;
+
                 $folder = $setting['type'] === 'image' ? 'logos' : 'geojson';
 
                 // Hapus file lama agar tidak menumpuk
@@ -96,15 +94,15 @@ class DesaSettingsController extends Controller
             'value' => 'nullable|string',
             'type' => 'sometimes|string|in:text,image,json',
             'group' => 'sometimes|string',
-            'description' => 'nullable|string'
+            'description' => 'nullable|string',
         ]);
 
         // Handle image and json (GeoJSON) file upload
         if (in_array($setting->type, ['image', 'json']) && $request->hasFile('file')) {
             $file = $request->file('file');
             $extension = $file->getClientOriginalExtension();
-            $filename = $key . '_' . time() . '.' . $extension;
-            
+            $filename = $key.'_'.time().'.'.$extension;
+
             $folder = $setting->type === 'image' ? 'logos' : 'geojson';
 
             // Hapus file lama agar tidak menumpuk
@@ -124,7 +122,7 @@ class DesaSettingsController extends Controller
         return Response::json([
             'success' => true,
             'message' => 'Pengaturan berhasil diperbarui.',
-            'setting' => $setting
+            'setting' => $setting,
         ]);
     }
 
@@ -160,11 +158,11 @@ class DesaSettingsController extends Controller
                 'value' => $setting->value,
                 'type' => $setting->type,
                 'group' => $setting->group,
-                'description' => $setting->description
+                'description' => $setting->description,
             ];
         });
 
-        $filename = 'desa_settings_' . date('Y-m-d_H-i-s') . '.json';
+        $filename = 'desa_settings_'.date('Y-m-d_H-i-s').'.json';
 
         return Response::json($data)
             ->header('Content-Disposition', "attachment; filename={$filename}");
@@ -178,14 +176,14 @@ class DesaSettingsController extends Controller
         Gate::authorize('settings.view');
 
         $validated = $request->validate([
-            'file' => 'required|file|mimes:json'
+            'file' => 'required|file|mimes:json',
         ]);
 
         $file = $request->file('file');
         $content = file_get_contents($file->getPathname());
         $data = json_decode($content, true);
 
-        if (!$data) {
+        if (! $data) {
             return Redirect::back()
                 ->with('error', 'File JSON tidak valid.');
         }
@@ -197,7 +195,7 @@ class DesaSettingsController extends Controller
                     'value' => $setting['value'],
                     'type' => $setting['type'] ?? 'text',
                     'group' => $setting['group'] ?? 'general',
-                    'description' => $setting['description'] ?? null
+                    'description' => $setting['description'] ?? null,
                 ]
             );
         }
@@ -211,13 +209,13 @@ class DesaSettingsController extends Controller
      */
     private function deleteOldFile($value): void
     {
-        if (!$value) {
+        if (! $value) {
             return;
         }
 
         try {
             $path = parse_url($value, PHP_URL_PATH);
-            if (!$path) {
+            if (! $path) {
                 return;
             }
 
@@ -225,8 +223,8 @@ class DesaSettingsController extends Controller
 
             // Strip S3/R2 bucket name if it's the first segment (in path-style URL)
             $bucket = env('AWS_BUCKET');
-            if ($bucket && (str_starts_with($path, $bucket . '/') || $path === $bucket)) {
-                $path = substr($path, strlen($bucket . '/'));
+            if ($bucket && (str_starts_with($path, $bucket.'/') || $path === $bucket)) {
+                $path = substr($path, strlen($bucket.'/'));
             }
 
             // Strip 'storage/' if it's local public storage path
@@ -239,9 +237,9 @@ class DesaSettingsController extends Controller
             }
         } catch (\Exception $e) {
             // Log warning but do not crash the request
-            \Illuminate\Support\Facades\Log::warning("Failed to delete old file: " . $e->getMessage(), [
+            Log::warning('Failed to delete old file: '.$e->getMessage(), [
                 'value' => $value,
-                'resolved_path' => $path ?? null
+                'resolved_path' => $path ?? null,
             ]);
         }
     }

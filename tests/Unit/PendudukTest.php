@@ -2,14 +2,14 @@
 
 namespace Tests\Unit;
 
-use Tests\TestCase;
-use App\Models\Penduduk;
+use App\Models\Dusun;
 use App\Models\KartuKeluarga;
+use App\Models\Penduduk;
 use App\Models\Rt;
 use App\Models\Rw;
-use App\Models\Dusun;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class PendudukTest extends TestCase
 {
@@ -37,7 +37,7 @@ class PendudukTest extends TestCase
         $penduduk = Penduduk::factory()->create([
             'nama' => 'Ahmad',
             'kartu_keluarga_id' => $kk->id,
-            'tanggal_lahir' => Carbon::now()->subYears(25)->format('Y-m-d')
+            'tanggal_lahir' => Carbon::now()->subYears(25)->format('Y-m-d'),
         ]);
 
         // Test NKK accessor
@@ -63,7 +63,7 @@ class PendudukTest extends TestCase
     public function test_penduduk_without_kk_returns_null_or_defaults()
     {
         // Use factory without relationship (might need to handle if model requires it)
-        $penduduk = new Penduduk();
+        $penduduk = new Penduduk;
         $penduduk->nama = 'Tanpa KK';
 
         $this->assertNull($penduduk->nkk);

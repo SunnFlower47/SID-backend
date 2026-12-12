@@ -55,10 +55,10 @@ trait CacheManagement
      */
     protected function clearModelCache($model)
     {
-        $cacheKey = strtolower($model) . '_list';
+        $cacheKey = strtolower($model).'_list';
         Cache::forget($cacheKey);
 
-        $statsCacheKey = strtolower($model) . '_statistics';
+        $statsCacheKey = strtolower($model).'_statistics';
         Cache::forget($statsCacheKey);
     }
 

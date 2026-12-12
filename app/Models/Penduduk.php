@@ -2,19 +2,19 @@
 
 namespace App\Models;
 
+use App\Traits\HasWilayahLabels;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
-
-use App\Traits\HasWilayahLabels;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class Penduduk extends Model
 {
-    use SoftDeletes, LogsActivity, HasWilayahLabels, HasFactory;
+    use HasFactory, HasWilayahLabels, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'nik',
@@ -55,7 +55,7 @@ class Penduduk extends Model
         'rw_label',
         'dusun_label',
         'alamat_lengkap',
-        'usia'
+        'usia',
     ];
 
     protected $casts = [
@@ -64,7 +64,6 @@ class Penduduk extends Model
         'rw_id' => 'integer',
         'dusun_id' => 'integer',
     ];
-    
 
     /**
      * Get the activity log options for the model.
@@ -73,11 +72,11 @@ class Penduduk extends Model
     {
         return LogOptions::defaults()
             ->logOnly([
-                'nama', 'nik', 'nkk', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 
-                'agama', 'status_perkawinan', 'kedudukan_keluarga', 'pendidikan', 
+                'nama', 'nik', 'nkk', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir',
+                'agama', 'status_perkawinan', 'kedudukan_keluarga', 'pendidikan',
                 'pekerjaan', 'alamat', 'rt_id', 'rw_id', 'dusun_id', 'kartu_keluarga_id',
                 'golongan_darah', 'dapat_membaca_huruf', 'warganegara', 'no_akta_lahir',
-                'status_pendidikan', 'telepon', 'cacat_type', 'sakit_menahun', 'status_asuransi'
+                'status_pendidikan', 'telepon', 'cacat_type', 'sakit_menahun', 'status_asuransi',
             ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
@@ -143,7 +142,7 @@ class Penduduk extends Model
     public function kepalaKeluarga()
     {
         return $this->hasOne(Penduduk::class, 'kartu_keluarga_id', 'kartu_keluarga_id')
-                    ->where('kedudukan_keluarga', 'Kepala Keluarga');
+            ->where('kedudukan_keluarga', 'Kepala Keluarga');
     }
 
     /**
@@ -185,8 +184,6 @@ class Penduduk extends Model
     {
         return $this->hasMany(SuratPengajuan::class);
     }
-
-
 
     /**
      * Scope untuk penduduk berdasarkan jenis kelamin
@@ -236,8 +233,6 @@ class Penduduk extends Model
         return $this->kartuKeluarga ? $this->kartuKeluarga->dusun_id : null;
     }
 
-
-
     /**
      * Accessor untuk usia
      */
@@ -251,7 +246,7 @@ class Penduduk extends Model
      */
     public function getJenisKelaminLabelAttribute(): string
     {
-        return match($this->jenis_kelamin) {
+        return match ($this->jenis_kelamin) {
             'LAKI-LAKI' => 'Laki-laki',
             'PEREMPUAN' => 'Perempuan',
             default => $this->jenis_kelamin ?? 'Tidak Diketahui'
@@ -281,13 +276,13 @@ class Penduduk extends Model
     {
         // Search functionality
         $query->when($filters['search'] ?? null, function ($q, $search) {
-            $q->where(function($subq) use ($search) {
+            $q->where(function ($subq) use ($search) {
                 $subq->where('nama', 'like', "%{$search}%")
-                  ->orWhere('nik', 'like', "%{$search}%")
-                  ->orWhereHas('kartuKeluarga', function($kkq) use ($search) {
-                      $kkq->where('nkk', 'like', "%{$search}%")
-                          ->orWhere('alamat', 'like', "%{$search}%");
-                  });
+                    ->orWhere('nik', 'like', "%{$search}%")
+                    ->orWhereHas('kartuKeluarga', function ($kkq) use ($search) {
+                        $kkq->where('nkk', 'like', "%{$search}%")
+                            ->orWhere('alamat', 'like', "%{$search}%");
+                    });
             });
         });
 
@@ -303,46 +298,58 @@ class Penduduk extends Model
             }
         });
 
-
         // Filter by RT_ID, RW_ID, Dusun_ID (Must go through KartuKeluarga relation)
         $query->when($filters['rt_id'] ?? $filters['rt'] ?? null, function ($q, $id) {
             if (is_numeric($id)) {
-                $q->whereHas('kartuKeluarga', fn($kk) => $kk->where('rt_id', $id));
+                $q->whereHas('kartuKeluarga', fn ($kk) => $kk->where('rt_id', $id));
             }
         });
         $query->when($filters['rw_id'] ?? $filters['rw'] ?? null, function ($q, $id) {
             if (is_numeric($id)) {
-                $q->whereHas('kartuKeluarga', fn($kk) => $kk->where('rw_id', $id));
+                $q->whereHas('kartuKeluarga', fn ($kk) => $kk->where('rw_id', $id));
             }
         });
         $query->when($filters['dusun_id'] ?? $filters['dusun'] ?? null, function ($q, $id) {
             if (is_numeric($id)) {
-                $q->whereHas('kartuKeluarga', fn($kk) => $kk->where('dusun_id', $id));
+                $q->whereHas('kartuKeluarga', fn ($kk) => $kk->where('dusun_id', $id));
             }
         });
 
         // Filter by age range
         $query->when($filters['filter_umur'] ?? null, function ($q, $filterUmur) {
-            $today = \Carbon\Carbon::now();
+            $today = Carbon::now();
             switch ($filterUmur) {
-                case 'bayi': $q->where('tanggal_lahir', '>=', $today->copy()->subYears(2)); break;
-                case 'balita': $q->whereBetween('tanggal_lahir', [$today->copy()->subYears(5), $today->copy()->subYears(2)]); break;
-                case 'anak': $q->whereBetween('tanggal_lahir', [$today->copy()->subYears(12), $today->copy()->subYears(5)]); break;
-                case 'remaja': $q->whereBetween('tanggal_lahir', [$today->copy()->subYears(18), $today->copy()->subYears(12)]); break;
-                case 'dewasa_muda': $q->whereBetween('tanggal_lahir', [$today->copy()->subYears(30), $today->copy()->subYears(18)]); break;
-                case 'dewasa': $q->whereBetween('tanggal_lahir', [$today->copy()->subYears(60), $today->copy()->subYears(30)]); break;
-                case 'lansia': $q->where('tanggal_lahir', '<=', $today->copy()->subYears(60)); break;
-                case 'umur_20_keatas': $q->where('tanggal_lahir', '<=', $today->copy()->subYears(20)); break;
-                case 'umur_20_kebawah': $q->where('tanggal_lahir', '>', $today->copy()->subYears(20)); break;
-                case 'umur_40_keatas': $q->where('tanggal_lahir', '<=', $today->copy()->subYears(40)); break;
-                case 'umur_40_kebawah': $q->where('tanggal_lahir', '>', $today->copy()->subYears(40)); break;
-                case 'umur_50_keatas': $q->where('tanggal_lahir', '<=', $today->copy()->subYears(50)); break;
-                case 'umur_60_keatas': $q->where('tanggal_lahir', '<=', $today->copy()->subYears(60)); break;
-                case 'umur_60_kebawah': $q->where('tanggal_lahir', '>', $today->copy()->subYears(60)); break;
+                case 'bayi': $q->where('tanggal_lahir', '>=', $today->copy()->subYears(2));
+                    break;
+                case 'balita': $q->whereBetween('tanggal_lahir', [$today->copy()->subYears(5), $today->copy()->subYears(2)]);
+                    break;
+                case 'anak': $q->whereBetween('tanggal_lahir', [$today->copy()->subYears(12), $today->copy()->subYears(5)]);
+                    break;
+                case 'remaja': $q->whereBetween('tanggal_lahir', [$today->copy()->subYears(18), $today->copy()->subYears(12)]);
+                    break;
+                case 'dewasa_muda': $q->whereBetween('tanggal_lahir', [$today->copy()->subYears(30), $today->copy()->subYears(18)]);
+                    break;
+                case 'dewasa': $q->whereBetween('tanggal_lahir', [$today->copy()->subYears(60), $today->copy()->subYears(30)]);
+                    break;
+                case 'lansia': $q->where('tanggal_lahir', '<=', $today->copy()->subYears(60));
+                    break;
+                case 'umur_20_keatas': $q->where('tanggal_lahir', '<=', $today->copy()->subYears(20));
+                    break;
+                case 'umur_20_kebawah': $q->where('tanggal_lahir', '>', $today->copy()->subYears(20));
+                    break;
+                case 'umur_40_keatas': $q->where('tanggal_lahir', '<=', $today->copy()->subYears(40));
+                    break;
+                case 'umur_40_kebawah': $q->where('tanggal_lahir', '>', $today->copy()->subYears(40));
+                    break;
+                case 'umur_50_keatas': $q->where('tanggal_lahir', '<=', $today->copy()->subYears(50));
+                    break;
+                case 'umur_60_keatas': $q->where('tanggal_lahir', '<=', $today->copy()->subYears(60));
+                    break;
+                case 'umur_60_kebawah': $q->where('tanggal_lahir', '>', $today->copy()->subYears(60));
+                    break;
             }
         });
     }
-
 
     /**
      * Scope for ordering by family role

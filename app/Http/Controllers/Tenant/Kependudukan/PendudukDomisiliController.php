@@ -4,10 +4,15 @@ namespace App\Http\Controllers\Tenant\Kependudukan;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Kependudukan\StorePendudukDomisiliRequest;
+use App\Models\Dusun;
+use App\Models\Penduduk;
 use App\Models\PendudukDomisili;
+use App\Models\Rt;
+use App\Models\Rw;
+use App\Models\SuratPengajuan;
 use App\Services\Kependudukan\PendudukDomisiliService;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
@@ -27,32 +32,32 @@ class PendudukDomisiliController extends Controller
             ->filter($request->all())
             ->orderBy('updated_at', 'desc');
 
-        $domisilis = Inertia::defer(fn() => $query->paginate(20)->withQueryString());
+        $domisilis = Inertia::defer(fn () => $query->paginate(20)->withQueryString());
 
         // Summary Cards
-        $stats = Inertia::defer(fn() => [
-            'total_aktif'         => PendudukDomisili::aktif()->count(),
-            'expired_bulan_ini'   => PendudukDomisili::expired()
-                                        ->whereMonth('tanggal_berlaku', now()->month)
-                                        ->whereYear('tanggal_berlaku', now()->year)
-                                        ->count(),
+        $stats = Inertia::defer(fn () => [
+            'total_aktif' => PendudukDomisili::aktif()->count(),
+            'expired_bulan_ini' => PendudukDomisili::expired()
+                ->whereMonth('tanggal_berlaku', now()->month)
+                ->whereYear('tanggal_berlaku', now()->year)
+                ->count(),
             'baru_masuk_bulan_ini' => PendudukDomisili::whereMonth('tanggal_masuk', now()->month)
-                                        ->whereYear('tanggal_masuk', now()->year)
-                                        ->count(),
-            'warning_expired'     => PendudukDomisili::warningExpiry(30)->count(),
+                ->whereYear('tanggal_masuk', now()->year)
+                ->count(),
+            'warning_expired' => PendudukDomisili::warningExpiry(30)->count(),
         ]);
 
         // Master data untuk filter
-        $rtList    = \App\Models\Rt::orderBy('kode')->get(['id', 'kode']);
-        $rwList    = \App\Models\Rw::orderBy('kode')->get(['id', 'kode']);
-        $dusunList = \App\Models\Dusun::orderBy('nama')->get(['id', 'nama']);
+        $rtList = Rt::orderBy('kode')->get(['id', 'kode']);
+        $rwList = Rw::orderBy('kode')->get(['id', 'kode']);
+        $dusunList = Dusun::orderBy('nama')->get(['id', 'nama']);
 
         return Inertia::render('Tenant/Domisili/Index', [
             'domisilis' => $domisilis,
-            'stats'     => $stats,
-            'filters'   => $request->all(['search', 'status', 'rt_id', 'rw_id', 'dusun_id', 'asal_daerah', 'keperluan_domisili']),
-            'rtList'    => $rtList,
-            'rwList'    => $rwList,
+            'stats' => $stats,
+            'filters' => $request->all(['search', 'status', 'rt_id', 'rw_id', 'dusun_id', 'asal_daerah', 'keperluan_domisili']),
+            'rtList' => $rtList,
+            'rwList' => $rwList,
             'dusunList' => $dusunList,
         ]);
     }
@@ -63,8 +68,9 @@ class PendudukDomisiliController extends Controller
     public function show(PendudukDomisili $domisili)
     {
         $domisili->load(['rt', 'rw', 'dusun']);
+
         return Inertia::render('Tenant/Domisili/Show', [
-            'domisili' => $domisili
+            'domisili' => $domisili,
         ]);
     }
 
@@ -76,10 +82,10 @@ class PendudukDomisiliController extends Controller
         Gate::authorize('penduduk_domisili.create');
 
         return Inertia::render('Tenant/Domisili/Form', [
-            'domisili'   => null,
-            'rtList'     => \App\Models\Rt::with('rw')->orderBy('kode')->get(['id', 'kode', 'rw_id', 'dusun_id']),
-            'rwList'     => \App\Models\Rw::orderBy('kode')->get(['id', 'kode']),
-            'dusunList'  => \App\Models\Dusun::orderBy('nama')->get(['id', 'nama']),
+            'domisili' => null,
+            'rtList' => Rt::with('rw')->orderBy('kode')->get(['id', 'kode', 'rw_id', 'dusun_id']),
+            'rwList' => Rw::orderBy('kode')->get(['id', 'kode']),
+            'dusunList' => Dusun::orderBy('nama')->get(['id', 'nama']),
         ]);
     }
 
@@ -93,7 +99,7 @@ class PendudukDomisiliController extends Controller
         try {
             // Resolve dusun_id dari rt jika tidak diisi
             if (empty($request->dusun_id) && $request->rt_id) {
-                $rt = \App\Models\Rt::find($request->rt_id);
+                $rt = Rt::find($request->rt_id);
                 $data = array_merge($request->validated(), ['dusun_id' => optional($rt)->dusun_id]);
             } else {
                 $data = $request->validated();
@@ -116,10 +122,10 @@ class PendudukDomisiliController extends Controller
         Gate::authorize('penduduk_domisili.edit');
 
         return Inertia::render('Tenant/Domisili/Form', [
-            'domisili'  => $domisili->load(['rt', 'rw', 'dusun']),
-            'rtList'    => \App\Models\Rt::with('rw')->orderBy('kode')->get(['id', 'kode', 'rw_id', 'dusun_id']),
-            'rwList'    => \App\Models\Rw::orderBy('kode')->get(['id', 'kode']),
-            'dusunList' => \App\Models\Dusun::orderBy('nama')->get(['id', 'nama']),
+            'domisili' => $domisili->load(['rt', 'rw', 'dusun']),
+            'rtList' => Rt::with('rw')->orderBy('kode')->get(['id', 'kode', 'rw_id', 'dusun_id']),
+            'rwList' => Rw::orderBy('kode')->get(['id', 'kode']),
+            'dusunList' => Dusun::orderBy('nama')->get(['id', 'nama']),
         ]);
     }
 
@@ -132,8 +138,8 @@ class PendudukDomisiliController extends Controller
 
         try {
             $data = $request->validated();
-            if (empty($data['dusun_id']) && !empty($data['rt_id'])) {
-                $rt = \App\Models\Rt::find($data['rt_id']);
+            if (empty($data['dusun_id']) && ! empty($data['rt_id'])) {
+                $rt = Rt::find($data['rt_id']);
                 $data['dusun_id'] = optional($rt)->dusun_id;
             }
             $this->service->update($domisili, $data);
@@ -154,6 +160,7 @@ class PendudukDomisiliController extends Controller
 
         try {
             $this->service->perpanjang($domisili);
+
             return redirect()->route('domisili.index')
                 ->with('success', "Domisili atas nama {$domisili->nama} berhasil diperpanjang 3 bulan. Nomor surat baru telah digenerate.");
         } catch (\Exception $e) {
@@ -172,11 +179,12 @@ class PendudukDomisiliController extends Controller
             'alasan' => 'required|string|min:10|max:500',
         ], [
             'alasan.required' => 'Alasan pencabutan wajib diisi.',
-            'alasan.min'      => 'Alasan pencabutan minimal 10 karakter.',
+            'alasan.min' => 'Alasan pencabutan minimal 10 karakter.',
         ]);
 
         try {
             $this->service->cabut($domisili, $request->alasan);
+
             return redirect()->route('domisili.index')
                 ->with('success', "Domisili atas nama {$domisili->nama} berhasil dicabut.");
         } catch (\Exception $e) {
@@ -192,11 +200,11 @@ class PendudukDomisiliController extends Controller
         Gate::authorize('penduduk_domisili.delete');
 
         try {
-            \Illuminate\Support\Facades\DB::beginTransaction();
+            DB::beginTransaction();
 
             // Hapus surat pengajuan terkait jika ada
             if ($domisili->surat_pengajuan_id) {
-                $surat = \App\Models\SuratPengajuan::find($domisili->surat_pengajuan_id);
+                $surat = SuratPengajuan::find($domisili->surat_pengajuan_id);
                 if ($surat) {
                     $surat->delete();
                 }
@@ -204,12 +212,14 @@ class PendudukDomisiliController extends Controller
 
             $domisili->delete();
 
-            \Illuminate\Support\Facades\DB::commit();
+            DB::commit();
+
             return redirect()->route('domisili.index')
                 ->with('success', 'Data domisili dan surat terkait berhasil dihapus.');
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\DB::rollBack();
-            return redirect()->back()->with('error', 'Gagal menghapus data: ' . $e->getMessage());
+            DB::rollBack();
+
+            return redirect()->back()->with('error', 'Gagal menghapus data: '.$e->getMessage());
         }
     }
 
@@ -223,10 +233,10 @@ class PendudukDomisiliController extends Controller
             return response()->json(['status' => 'invalid', 'message' => 'NIK harus 16 digit.']);
         }
 
-        $isPermanent = \App\Models\Penduduk::where('nik', $nik)->exists();
+        $isPermanent = Penduduk::where('nik', $nik)->exists();
         if ($isPermanent) {
             return response()->json([
-                'status'  => 'blocked',
+                'status' => 'blocked',
                 'message' => 'NIK ini terdaftar sebagai penduduk TETAP. Tidak dapat didaftarkan sebagai domisili.',
             ]);
         }
@@ -234,7 +244,7 @@ class PendudukDomisiliController extends Controller
         $isActiveDomisili = PendudukDomisili::where('nik', $nik)->where('status', 'aktif')->exists();
         if ($isActiveDomisili) {
             return response()->json([
-                'status'  => 'duplicate',
+                'status' => 'duplicate',
                 'message' => 'NIK ini sudah memiliki data domisili AKTIF.',
             ]);
         }

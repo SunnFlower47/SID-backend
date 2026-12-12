@@ -2,9 +2,13 @@
 
 namespace App\Services\Kependudukan;
 
-use App\Models\Penduduk;
 use App\Models\KartuKeluarga;
 use App\Models\Mutasi;
+use App\Models\Penduduk;
+use App\Models\Rt;
+use App\Models\Rw;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -24,22 +28,22 @@ class KartuKeluargaService
     {
         $cacheKey = 'master_wilayah_rw_options_v1';
 
-        return \Illuminate\Support\Facades\Cache::remember($cacheKey, now()->addDays(7), function() {
-            return \App\Models\Rw::with(['rts' => function($q) {
+        return Cache::remember($cacheKey, now()->addDays(7), function () {
+            return Rw::with(['rts' => function ($q) {
                 $q->orderBy('kode');
-            }, 'rts.dusun'])->orderBy('kode')->get()->map(function($rw) {
+            }, 'rts.dusun'])->orderBy('kode')->get()->map(function ($rw) {
                 return [
                     'id' => $rw->id,
                     'kode' => $rw->kode,
                     'nama' => $rw->nama,
-                    'rts' => $rw->rts->map(function($rt) {
+                    'rts' => $rw->rts->map(function ($rt) {
                         return [
                             'id' => $rt->id,
                             'kode' => $rt->kode,
                             'dusun_id' => $rt->dusun_id,
-                            'dusun' => optional($rt->dusun)->nama
+                            'dusun' => optional($rt->dusun)->nama,
                         ];
-                    })
+                    }),
                 ];
             });
         });
@@ -50,7 +54,7 @@ class KartuKeluargaService
      */
     public function createKK(array $data)
     {
-        $rtModel = \App\Models\Rt::find($data['rt_id']);
+        $rtModel = Rt::find($data['rt_id']);
 
         return DB::transaction(function () use ($data, $rtModel) {
             $nkkSanitized = substr(str_replace(' ', '', $data['nkk']), 0, 16);
@@ -97,7 +101,7 @@ class KartuKeluargaService
      */
     public function updateKK(KartuKeluarga $kk, array $data)
     {
-        $rtModel = \App\Models\Rt::find($data['rt_id']);
+        $rtModel = Rt::find($data['rt_id']);
 
         return DB::transaction(function () use ($kk, $data, $rtModel) {
             $kk->update([
@@ -132,6 +136,7 @@ class KartuKeluargaService
             Penduduk::where('kartu_keluarga_id', $kk->id)->delete();
             $kk->delete();
             $this->statsService->clearStats();
+
             return true;
         });
     }
@@ -144,9 +149,9 @@ class KartuKeluargaService
         return DB::transaction(function () {
             // 1. Audit Inhabitants: Soft delete those with active death/move mutations
             $mustDeleteIds = Mutasi::whereIn('jenis_mutasi', ['kematian', 'pindah_keluar'])
-                ->whereHas('penduduk', fn($q) => $q->whereNull('deleted_at'))
+                ->whereHas('penduduk', fn ($q) => $q->whereNull('deleted_at'))
                 ->pluck('penduduk_id');
-            
+
             if ($mustDeleteIds->isNotEmpty()) {
                 Penduduk::whereIn('id', $mustDeleteIds)->delete();
             }
@@ -156,6 +161,7 @@ class KartuKeluargaService
             $this->recalculateMultiple($allKkIds);
 
             $this->statsService->clearStats();
+
             return count($allKkIds);
         });
     }
@@ -166,7 +172,7 @@ class KartuKeluargaService
     public function resolveKkSementara(KartuKeluarga $kk, $kandidatId)
     {
         $kandidat = Penduduk::findOrFail($kandidatId);
-        $umur = $kandidat->tanggal_lahir ? \Carbon\Carbon::parse($kandidat->tanggal_lahir)->age : 0;
+        $umur = $kandidat->tanggal_lahir ? Carbon::parse($kandidat->tanggal_lahir)->age : 0;
 
         if ($umur < 17) {
             throw new \Exception("Kandidat masih di bawah umur ({$umur} thn).");
@@ -177,8 +183,8 @@ class KartuKeluargaService
             if ($kk->mutasi_penyebab_id) {
                 $mutasiPenyebab = Mutasi::find($kk->mutasi_penyebab_id);
                 if ($mutasiPenyebab) {
-                    $detail = is_array($mutasiPenyebab->detail_tambahan) 
-                        ? $mutasiPenyebab->detail_tambahan 
+                    $detail = is_array($mutasiPenyebab->detail_tambahan)
+                        ? $mutasiPenyebab->detail_tambahan
                         : (json_decode($mutasiPenyebab->detail_tambahan, true) ?: []);
 
                     $detail['kk_sementara_id'] = $kandidat->id;
@@ -238,7 +244,7 @@ class KartuKeluargaService
 
             // 2. Move active members
             Penduduk::where('kartu_keluarga_id', $kk->id)
-                ->whereDoesntHave('mutasis', function($q) {
+                ->whereDoesntHave('mutasis', function ($q) {
                     $q->whereIn('jenis_mutasi', ['kematian', 'pindah_keluar', 'pisah_kk']);
                 })
                 ->update(['kartu_keluarga_id' => $newKk->id]);
@@ -293,6 +299,7 @@ class KartuKeluargaService
             ]);
 
             $this->statsService->clearStats();
+
             return $newKk;
         });
     }
@@ -304,7 +311,9 @@ class KartuKeluargaService
     {
         return DB::transaction(function () use ($kk) {
             $kkSementaraId = $kk->kk_sementara_id;
-            if (!$kkSementaraId) throw new \Exception('Data KK sementara tidak ditemukan.');
+            if (! $kkSementaraId) {
+                throw new \Exception('Data KK sementara tidak ditemukan.');
+            }
 
             // 1. Find the mutation to get original role
             $pembaruanMutasi = Mutasi::where('penduduk_id', $kkSementaraId)
@@ -337,6 +346,7 @@ class KartuKeluargaService
 
             // 5. Reset KK
             $kk->update(['status_kk' => 'bermasalah', 'kk_sementara_id' => null]);
+
             return true;
         });
     }
@@ -346,42 +356,50 @@ class KartuKeluargaService
      */
     public function recalculateMultiple(array $identifiers)
     {
-        if (empty($identifiers)) return;
+        if (empty($identifiers)) {
+            return;
+        }
 
         // Separate numeric IDs from string NKKs
         $ids = [];
         $nkks = [];
         foreach ($identifiers as $id) {
-            if (empty($id)) continue;
+            if (empty($id)) {
+                continue;
+            }
             if (is_numeric($id)) {
                 $ids[] = $id;
             } else {
-                $nkks[] = (string)$id;
+                $nkks[] = (string) $id;
             }
         }
 
-        if (empty($ids) && empty($nkks)) return;
+        if (empty($ids) && empty($nkks)) {
+            return;
+        }
 
         // Fetch KKs in one query
-        $query = \App\Models\KartuKeluarga::withTrashed();
-        if (!empty($ids) && !empty($nkks)) {
-            $query->where(function($q) use ($ids, $nkks) {
+        $query = KartuKeluarga::withTrashed();
+        if (! empty($ids) && ! empty($nkks)) {
+            $query->where(function ($q) use ($ids, $nkks) {
                 $q->whereIn('id', $ids)->orWhereIn('nkk', $nkks);
             });
-        } elseif (!empty($ids)) {
+        } elseif (! empty($ids)) {
             $query->whereIn('id', $ids);
-        } elseif (!empty($nkks)) {
+        } elseif (! empty($nkks)) {
             $query->whereIn('nkk', $nkks);
         }
 
         $kks = $query->get();
-        if ($kks->isEmpty()) return;
+        if ($kks->isEmpty()) {
+            return;
+        }
 
         $kkIds = $kks->pluck('id')->all();
 
         // Fetch all members with their latest mutasis in one query
-        $membersGrouped = \App\Models\Penduduk::withTrashed()
-            ->with(['mutasis' => function($q) {
+        $membersGrouped = Penduduk::withTrashed()
+            ->with(['mutasis' => function ($q) {
                 $q->latest('tanggal_mutasi')->latest('id');
             }])
             ->whereIn('kartu_keluarga_id', $kkIds)
@@ -395,8 +413,8 @@ class KartuKeluargaService
         }
 
         $mutationsGrouped = [];
-        if (!empty($allMemberIds)) {
-            $mutationsGrouped = \App\Models\Mutasi::whereIn('penduduk_id', $allMemberIds)
+        if (! empty($allMemberIds)) {
+            $mutationsGrouped = Mutasi::whereIn('penduduk_id', $allMemberIds)
                 ->whereIn('jenis_mutasi', ['kematian', 'pindah_keluar', 'pisah_kk'])
                 ->latest('tanggal_mutasi')
                 ->latest('id')
@@ -409,32 +427,34 @@ class KartuKeluargaService
 
             if ($members->isEmpty()) {
                 $kk->update([
-                    'jumlah_anggota'    => 0,
-                    'anggota_aktif'     => 0,
-                    'anggota_mutasi'    => 0,
+                    'jumlah_anggota' => 0,
+                    'anggota_aktif' => 0,
+                    'anggota_mutasi' => 0,
                     'anggota_meninggal' => 0,
-                    'anggota_pindah'    => 0,
-                    'anggota_pisah_kk'  => 0,
-                    'status_kk'         => 'normal',
+                    'anggota_pindah' => 0,
+                    'anggota_pisah_kk' => 0,
+                    'status_kk' => 'normal',
                 ]);
+
                 continue;
             }
 
-            $allHOFs = $members->filter(function($m) {
+            $allHOFs = $members->filter(function ($m) {
                 $role = strtoupper(trim($m->kedudukan_keluarga));
+
                 return $role === 'KEPALA KELUARGA';
             });
-            
-            $activeHOF = $allHOFs->filter(fn($m) => is_null($m->deleted_at))->first();
-            
-            $activeMembers = $members->filter(fn($m) => is_null($m->deleted_at))->sortBy('tanggal_lahir');
+
+            $activeHOF = $allHOFs->filter(fn ($m) => is_null($m->deleted_at))->first();
+
+            $activeMembers = $members->filter(fn ($m) => is_null($m->deleted_at))->sortBy('tanggal_lahir');
             $displayHOF = $activeHOF ?? $activeMembers->first() ?? $members->first();
 
             $stats = [
-                'active'  => 0,
-                'dead'    => 0,
-                'moved'   => 0,
-                'split'   => 0,
+                'active' => 0,
+                'dead' => 0,
+                'moved' => 0,
+                'split' => 0,
                 'mutated' => 0,
             ];
 
@@ -445,9 +465,13 @@ class KartuKeluargaService
                     $stats['mutated']++;
                     $mutasi = $member->mutasis->first();
                     if ($mutasi) {
-                        if ($mutasi->jenis_mutasi === 'kematian') $stats['dead']++;
-                        elseif ($mutasi->jenis_mutasi === 'pindah_keluar') $stats['moved']++;
-                        elseif ($mutasi->jenis_mutasi === 'pisah_kk') $stats['split']++;
+                        if ($mutasi->jenis_mutasi === 'kematian') {
+                            $stats['dead']++;
+                        } elseif ($mutasi->jenis_mutasi === 'pindah_keluar') {
+                            $stats['moved']++;
+                        } elseif ($mutasi->jenis_mutasi === 'pisah_kk') {
+                            $stats['split']++;
+                        }
                     }
                 }
             }
@@ -456,18 +480,18 @@ class KartuKeluargaService
             $bermasalahSejak = $kk->kk_bermasalah_sejak;
             $mutasiPenyebabId = $kk->mutasi_penyebab_id;
 
-            if ($stats['active'] > 0 && !$activeHOF) {
+            if ($stats['active'] > 0 && ! $activeHOF) {
                 if (in_array($statusKk, ['normal', null])) {
                     $statusKk = 'bermasalah';
                     $bermasalahSejak = $bermasalahSejak ?? now();
-                    
+
                     // Find latest mutation from pre-fetched mutations
                     $latestMutation = null;
                     foreach ($members as $member) {
                         $mList = $mutationsGrouped[$member->id] ?? null;
                         if ($mList) {
                             foreach ($mList as $m) {
-                                if (!$latestMutation || $m->tanggal_mutasi > $latestMutation->tanggal_mutasi || ($m->tanggal_mutasi == $latestMutation->tanggal_mutasi && $m->id > $latestMutation->id)) {
+                                if (! $latestMutation || $m->tanggal_mutasi > $latestMutation->tanggal_mutasi || ($m->tanggal_mutasi == $latestMutation->tanggal_mutasi && $m->id > $latestMutation->id)) {
                                     $latestMutation = $m;
                                 }
                             }
@@ -486,16 +510,16 @@ class KartuKeluargaService
 
             $kk->update([
                 'nama_kepala_keluarga' => $displayHOF ? $displayHOF->nama : null,
-                'nik_kepala_keluarga'  => $displayHOF ? substr(str_replace(' ', '', $displayHOF->nik), 0, 16) : null,
-                'jumlah_anggota'       => $members->count(),
-                'anggota_aktif'        => $stats['active'],
-                'anggota_mutasi'       => $stats['mutated'],
-                'anggota_meninggal'    => $stats['dead'],
-                'anggota_pindah'       => $stats['moved'],
-                'anggota_pisah_kk'     => $stats['split'],
-                'status_kk'            => $statusKk,
-                'kk_bermasalah_sejak'  => $bermasalahSejak,
-                'mutasi_penyebab_id'   => $mutasiPenyebabId,
+                'nik_kepala_keluarga' => $displayHOF ? substr(str_replace(' ', '', $displayHOF->nik), 0, 16) : null,
+                'jumlah_anggota' => $members->count(),
+                'anggota_aktif' => $stats['active'],
+                'anggota_mutasi' => $stats['mutated'],
+                'anggota_meninggal' => $stats['dead'],
+                'anggota_pindah' => $stats['moved'],
+                'anggota_pisah_kk' => $stats['split'],
+                'status_kk' => $statusKk,
+                'kk_bermasalah_sejak' => $bermasalahSejak,
+                'mutasi_penyebab_id' => $mutasiPenyebabId,
             ]);
 
             if ($stats['active'] > 0 && $kk->trashed()) {
@@ -509,21 +533,24 @@ class KartuKeluargaService
      */
     public function recalculate($identifier)
     {
-        if (empty($identifier)) return;
-
-        $kk = \App\Models\KartuKeluarga::withTrashed()->find($identifier);
-        
-        if (!$kk) {
-            $kk = \App\Models\KartuKeluarga::withTrashed()->where('nkk', (string)$identifier)->first();
-        }
-
-        if (!$kk) {
-            Log::warning("Recalculate failed: Kartu Keluarga not found for identifier: {$identifier}");
+        if (empty($identifier)) {
             return;
         }
 
-        $members = \App\Models\Penduduk::withTrashed()
-            ->with(['mutasis' => function($q) {
+        $kk = KartuKeluarga::withTrashed()->find($identifier);
+
+        if (! $kk) {
+            $kk = KartuKeluarga::withTrashed()->where('nkk', (string) $identifier)->first();
+        }
+
+        if (! $kk) {
+            Log::warning("Recalculate failed: Kartu Keluarga not found for identifier: {$identifier}");
+
+            return;
+        }
+
+        $members = Penduduk::withTrashed()
+            ->with(['mutasis' => function ($q) {
                 $q->latest('tanggal_mutasi')->latest('id');
             }])
             ->where('kartu_keluarga_id', $kk->id)
@@ -531,32 +558,34 @@ class KartuKeluargaService
 
         if ($members->isEmpty()) {
             $kk->update([
-                'jumlah_anggota'    => 0,
-                'anggota_aktif'     => 0,
-                'anggota_mutasi'    => 0,
+                'jumlah_anggota' => 0,
+                'anggota_aktif' => 0,
+                'anggota_mutasi' => 0,
                 'anggota_meninggal' => 0,
-                'anggota_pindah'    => 0,
-                'anggota_pisah_kk'  => 0,
-                'status_kk'         => 'normal',
+                'anggota_pindah' => 0,
+                'anggota_pisah_kk' => 0,
+                'status_kk' => 'normal',
             ]);
+
             return;
         }
 
-        $allHOFs = $members->filter(function($m) {
+        $allHOFs = $members->filter(function ($m) {
             $role = strtoupper(trim($m->kedudukan_keluarga));
+
             return $role === 'KEPALA KELUARGA';
         });
-        
-        $activeHOF = $allHOFs->filter(fn($m) => is_null($m->deleted_at))->first();
-        
-        $activeMembers = $members->filter(fn($m) => is_null($m->deleted_at))->sortBy('tanggal_lahir');
+
+        $activeHOF = $allHOFs->filter(fn ($m) => is_null($m->deleted_at))->first();
+
+        $activeMembers = $members->filter(fn ($m) => is_null($m->deleted_at))->sortBy('tanggal_lahir');
         $displayHOF = $activeHOF ?? $activeMembers->first() ?? $members->first();
 
         $stats = [
-            'active'  => 0,
-            'dead'    => 0,
-            'moved'   => 0,
-            'split'   => 0,
+            'active' => 0,
+            'dead' => 0,
+            'moved' => 0,
+            'split' => 0,
             'mutated' => 0,
         ];
 
@@ -567,9 +596,13 @@ class KartuKeluargaService
                 $stats['mutated']++;
                 $mutasi = $member->mutasis->first();
                 if ($mutasi) {
-                    if ($mutasi->jenis_mutasi === 'kematian') $stats['dead']++;
-                    elseif ($mutasi->jenis_mutasi === 'pindah_keluar') $stats['moved']++;
-                    elseif ($mutasi->jenis_mutasi === 'pisah_kk') $stats['split']++;
+                    if ($mutasi->jenis_mutasi === 'kematian') {
+                        $stats['dead']++;
+                    } elseif ($mutasi->jenis_mutasi === 'pindah_keluar') {
+                        $stats['moved']++;
+                    } elseif ($mutasi->jenis_mutasi === 'pisah_kk') {
+                        $stats['split']++;
+                    }
                 }
             }
         }
@@ -578,12 +611,12 @@ class KartuKeluargaService
         $bermasalahSejak = $kk->kk_bermasalah_sejak;
         $mutasiPenyebabId = $kk->mutasi_penyebab_id;
 
-        if ($stats['active'] > 0 && !$activeHOF) {
+        if ($stats['active'] > 0 && ! $activeHOF) {
             if (in_array($statusKk, ['normal', null])) {
                 $statusKk = 'bermasalah';
                 $bermasalahSejak = $bermasalahSejak ?? now();
-                
-                $latestMutation = \App\Models\Mutasi::whereIn('penduduk_id', $members->pluck('id'))
+
+                $latestMutation = Mutasi::whereIn('penduduk_id', $members->pluck('id'))
                     ->whereIn('jenis_mutasi', ['kematian', 'pindah_keluar', 'pisah_kk'])
                     ->latest('tanggal_mutasi')
                     ->latest('id')
@@ -601,16 +634,16 @@ class KartuKeluargaService
 
         $kk->update([
             'nama_kepala_keluarga' => $displayHOF ? $displayHOF->nama : null,
-            'nik_kepala_keluarga'  => $displayHOF ? substr(str_replace(' ', '', $displayHOF->nik), 0, 16) : null,
-            'jumlah_anggota'       => $members->count(),
-            'anggota_aktif'        => $stats['active'],
-            'anggota_mutasi'       => $stats['mutated'],
-            'anggota_meninggal'    => $stats['dead'],
-            'anggota_pindah'       => $stats['moved'],
-            'anggota_pisah_kk'     => $stats['split'],
-            'status_kk'            => $statusKk,
-            'kk_bermasalah_sejak'  => $bermasalahSejak,
-            'mutasi_penyebab_id'   => $mutasiPenyebabId,
+            'nik_kepala_keluarga' => $displayHOF ? substr(str_replace(' ', '', $displayHOF->nik), 0, 16) : null,
+            'jumlah_anggota' => $members->count(),
+            'anggota_aktif' => $stats['active'],
+            'anggota_mutasi' => $stats['mutated'],
+            'anggota_meninggal' => $stats['dead'],
+            'anggota_pindah' => $stats['moved'],
+            'anggota_pisah_kk' => $stats['split'],
+            'status_kk' => $statusKk,
+            'kk_bermasalah_sejak' => $bermasalahSejak,
+            'mutasi_penyebab_id' => $mutasiPenyebabId,
         ]);
 
         if ($stats['active'] > 0 && $kk->trashed()) {

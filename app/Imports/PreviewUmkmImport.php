@@ -2,34 +2,43 @@
 
 namespace App\Imports;
 
+use App\Models\Penduduk;
+use App\Models\Umkm;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
-use App\Models\Umkm;
-use App\Models\Penduduk;
-use Carbon\Carbon;
 
 class PreviewUmkmImport implements ToCollection, WithChunkReading
 {
     public $validRows = [];
+
     public $conflictRows = [];
+
     public $invalidRows = [];
+
     public $columnErrorCounts = [
         'nama_usaha' => 0,
         'nik_pemilik' => 0,
         'wilayah' => 0,
     ];
+
     public $seenNikOrNama = []; // To check duplicates within the file
 
     public $totalDataRows = 0;
+
     public $validCount = 0;
+
     public $conflictCount = 0;
+
     public $invalidCount = 0;
 
     private $headers = [];
+
     private $headerIndexes = [];
+
     private $isHeaderParsed = false;
+
     private $rowCounter = 1;
 
     public function collection(Collection $rows)
@@ -38,13 +47,14 @@ class PreviewUmkmImport implements ToCollection, WithChunkReading
             $this->rowCounter++;
 
             // Handle Header Row
-            if (!$this->isHeaderParsed) {
+            if (! $this->isHeaderParsed) {
                 $rawHeader = $row->toArray();
                 $this->headers = array_map(function ($h) {
                     $text = trim((string) $h);
                     $text = Str::lower($text);
                     $text = preg_replace('/[^a-z0-9\s]/', ' ', $text);
                     $text = preg_replace('/\s+/', ' ', $text);
+
                     return trim($text);
                 }, $rawHeader);
 
@@ -56,6 +66,7 @@ class PreviewUmkmImport implements ToCollection, WithChunkReading
                             }
                         }
                     }
+
                     return false;
                 };
 
@@ -72,6 +83,7 @@ class PreviewUmkmImport implements ToCollection, WithChunkReading
                 }
 
                 $this->isHeaderParsed = true;
+
                 continue; // Skip header row
             }
 
@@ -112,7 +124,7 @@ class PreviewUmkmImport implements ToCollection, WithChunkReading
             } else {
                 // Check if Penduduk exists
                 $pendudukExists = Penduduk::where('nik', $nikPemilik)->exists();
-                if (!$pendudukExists) {
+                if (! $pendudukExists) {
                     $errors[] = "NIK $nikPemilik tidak ditemukan di database Penduduk";
                     $errorsByColumn['nik_pemilik'] = 'NIK tidak terdaftar';
                     $this->columnErrorCounts['nik_pemilik']++;
@@ -129,8 +141,8 @@ class PreviewUmkmImport implements ToCollection, WithChunkReading
             $isConflict = false;
             $conflictReason = '';
 
-            $uniqueKeyNik = 'nik_' . $nikPemilik;
-            $uniqueKeyNama = 'nama_' . strtolower($namaUsaha);
+            $uniqueKeyNik = 'nik_'.$nikPemilik;
+            $uniqueKeyNama = 'nama_'.strtolower($namaUsaha);
 
             if (empty($errors)) {
                 if (in_array($uniqueKeyNik, $this->seenNikOrNama) || in_array($uniqueKeyNama, $this->seenNikOrNama)) {
@@ -159,7 +171,7 @@ class PreviewUmkmImport implements ToCollection, WithChunkReading
                 'rw' => $rw,
             ];
 
-            if (!empty($errors)) {
+            if (! empty($errors)) {
                 $rowData['errors'] = $errors;
                 $rowData['errors_by_column'] = $errorsByColumn;
                 $this->invalidRows[] = $rowData;
@@ -195,7 +207,7 @@ class PreviewUmkmImport implements ToCollection, WithChunkReading
                 'conflict_total' => $this->conflictCount,
                 'invalid_shown' => min($this->invalidCount, 20),
                 'invalid_total' => $this->invalidCount,
-            ]
+            ],
         ];
     }
 

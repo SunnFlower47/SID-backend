@@ -2,6 +2,10 @@
 
 namespace App\Observers;
 
+use App\Models\Dusun;
+use App\Models\Rt;
+use App\Models\Rw;
+use App\Models\WilayahChangeLog;
 use App\Services\Kependudukan\VillageStatisticsService;
 
 class VillageDataObserver
@@ -19,13 +23,13 @@ class VillageDataObserver
     public function saved($model)
     {
         $this->statsService->clearStats();
-        
+
         // If it's a wilayah-related model, clear wilayah cache too
         if (in_array(get_class($model), [
-            \App\Models\Dusun::class,
-            \App\Models\Rw::class,
-            \App\Models\Rt::class,
-            \App\Models\WilayahChangeLog::class
+            Dusun::class,
+            Rw::class,
+            Rt::class,
+            WilayahChangeLog::class,
         ])) {
             $this->statsService->clearWilayah();
         }

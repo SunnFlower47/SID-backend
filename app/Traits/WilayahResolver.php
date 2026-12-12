@@ -2,9 +2,9 @@
 
 namespace App\Traits;
 
+use App\Models\Dusun;
 use App\Models\Rt;
 use App\Models\Rw;
-use App\Models\Dusun;
 
 trait WilayahResolver
 {
@@ -18,12 +18,12 @@ trait WilayahResolver
         // Clean "RT 01", "01", "1" -> "001"
         $rtCode = str_pad(preg_replace('/[^0-9]/', '', $rtString), 3, '0', STR_PAD_LEFT);
         $rwCode = str_pad(preg_replace('/[^0-9]/', '', $rwString), 3, '0', STR_PAD_LEFT);
-        
+
         // 2. Sanity Check (Ultimate Edition Standard)
-        if ((int)$rtCode > 100) {
+        if ((int) $rtCode > 100) {
             throw new \Exception("Format RT tidak valid: {$rtString} (Maksimal 100)");
         }
-        if ((int)$rwCode > 100) {
+        if ((int) $rwCode > 100) {
             throw new \Exception("Format RW tidak valid: {$rwString} (Maksimal 100)");
         }
 
@@ -53,7 +53,7 @@ trait WilayahResolver
         return [
             'rt_id' => $rt->id,
             'rw_id' => $rw->id,
-            'dusun_id' => $dusun->id
+            'dusun_id' => $dusun->id,
         ];
     }
 }

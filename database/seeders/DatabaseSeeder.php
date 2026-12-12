@@ -15,13 +15,13 @@ class DatabaseSeeder extends Seeder
         $this->call([
             // 1. Roles, Permissions, and Admin Users
             RolesAndPermissionsSeeder::class,
-            
+
             // 2. Global Village Information (Settings)
             DesaSettingsSeeder::class,
-            
+
             // 4. Struktur Desa (Pejabat Desa)
             StrukturDesaSeeder::class,
-            
+
             // 5. Master Jenis Surat (Layanan Surat)
             SuratTypeSeeder::class,
 
@@ -30,7 +30,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // 7. Simulation & Demo Data (HANYA UNTUK NON-PRODUCTION)
-        if (!app()->environment('production')) {
+        if (! app()->environment('production')) {
             $this->call([
                 BeritaSeeder::class,
                 TestimoniSeeder::class,
@@ -40,8 +40,7 @@ class DatabaseSeeder extends Seeder
         } else {
             $this->command->warn('Production environment detected. Dummy data skipped.');
         }
-        
-        
+
         echo "\nDatabase Reset and Seeding Completed Successfully!\n";
     }
 }

@@ -4,10 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Testimoni;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class TestimoniController extends Controller
 {
@@ -17,7 +18,7 @@ class TestimoniController extends Controller
     public function index(Request $request): JsonResponse
     {
         // Redis cache untuk 5 menit (testimoni jarang berubah)
-        $cacheKey = 'api_testimoni_' . md5(serialize($request->all()));
+        $cacheKey = 'api_testimoni_'.md5(serialize($request->all()));
 
         return Cache::remember($cacheKey, 15, function () use ($request) {
             try {
@@ -41,29 +42,29 @@ class TestimoniController extends Controller
                     $search = trim($request->search);
                     // Escape special characters for LIKE query
                     $search = str_replace(['%', '_', '\\'], ['\%', '\_', '\\\\'], $search);
-                    $query->where(function($q) use ($search) {
+                    $query->where(function ($q) use ($search) {
                         $q->where('nama', 'like', "%{$search}%")
-                          ->orWhere('testimoni', 'like', "%{$search}%");
+                            ->orWhere('testimoni', 'like', "%{$search}%");
                     });
                 }
 
                 // Limit results
                 $limit = min($request->get('limit', 10), 50);
                 $testimonials = $query->orderBy('created_at', 'desc')
-                                     ->limit($limit)
-                                     ->get();
+                    ->limit($limit)
+                    ->get();
 
                 return response()->json([
                     'success' => true,
                     'data' => $testimonials,
-                    'total' => $testimonials->count()
+                    'total' => $testimonials->count(),
                 ]);
 
             } catch (\Exception $e) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Gagal mengambil data testimoni',
-                    'error' => $e->getMessage()
+                    'error' => $e->getMessage(),
                 ], 500);
             }
         });
@@ -107,20 +108,20 @@ class TestimoniController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Testimoni berhasil dikirim dan menunggu persetujuan',
-                'data' => $testimoni
+                'data' => $testimoni,
             ], 201);
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Data tidak valid',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengirim testimoni',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -154,14 +155,14 @@ class TestimoniController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => $stats
+                'data' => $stats,
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil statistik testimoni',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -177,23 +178,23 @@ class TestimoniController extends Controller
                 ->select('kategori')
                 ->distinct()
                 ->pluck('kategori')
-                ->map(function($category) {
+                ->map(function ($category) {
                     return [
                         'value' => $category,
-                        'label' => ucfirst(str_replace('_', ' ', $category))
+                        'label' => ucfirst(str_replace('_', ' ', $category)),
                     ];
                 });
 
             return response()->json([
                 'success' => true,
-                'data' => $categories
+                'data' => $categories,
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil kategori testimoni',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }

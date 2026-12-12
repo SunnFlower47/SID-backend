@@ -2,15 +2,16 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Casts\Attribute;
-use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class Pengaduan extends Model
 {
     use LogsActivity;
+
     protected $fillable = [
         'nama_pelapor',
         'nik_pelapor',
@@ -26,12 +27,12 @@ class Pengaduan extends Model
         'status',
         'tanggapan',
         'tanggal_tanggapan',
-        'user_id'
+        'user_id',
     ];
 
     protected $casts = [
         'foto' => 'array',
-        'tanggal_tanggapan' => 'datetime'
+        'tanggal_tanggapan' => 'datetime',
     ];
 
     /**
@@ -64,7 +65,7 @@ class Pengaduan extends Model
     protected function statusLabel(): Attribute
     {
         return Attribute::make(
-            get: fn () => match($this->status) {
+            get: fn () => match ($this->status) {
                 'baru' => 'Baru',
                 'diproses' => 'Diproses',
                 'selesai' => 'Selesai',
@@ -80,7 +81,7 @@ class Pengaduan extends Model
     protected function prioritasLabel(): Attribute
     {
         return Attribute::make(
-            get: fn () => match($this->prioritas) {
+            get: fn () => match ($this->prioritas) {
                 'rendah' => 'Rendah',
                 'sedang' => 'Sedang',
                 'tinggi' => 'Tinggi',
@@ -96,7 +97,7 @@ class Pengaduan extends Model
     protected function prioritasColor(): Attribute
     {
         return Attribute::make(
-            get: fn () => match($this->prioritas) {
+            get: fn () => match ($this->prioritas) {
                 'rendah' => 'success',
                 'sedang' => 'warning',
                 'tinggi' => 'danger',
@@ -104,7 +105,7 @@ class Pengaduan extends Model
                 default => 'secondary'
             }
         );
-     }
+    }
 
     /**
      * Get the activity log options for the model.

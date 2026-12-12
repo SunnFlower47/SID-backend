@@ -20,11 +20,11 @@ class BukuEkspedisiController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('nomor_surat', 'like', "%{$search}%")
-                  ->orWhere('isi_singkat', 'like', "%{$search}%")
-                  ->orWhere('tujuan', 'like', "%{$search}%")
-                  ->orWhere('penerima', 'like', "%{$search}%");
+                    ->orWhere('isi_singkat', 'like', "%{$search}%")
+                    ->orWhere('tujuan', 'like', "%{$search}%")
+                    ->orWhere('penerima', 'like', "%{$search}%");
             });
         }
 
@@ -32,7 +32,7 @@ class BukuEkspedisiController extends Controller
 
         return Inertia::render('Tenant/Sekretariat/BukuEkspedisi/Index', [
             'data' => $bukuEkspedisi,
-            'filters' => $request->only(['search'])
+            'filters' => $request->only(['search']),
         ]);
     }
 
@@ -41,9 +41,9 @@ class BukuEkspedisiController extends Controller
         return Inertia::render('Tenant/Sekretariat/BukuEkspedisi/Form', [
             'bukuEkspedisi' => new BukuEkspedisi([
                 'tanggal_pengiriman' => date('Y-m-d'),
-                'tanggal_surat' => date('Y-m-d')
+                'tanggal_surat' => date('Y-m-d'),
             ]),
-            'is_edit' => false
+            'is_edit' => false,
         ]);
     }
 
@@ -67,7 +67,7 @@ class BukuEkspedisiController extends Controller
     public function show(BukuEkspedisi $bukuEkspedisi)
     {
         return Inertia::render('Tenant/Sekretariat/BukuEkspedisi/Show', [
-            'bukuEkspedisi' => $bukuEkspedisi
+            'bukuEkspedisi' => $bukuEkspedisi,
         ]);
     }
 
@@ -75,7 +75,7 @@ class BukuEkspedisiController extends Controller
     {
         return Inertia::render('Tenant/Sekretariat/BukuEkspedisi/Form', [
             'bukuEkspedisi' => $bukuEkspedisi,
-            'is_edit' => true
+            'is_edit' => true,
         ]);
     }
 

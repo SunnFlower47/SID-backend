@@ -2,9 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\DesaSetting;
 use Illuminate\Support\Facades\Log;
-use Symfony\Component\Process\Process;
 use Symfony\Component\Process\Exception\ProcessFailedException;
+use Symfony\Component\Process\Process;
 
 /**
  * DocxToPdfService — Konversi file .docx ke .pdf menggunakan LibreOffice Headless.
@@ -21,22 +22,22 @@ class DocxToPdfService
     /**
      * Konversi file .docx ke .pdf menggunakan LibreOffice Headless.
      *
-     * @param string $docxPath Absolute path ke file .docx sumber
-     * @param string|null $outputDir Direktori tujuan (default: direktori yang sama dengan sumber)
+     * @param  string  $docxPath  Absolute path ke file .docx sumber
+     * @param  string|null  $outputDir  Direktori tujuan (default: direktori yang sama dengan sumber)
      * @return string Absolute path ke file .pdf hasil konversi
      *
      * @throws \Exception jika konversi gagal atau LibreOffice tidak ditemukan
      */
-    public function convert(string $docxPath, string $outputDir = null): string
+    public function convert(string $docxPath, ?string $outputDir = null): string
     {
-        if (!file_exists($docxPath)) {
+        if (! file_exists($docxPath)) {
             throw new \Exception("File .docx tidak ditemukan: {$docxPath}");
         }
 
         $outputDir = $outputDir ?? dirname($docxPath);
 
         // Pastikan direktori output ada
-        if (!is_dir($outputDir)) {
+        if (! is_dir($outputDir)) {
             mkdir($outputDir, 0755, true);
         }
 
@@ -65,21 +66,21 @@ class DocxToPdfService
         try {
             $process->run();
 
-            if (!$process->isSuccessful()) {
+            if (! $process->isSuccessful()) {
                 $errorOutput = $process->getErrorOutput();
                 Log::error('DocxToPdf: Konversi gagal', ['error' => $errorOutput]);
-                throw new \Exception("Konversi .docx ke .pdf gagal: " . $errorOutput);
+                throw new \Exception('Konversi .docx ke .pdf gagal: '.$errorOutput);
             }
         } catch (ProcessFailedException $e) {
-            Log::error('DocxToPdf ProcessFailedException: ' . $e->getMessage());
-            throw new \Exception("LibreOffice tidak dapat dijalankan: " . $e->getMessage());
+            Log::error('DocxToPdf ProcessFailedException: '.$e->getMessage());
+            throw new \Exception('LibreOffice tidak dapat dijalankan: '.$e->getMessage());
         }
 
         // Tentukan nama file output (LibreOffice mengganti ekstensi .docx menjadi .pdf)
-        $pdfFileName = pathinfo($docxPath, PATHINFO_FILENAME) . '.pdf';
-        $pdfPath = rtrim($outputDir, '/\\') . DIRECTORY_SEPARATOR . $pdfFileName;
+        $pdfFileName = pathinfo($docxPath, PATHINFO_FILENAME).'.pdf';
+        $pdfPath = rtrim($outputDir, '/\\').DIRECTORY_SEPARATOR.$pdfFileName;
 
-        if (!file_exists($pdfPath)) {
+        if (! file_exists($pdfPath)) {
             throw new \Exception("File PDF hasil konversi tidak ditemukan di: {$pdfPath}");
         }
 
@@ -95,7 +96,8 @@ class DocxToPdfService
     {
         try {
             $path = $this->getLibreOfficePath();
-            return !empty($path);
+
+            return ! empty($path);
         } catch (\Exception $e) {
             return false;
         }
@@ -109,7 +111,7 @@ class DocxToPdfService
     private function getLibreOfficePath(): string
     {
         // Cek dari konfigurasi desa (bisa dikustomisasi per-deployment)
-        $configPath = \App\Models\DesaSetting::getValue('libreoffice_path', '');
+        $configPath = DesaSetting::getValue('libreoffice_path', '');
         if ($configPath && file_exists($configPath)) {
             return $configPath;
         }
@@ -145,20 +147,24 @@ class DocxToPdfService
             $process->run();
             if ($process->isSuccessful()) {
                 $path = trim($process->getOutput());
-                if ($path) return $path;
+                if ($path) {
+                    return $path;
+                }
             }
 
             $process = new Process(['which', 'soffice']);
             $process->run();
             if ($process->isSuccessful()) {
                 $path = trim($process->getOutput());
-                if ($path) return $path;
+                if ($path) {
+                    return $path;
+                }
             }
         }
 
         throw new \Exception(
-            'LibreOffice tidak ditemukan di server. ' .
-            'Install dengan: sudo apt-get install -y libreoffice ' .
+            'LibreOffice tidak ditemukan di server. '.
+            'Install dengan: sudo apt-get install -y libreoffice '.
             'atau isi path manual di Pengaturan Desa > Konfigurasi BSrE.'
         );
     }

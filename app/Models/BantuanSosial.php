@@ -2,15 +2,16 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Casts\Attribute;
-use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class BantuanSosial extends Model
 {
     use LogsActivity;
+
     protected $fillable = [
         'nama_program',
         'jenis_bantuan',
@@ -22,14 +23,14 @@ class BantuanSosial extends Model
         'status',
         'kriteria_penerima',
         'sumber_dana',
-        'kuota_penerima'
+        'kuota_penerima',
     ];
 
     protected $casts = [
         'kriteria_penerima' => 'array',
         'tanggal_mulai' => 'date',
         'tanggal_selesai' => 'date',
-        'nilai_bantuan' => 'decimal:2'
+        'nilai_bantuan' => 'decimal:2',
     ];
 
     protected $appends = ['is_expired', 'status_label', 'nilai_bantuan_formatted'];
@@ -61,10 +62,10 @@ class BantuanSosial extends Model
     public function scopeAktif($query)
     {
         return $query->where('status', 'aktif')
-                     ->where(function($q) {
-                         $q->whereNull('tanggal_selesai')
-                           ->orWhere('tanggal_selesai', '>=', now());
-                     });
+            ->where(function ($q) {
+                $q->whereNull('tanggal_selesai')
+                    ->orWhere('tanggal_selesai', '>=', now());
+            });
     }
 
     /**
@@ -81,7 +82,7 @@ class BantuanSosial extends Model
     protected function nilaiBantuanFormatted(): Attribute
     {
         return Attribute::make(
-            get: fn () => 'Rp ' . number_format((float) $this->nilai_bantuan, 0, ',', '.')
+            get: fn () => 'Rp '.number_format((float) $this->nilai_bantuan, 0, ',', '.')
         );
     }
 
@@ -106,7 +107,7 @@ class BantuanSosial extends Model
                     return 'Selesai (Otomatis)';
                 }
 
-                return match($this->status) {
+                return match ($this->status) {
                     'aktif' => 'Aktif',
                     'selesai' => 'Selesai',
                     'ditangguhkan' => 'Ditangguhkan',

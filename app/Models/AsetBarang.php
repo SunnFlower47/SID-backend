@@ -39,6 +39,7 @@ class AsetBarang extends Model
     public function getIsHeaderAttribute(): bool
     {
         $parts = explode('.', $this->kode_barang);
+
         return isset($parts[3]) && $parts[3] === '00';
     }
 }

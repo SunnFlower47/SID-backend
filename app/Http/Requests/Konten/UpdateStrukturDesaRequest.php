@@ -24,7 +24,7 @@ class UpdateStrukturDesaRequest extends FormRequest
     {
         // Get the model from the route. It could be under 'struktur_desa' or 'strukturDesa' depending on route definition.
         $strukturDesa = $this->route('struktur_desa') ?? $this->route('strukturDesa');
-        
+
         // Ensure we extract the ID if it's a bound model object
         $ignoreId = is_object($strukturDesa) ? $strukturDesa->id : $strukturDesa;
 
@@ -36,7 +36,7 @@ class UpdateStrukturDesaRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:16',
-                Rule::unique('struktur_desas', 'nik')->ignore($ignoreId)
+                Rule::unique('struktur_desas', 'nik')->ignore($ignoreId),
             ],
             'no_hp' => 'nullable|string|max:15',
             'email' => 'nullable|email|max:255',

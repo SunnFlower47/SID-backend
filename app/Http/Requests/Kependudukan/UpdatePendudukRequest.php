@@ -2,11 +2,12 @@
 
 namespace App\Http\Requests\Kependudukan;
 
-use Illuminate\Foundation\Http\FormRequest;
-use App\Rules\NikValidation;
-use App\Rules\DataConsistencyValidation;
 use App\Models\Rt;
-use App\Rules\RtValidation;
+use App\Rules\DataConsistencyValidation;
+use App\Rules\NikValidation;
+use Carbon\Carbon;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
 
 class UpdatePendudukRequest extends FormRequest
 {
@@ -21,7 +22,7 @@ class UpdatePendudukRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -33,7 +34,7 @@ class UpdatePendudukRequest extends FormRequest
                 'string',
                 'size:16',
                 new NikValidation($pendudukId),
-                new DataConsistencyValidation($this->all())
+                new DataConsistencyValidation($this->all()),
             ],
             'nama' => 'required|string|max:255|min:2',
             'jenis_kelamin' => 'required|in:LAKI-LAKI,PEREMPUAN',
@@ -43,20 +44,20 @@ class UpdatePendudukRequest extends FormRequest
                 'date',
                 'before:today',
                 'after:1900-01-01',
-                new DataConsistencyValidation($this->all())
+                new DataConsistencyValidation($this->all()),
             ],
             'agama' => 'required|string|max:50',
             'status_perkawinan' => [
                 'required',
                 'string',
                 'max:50',
-                new DataConsistencyValidation($this->all())
+                new DataConsistencyValidation($this->all()),
             ],
             'kedudukan_keluarga' => [
                 'required',
                 'string',
                 'max:50',
-                new DataConsistencyValidation($this->all())
+                new DataConsistencyValidation($this->all()),
             ],
             'pendidikan' => 'nullable|string|max:100',
             'pekerjaan' => 'nullable|string|max:100',
@@ -76,7 +77,7 @@ class UpdatePendudukRequest extends FormRequest
             'telepon' => 'nullable|string|max:20',
             'cacat_type' => 'nullable|string|max:50',
             'sakit_menahun' => 'nullable|string|max:100',
-            'status_asuransi' => 'nullable|string|max:50'
+            'status_asuransi' => 'nullable|string|max:50',
         ];
     }
 
@@ -119,7 +120,7 @@ class UpdatePendudukRequest extends FormRequest
             'rw.max' => 'RW maksimal 3 digit.',
             'dusun.max' => 'Dusun maksimal 100 karakter.',
             'keterangan.max' => 'Keterangan maksimal 500 karakter.',
-            'nkk.size' => 'Nomor KK harus 16 digit.'
+            'nkk.size' => 'Nomor KK harus 16 digit.',
         ];
     }
 
@@ -146,7 +147,7 @@ class UpdatePendudukRequest extends FormRequest
             'rw' => 'RW',
             'dusun' => 'Dusun',
             'keterangan' => 'Keterangan',
-            'nkk' => 'Nomor KK'
+            'nkk' => 'Nomor KK',
         ];
     }
 
@@ -161,7 +162,7 @@ class UpdatePendudukRequest extends FormRequest
 
             if ($rtId && $rwId) {
                 $rt = Rt::find($rtId);
-                if (!$rt || (int)$rt->rw_id !== (int)$rwId) {
+                if (! $rt || (int) $rt->rw_id !== (int) $rwId) {
                     $validator->errors()->add('rt_id', 'RT tidak sesuai dengan RW yang dipilih.');
                 }
             }
@@ -173,43 +174,43 @@ class UpdatePendudukRequest extends FormRequest
         // Auto-format NIK (hapus spasi dan karakter non-digit)
         if ($this->has('nik')) {
             $this->merge([
-                'nik' => preg_replace('/[^0-9]/', '', $this->nik)
+                'nik' => preg_replace('/[^0-9]/', '', $this->nik),
             ]);
         }
 
         // Auto-format nama (trim dan title case)
         if ($this->has('nama')) {
             $this->merge([
-                'nama' => ucwords(strtolower(trim($this->nama)))
+                'nama' => ucwords(strtolower(trim($this->nama))),
             ]);
         }
 
         // Auto-format tempat lahir
         if ($this->has('tempat_lahir')) {
             $this->merge([
-                'tempat_lahir' => ucwords(strtolower(trim($this->tempat_lahir)))
+                'tempat_lahir' => ucwords(strtolower(trim($this->tempat_lahir))),
             ]);
         }
 
         // Auto-format alamat
         if ($this->has('alamat')) {
             $this->merge([
-                'alamat' => ucwords(strtolower(trim($this->alamat)))
+                'alamat' => ucwords(strtolower(trim($this->alamat))),
             ]);
         }
 
         // Auto-format tanggal_lahir
-        if ($this->has('tanggal_lahir') && !empty($this->tanggal_lahir)) {
+        if ($this->has('tanggal_lahir') && ! empty($this->tanggal_lahir)) {
             try {
                 // Jika input mengandung '/', asumsikan format Indonesia d/m/Y
                 if (strpos($this->tanggal_lahir, '/') !== false) {
                     $this->merge([
-                        'tanggal_lahir' => \Carbon\Carbon::createFromFormat('d/m/Y', $this->tanggal_lahir)->format('Y-m-d')
+                        'tanggal_lahir' => Carbon::createFromFormat('d/m/Y', $this->tanggal_lahir)->format('Y-m-d'),
                     ]);
                 } else {
                     // Coba parse otomatis (biasanya Y-m-d dari browser)
                     $this->merge([
-                        'tanggal_lahir' => \Carbon\Carbon::parse($this->tanggal_lahir)->format('Y-m-d')
+                        'tanggal_lahir' => Carbon::parse($this->tanggal_lahir)->format('Y-m-d'),
                     ]);
                 }
             } catch (\Exception $e) {

@@ -3,35 +3,36 @@
 namespace App\Services\Administrasi;
 
 use App\Contracts\BukuAdministrasiInterface;
-use App\Services\Administrasi\Buku\BukuKeputusanKadesService;
-use App\Services\Administrasi\Buku\BukuPeraturanDesaService;
-use App\Services\Administrasi\Buku\BukuInventarisKekayaanService;
-use App\Services\Administrasi\Buku\BukuAparatPemerintahService;
-use App\Services\Administrasi\Buku\BukuTanahKasDesaService;
 use App\Services\Administrasi\Buku\BukuAgendaService;
-use App\Services\Administrasi\Buku\BukuTanahDiDesaService;
-use App\Services\Administrasi\Buku\BukuIndukPendudukService;
-use App\Services\Administrasi\Buku\BukuMutasiPendudukService;
-use App\Services\Administrasi\Buku\BukuRekapitulasiPendudukService;
-use App\Services\Administrasi\Buku\BukuPendudukSementaraService;
-use App\Services\Administrasi\Buku\BukuKtpKkService;
-use App\Services\Administrasi\Buku\BukuRkpDesaService;
-use App\Services\Administrasi\Buku\BukuKegiatanPembangunanService;
-use App\Services\Administrasi\Buku\BukuInventarisPembangunanService;
+use App\Services\Administrasi\Buku\BukuAparatPemerintahService;
 use App\Services\Administrasi\Buku\BukuApbDesaService;
-use App\Services\Administrasi\Buku\BukuRabService;
-use App\Services\Administrasi\Buku\BukuKasPembantuKegiatanService;
-use App\Services\Administrasi\Buku\BukuKasUmumService;
-use App\Services\Administrasi\Buku\BukuKasPembantuPajakService;
 use App\Services\Administrasi\Buku\BukuBankDesaService;
 use App\Services\Administrasi\Buku\BukuEkspedisiService;
+use App\Services\Administrasi\Buku\BukuIndukPendudukService;
+use App\Services\Administrasi\Buku\BukuInventarisKekayaanService;
+use App\Services\Administrasi\Buku\BukuInventarisPembangunanService;
 use App\Services\Administrasi\Buku\BukuKaderPemberdayaanService;
+use App\Services\Administrasi\Buku\BukuKasPembantuKegiatanService;
+use App\Services\Administrasi\Buku\BukuKasPembantuPajakService;
+use App\Services\Administrasi\Buku\BukuKasUmumService;
+use App\Services\Administrasi\Buku\BukuKegiatanPembangunanService;
+use App\Services\Administrasi\Buku\BukuKeputusanKadesService;
+use App\Services\Administrasi\Buku\BukuKtpKkService;
+use App\Services\Administrasi\Buku\BukuMutasiPendudukService;
+use App\Services\Administrasi\Buku\BukuPendudukSementaraService;
+use App\Services\Administrasi\Buku\BukuPeraturanDesaService;
+use App\Services\Administrasi\Buku\BukuRabService;
+use App\Services\Administrasi\Buku\BukuRekapitulasiPendudukService;
+use App\Services\Administrasi\Buku\BukuRkpDesaService;
+use App\Services\Administrasi\Buku\BukuTanahDiDesaService;
+use App\Services\Administrasi\Buku\BukuTanahKasDesaService;
+use Illuminate\Support\Collection;
 
 class BukuAdministrasiService
 {
     /**
      * Map jenis_buku to its corresponding service class.
-     * 
+     *
      * @var array
      */
     protected $strategies = [
@@ -63,18 +64,17 @@ class BukuAdministrasiService
     /**
      * Get the service instance for the given jenis_buku.
      *
-     * @param string $jenisBuku
-     * @return BukuAdministrasiInterface
      * @throws \InvalidArgumentException
      */
     protected function getStrategy(string $jenisBuku): BukuAdministrasiInterface
     {
-        if (!isset($this->strategies[$jenisBuku])) {
+        if (! isset($this->strategies[$jenisBuku])) {
             throw new \InvalidArgumentException("Jenis buku tidak dikenal: {$jenisBuku}");
         }
 
         $class = $this->strategies[$jenisBuku];
-        return new $class();
+
+        return new $class;
     }
 
     /**
@@ -92,13 +92,14 @@ class BukuAdministrasiService
     {
         return $this->getStrategy($jenisBuku)->getQuery($filters);
     }
-    
+
     /**
      * Proxy for Buku Inventaris Kekayaan Desa PDF Export
      */
-    public function getInventarisKekayaanPdf(int $tahun): \Illuminate\Support\Collection
+    public function getInventarisKekayaanPdf(int $tahun): Collection
     {
-        $service = new BukuInventarisKekayaanService();
+        $service = new BukuInventarisKekayaanService;
+
         return $service->getInventarisKekayaanPdf($tahun);
     }
 }

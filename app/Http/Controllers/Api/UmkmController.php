@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\Umkm;
 use App\Http\Resources\UmkmResource;
+use App\Models\Umkm;
 use App\Traits\ApiResponse;
+use Illuminate\Http\Request;
 
 class UmkmController extends Controller
 {
@@ -33,20 +33,20 @@ class UmkmController extends Controller
             // Search
             if ($request->has('search') && $request->search) {
                 $search = $request->search;
-                $query->where(function($q) use ($search) {
+                $query->where(function ($q) use ($search) {
                     $q->where('nama_usaha', 'like', "%{$search}%")
-                      ->orWhere('nama_pemilik', 'like', "%{$search}%")
-                      ->orWhere('alamat_usaha', 'like', "%{$search}%");
+                        ->orWhere('nama_pemilik', 'like', "%{$search}%")
+                        ->orWhere('alamat_usaha', 'like', "%{$search}%");
                 });
             }
 
             $umkms = $query->orderBy('is_unggulan', 'desc')
-                          ->orderBy('created_at', 'desc')
-                          ->paginate(15);
+                ->orderBy('created_at', 'desc')
+                ->paginate(15);
 
             // Transform the paginated items using the resource to preserve pagination structure
             $umkms->setCollection(
-                $umkms->getCollection()->map(fn($item) => new UmkmResource($item))
+                $umkms->getCollection()->map(fn ($item) => new UmkmResource($item))
             );
 
             return $this->successResponse($umkms, 'Data UMKM berhasil diambil');
@@ -63,7 +63,7 @@ class UmkmController extends Controller
         try {
             $umkm = Umkm::aktif()->find($id);
 
-            if (!$umkm) {
+            if (! $umkm) {
                 return $this->errorResponse('UMKM tidak ditemukan', 404);
             }
 

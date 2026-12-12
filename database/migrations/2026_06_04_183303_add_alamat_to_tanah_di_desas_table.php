@@ -28,12 +28,12 @@ return new class extends Migration
     {
         Schema::table('tanah_di_desas', function (Blueprint $table) {
             $table->dropColumn([
-                'alamat', 
-                'no_sertifikat', 
-                'batas_utara', 
-                'batas_timur', 
-                'batas_selatan', 
-                'batas_barat'
+                'alamat',
+                'no_sertifikat',
+                'batas_utara',
+                'batas_timur',
+                'batas_selatan',
+                'batas_barat',
             ]);
         });
     }

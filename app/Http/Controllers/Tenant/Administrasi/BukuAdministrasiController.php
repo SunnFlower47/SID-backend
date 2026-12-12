@@ -2,10 +2,39 @@
 
 namespace App\Http\Controllers\Tenant\Administrasi;
 
+use App\Exports\Buku\AparatPemerintahExport;
+use App\Exports\Buku\BukuAgendaExport;
+use App\Exports\Buku\BukuApbDesaExport;
+use App\Exports\Buku\BukuBankDesaExport;
+use App\Exports\Buku\BukuEkspedisiExport;
+use App\Exports\Buku\BukuIndukPendudukExport;
+use App\Exports\Buku\BukuInventarisPembangunanExport;
+use App\Exports\Buku\BukuKasPembantuKegiatanExport;
+use App\Exports\Buku\BukuKasPembantuPajakExport;
+use App\Exports\Buku\BukuKasUmumExport;
+use App\Exports\Buku\BukuKegiatanPembangunanExport;
+use App\Exports\Buku\BukuKtpKkExport;
+use App\Exports\Buku\BukuMutasiPendudukExport;
+use App\Exports\Buku\BukuPendudukSementaraExport;
+use App\Exports\Buku\BukuRabExport;
+use App\Exports\Buku\BukuRekapitulasiPendudukExport;
+use App\Exports\Buku\InventarisKekayaanExport;
+use App\Exports\Buku\KaderPemberdayaanExport;
+use App\Exports\Buku\KeputusanKadesExport;
+use App\Exports\Buku\PeraturanDesaExport;
+use App\Exports\Buku\RkpDesaExport;
+use App\Exports\Buku\TanahDiDesaExport;
+use App\Exports\Buku\TanahKasDesaExport;
 use App\Http\Controllers\Controller;
+use App\Models\Apbdes;
+use App\Models\Dusun;
+use App\Models\Rt;
+use App\Models\Rw;
+use App\Services\Administrasi\BukuAdministrasiService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use App\Services\Administrasi\BukuAdministrasiService;
+use Maatwebsite\Excel\Facades\Excel;
 
 class BukuAdministrasiController extends Controller
 {
@@ -32,49 +61,49 @@ class BukuAdministrasiController extends Controller
         // Inventaris kekayaan: gunakan data per-tahun yang sudah dikalkulasi
         if ($jenis_buku === 'inventaris-kekayaan') {
             $tahun = (int) $request->get('tahun', date('Y'));
-            $data  = $this->bukuService->getInventarisKekayaanPdf($tahun)->values();
+            $data = $this->bukuService->getInventarisKekayaanPdf($tahun)->values();
 
             return Inertia::render('Tenant/Administrasi/Buku/InventarisKekayaan/Index', [
-                'data'       => $data,
-                'filters'    => ['tahun' => $tahun],
+                'data' => $data,
+                'filters' => ['tahun' => $tahun],
             ]);
         }
 
         // Tanah kas desa: pakai paginated data tapi items-nya di-map agar accessor saldo_kwantitas terkirim
         if ($jenis_buku === 'tanah-kas-desa') {
             $data = $this->bukuService->getData($jenis_buku, $request->all(), false);
-            $data->through(fn($item) => [
-                'id'                  => $item->id,
-                'nama_barang_override'=> $item->nama_barang_override,
-                'barang'              => $item->barang ? ['nama_barang' => $item->barang->nama_barang, 'kode_barang' => $item->barang->kode_barang] : null,
-                'lokasi'              => $item->lokasi,
-                'no_sertifikat'       => $item->no_sertifikat,
-                'asal_usul'           => $item->asal_usul,
-                'kondisi'             => $item->kondisi,
-                'saldo_kwantitas'     => $item->saldo_kwantitas,  // computed accessor
-                'keterangan'          => $item->keterangan,
+            $data->through(fn ($item) => [
+                'id' => $item->id,
+                'nama_barang_override' => $item->nama_barang_override,
+                'barang' => $item->barang ? ['nama_barang' => $item->barang->nama_barang, 'kode_barang' => $item->barang->kode_barang] : null,
+                'lokasi' => $item->lokasi,
+                'no_sertifikat' => $item->no_sertifikat,
+                'asal_usul' => $item->asal_usul,
+                'kondisi' => $item->kondisi,
+                'saldo_kwantitas' => $item->saldo_kwantitas,  // computed accessor
+                'keterangan' => $item->keterangan,
             ]);
 
             return Inertia::render('Tenant/Administrasi/Buku/TanahKasDesa/Index', [
-                'data'       => $data,
-                'filters'    => $request->only(['search']),
+                'data' => $data,
+                'filters' => $request->only(['search']),
             ]);
         }
 
         if ($jenis_buku === 'buku-induk-penduduk') {
             $data = $this->bukuService->getData($jenis_buku, $request->all(), false);
-            
+
             return Inertia::render('Tenant/Administrasi/Buku/BukuIndukPenduduk/Index', [
-                'data'       => $data,
-                'filters'    => $request->all(),
-                'rtList'     => \App\Models\Rt::all(),
-                'rwList'     => \App\Models\Rw::all(),
-                'dusunList'  => \App\Models\Dusun::all(),
+                'data' => $data,
+                'filters' => $request->all(),
+                'rtList' => Rt::all(),
+                'rwList' => Rw::all(),
+                'dusunList' => Dusun::all(),
             ]);
         }
 
         $filters = $request->only(['start_date', 'end_date', 'search', 'tahun', 'apbdes_id']);
-        
+
         // Default tahun ke tahun berjalan jika tidak diisi
         if (empty($filters['tahun'])) {
             $filters['tahun'] = date('Y');
@@ -142,7 +171,7 @@ class BukuAdministrasiController extends Controller
         ];
 
         if ($jenis_buku === 'buku-kas-pembantu-kegiatan') {
-            $viewData['apbdes_list'] = \App\Models\Apbdes::where('jenis', 'belanja')->orderBy('kode_rekening')->get(['id', 'kode_rekening', 'nama_rekening']);
+            $viewData['apbdes_list'] = Apbdes::where('jenis', 'belanja')->orderBy('kode_rekening')->get(['id', 'kode_rekening', 'nama_rekening']);
         }
 
         return inertia($viewName, $viewData);
@@ -153,16 +182,16 @@ class BukuAdministrasiController extends Controller
         // Inventaris Kekayaan pakai kalkulasi per-tahun
         if ($jenis_buku === 'inventaris-kekayaan') {
             $tahun = (int) $request->get('tahun', date('Y'));
-            $data  = $this->bukuService->getInventarisKekayaanPdf($tahun);
-            
+            $data = $this->bukuService->getInventarisKekayaanPdf($tahun);
+
             $viewName = 'pdf.buku-administrasi.inventaris-kekayaan';
             $viewData = [
-                'data'  => $data,
+                'data' => $data,
                 'tahun' => $tahun,
             ];
-            
-            return \Maatwebsite\Excel\Facades\Excel::download(
-                new \App\Exports\Buku\InventarisKekayaanExport($viewName, $viewData), 
+
+            return Excel::download(
+                new InventarisKekayaanExport($viewName, $viewData),
                 "Buku_Inventaris_Kekayaan_{$tahun}.xlsx"
             );
         }
@@ -173,70 +202,81 @@ class BukuAdministrasiController extends Controller
         }
 
         $data = $this->bukuService->getData($jenis_buku, $filters, true);
-        $viewName = 'pdf.buku-administrasi.' . $jenis_buku;
-        
-        if (!view()->exists($viewName)) {
-            abort(404, "Template ekspor untuk buku ini belum tersedia.");
+        $viewName = 'pdf.buku-administrasi.'.$jenis_buku;
+
+        if (! view()->exists($viewName)) {
+            abort(404, 'Template ekspor untuk buku ini belum tersedia.');
         }
 
         $viewData = [
-            'data'       => $data,
-            'filters'    => $filters,
+            'data' => $data,
+            'filters' => $filters,
             'jenis_buku' => $jenis_buku,
-            'is_excel'   => true
+            'is_excel' => true,
         ];
 
         // Kependudukan khusus via Query Generator (Induk, Mutasi, Sementara, KTP KK) atau Rekapitulasi
         if (in_array($jenis_buku, ['buku-induk-penduduk', 'buku-mutasi-penduduk', 'buku-rekapitulasi-penduduk', 'buku-penduduk-sementara', 'buku-ktp-kk'])) {
             if ($jenis_buku === 'buku-rekapitulasi-penduduk') {
-                $exportClass = \App\Exports\Buku\BukuRekapitulasiPendudukExport::class;
-                return \Maatwebsite\Excel\Facades\Excel::download(new $exportClass($request->all()), "Rekapitulasi_Penduduk.xlsx");
+                $exportClass = BukuRekapitulasiPendudukExport::class;
+
+                return Excel::download(new $exportClass($request->all()), 'Rekapitulasi_Penduduk.xlsx');
             }
             $query = $this->bukuService->getQuery($jenis_buku, $request->all());
-            
-            if ($jenis_buku === 'buku-induk-penduduk') $exportClass = \App\Exports\Buku\BukuIndukPendudukExport::class;
-            elseif ($jenis_buku === 'buku-mutasi-penduduk') $exportClass = \App\Exports\Buku\BukuMutasiPendudukExport::class;
-            elseif ($jenis_buku === 'buku-penduduk-sementara') $exportClass = \App\Exports\Buku\BukuPendudukSementaraExport::class;
-            else $exportClass = \App\Exports\Buku\BukuKtpKkExport::class;
-            
-            if ($jenis_buku === 'buku-induk-penduduk') $fileName = "Induk_Penduduk.xlsx";
-            elseif ($jenis_buku === 'buku-mutasi-penduduk') $fileName = "Mutasi_Penduduk.xlsx";
-            elseif ($jenis_buku === 'buku-penduduk-sementara') $fileName = "Penduduk_Sementara.xlsx";
-            else $fileName = "Buku_KTP_dan_KK.xlsx";
-            
-            return \Maatwebsite\Excel\Facades\Excel::download(new $exportClass($query), $fileName);
+
+            if ($jenis_buku === 'buku-induk-penduduk') {
+                $exportClass = BukuIndukPendudukExport::class;
+            } elseif ($jenis_buku === 'buku-mutasi-penduduk') {
+                $exportClass = BukuMutasiPendudukExport::class;
+            } elseif ($jenis_buku === 'buku-penduduk-sementara') {
+                $exportClass = BukuPendudukSementaraExport::class;
+            } else {
+                $exportClass = BukuKtpKkExport::class;
+            }
+
+            if ($jenis_buku === 'buku-induk-penduduk') {
+                $fileName = 'Induk_Penduduk.xlsx';
+            } elseif ($jenis_buku === 'buku-mutasi-penduduk') {
+                $fileName = 'Mutasi_Penduduk.xlsx';
+            } elseif ($jenis_buku === 'buku-penduduk-sementara') {
+                $fileName = 'Penduduk_Sementara.xlsx';
+            } else {
+                $fileName = 'Buku_KTP_dan_KK.xlsx';
+            }
+
+            return Excel::download(new $exportClass($query), $fileName);
         }
 
         // Pemetaan kelas export spesifik (Buku selain Penduduk dan Inventaris)
         $exportMap = [
-            'buku-ekspedisi' => \App\Exports\Buku\BukuEkspedisiExport::class,
-            'kader-pemberdayaan' => \App\Exports\Buku\KaderPemberdayaanExport::class,
-            'peraturan-desa' => \App\Exports\Buku\PeraturanDesaExport::class,
-            'keputusan-kades' => \App\Exports\Buku\KeputusanKadesExport::class,
-            'buku-agenda' => \App\Exports\Buku\BukuAgendaExport::class,
-            'aparat-pemerintah' => \App\Exports\Buku\AparatPemerintahExport::class,
-            'tanah-kas-desa' => \App\Exports\Buku\TanahKasDesaExport::class,
-            'tanah-di-desa' => \App\Exports\Buku\TanahDiDesaExport::class,
-            'rkp-desa' => \App\Exports\Buku\RkpDesaExport::class,
-            'buku-kegiatan-pembangunan' => \App\Exports\Buku\BukuKegiatanPembangunanExport::class,
-            'buku-inventaris-pembangunan' => \App\Exports\Buku\BukuInventarisPembangunanExport::class,
-            'buku-apb-desa' => \App\Exports\Buku\BukuApbDesaExport::class,
-            'buku-rab' => \App\Exports\Buku\BukuRabExport::class,
-            'buku-kas-pembantu-kegiatan' => \App\Exports\Buku\BukuKasPembantuKegiatanExport::class,
-            'buku-kas-umum' => \App\Exports\Buku\BukuKasUmumExport::class,
-            'buku-kas-pembantu-pajak' => \App\Exports\Buku\BukuKasPembantuPajakExport::class,
-            'buku-bank-desa' => \App\Exports\Buku\BukuBankDesaExport::class,
+            'buku-ekspedisi' => BukuEkspedisiExport::class,
+            'kader-pemberdayaan' => KaderPemberdayaanExport::class,
+            'peraturan-desa' => PeraturanDesaExport::class,
+            'keputusan-kades' => KeputusanKadesExport::class,
+            'buku-agenda' => BukuAgendaExport::class,
+            'aparat-pemerintah' => AparatPemerintahExport::class,
+            'tanah-kas-desa' => TanahKasDesaExport::class,
+            'tanah-di-desa' => TanahDiDesaExport::class,
+            'rkp-desa' => RkpDesaExport::class,
+            'buku-kegiatan-pembangunan' => BukuKegiatanPembangunanExport::class,
+            'buku-inventaris-pembangunan' => BukuInventarisPembangunanExport::class,
+            'buku-apb-desa' => BukuApbDesaExport::class,
+            'buku-rab' => BukuRabExport::class,
+            'buku-kas-pembantu-kegiatan' => BukuKasPembantuKegiatanExport::class,
+            'buku-kas-umum' => BukuKasUmumExport::class,
+            'buku-kas-pembantu-pajak' => BukuKasPembantuPajakExport::class,
+            'buku-bank-desa' => BukuBankDesaExport::class,
         ];
 
         // Default fallback
-        $exportClass = $exportMap[$jenis_buku] ?? \App\Exports\Buku\BukuAgendaExport::class;
+        $exportClass = $exportMap[$jenis_buku] ?? BukuAgendaExport::class;
 
         // Potong nama agar tidak lebih dari 31 karakter (limit sheet Excel)
         $shortName = substr(str_replace('-', '_', $jenis_buku), 0, 20);
 
-        return \Maatwebsite\Excel\Facades\Excel::download(
-            new $exportClass($viewName, $viewData), 
-            $shortName . "_" . date('Ymd') . ".xlsx"
+        return Excel::download(
+            new $exportClass($viewName, $viewData),
+            $shortName.'_'.date('Ymd').'.xlsx'
         );
     }
 
@@ -248,18 +288,19 @@ class BukuAdministrasiController extends Controller
         // Inventaris Kekayaan pakai kalkulasi per-tahun (Permendagri format lengkap)
         if ($jenis_buku === 'inventaris-kekayaan') {
             $tahun = (int) $request->get('tahun', date('Y'));
-            $data  = $this->bukuService->getInventarisKekayaanPdf($tahun);
+            $data = $this->bukuService->getInventarisKekayaanPdf($tahun);
 
             // Fallback proteksi RAM
             if ($data->count() > 500) {
                 $data = $data->take(500);
             }
 
-            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.buku-administrasi.inventaris-kekayaan', [
-                'data'   => $data,
-                'tahun'  => $tahun,
+            $pdf = Pdf::loadView('pdf.buku-administrasi.inventaris-kekayaan', [
+                'data' => $data,
+                'tahun' => $tahun,
             ]);
             $pdf->setPaper('A3', 'landscape');
+
             return $pdf->stream("buku-inventaris-kekayaan-{$tahun}.pdf");
         }
 
@@ -267,7 +308,7 @@ class BukuAdministrasiController extends Controller
         if (in_array($jenis_buku, ['buku-induk-penduduk', 'buku-mutasi-penduduk', 'buku-penduduk-sementara', 'buku-ktp-kk'])) {
             $data = $this->bukuService->getQuery($jenis_buku, $request->all())->limit(500)->get();
             $filters = $request->only(['start_date', 'end_date', 'search']);
-        } else if ($jenis_buku === 'buku-rekapitulasi-penduduk') {
+        } elseif ($jenis_buku === 'buku-rekapitulasi-penduduk') {
             $data = $this->bukuService->getData($jenis_buku, $request->all(), true);
             $filters = $request->only(['start_date', 'end_date', 'search']);
         } else {
@@ -281,23 +322,27 @@ class BukuAdministrasiController extends Controller
             }
         }
 
-        $viewName = 'pdf.buku-administrasi.' . $jenis_buku;
-        if (!view()->exists($viewName)) {
-            abort(404, "Template PDF untuk buku ini belum tersedia.");
+        $viewName = 'pdf.buku-administrasi.'.$jenis_buku;
+        if (! view()->exists($viewName)) {
+            abort(404, 'Template PDF untuk buku ini belum tersedia.');
         }
 
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView($viewName, [
-            'data'       => $data,
-            'filters'    => $filters,
-            'jenis_buku' => $jenis_buku
+        $pdf = Pdf::loadView($viewName, [
+            'data' => $data,
+            'filters' => $filters,
+            'jenis_buku' => $jenis_buku,
         ]);
 
         $paper = ['Legal', 'landscape'];
-        if ($jenis_buku === 'tanah-kas-desa') $paper = ['A3', 'landscape'];
-        if ($jenis_buku === 'buku-mutasi-penduduk') $paper = ['Legal', 'landscape'];
+        if ($jenis_buku === 'tanah-kas-desa') {
+            $paper = ['A3', 'landscape'];
+        }
+        if ($jenis_buku === 'buku-mutasi-penduduk') {
+            $paper = ['Legal', 'landscape'];
+        }
 
         $pdf->setPaper($paper[0], $paper[1]);
 
-        return $pdf->stream("buku-{$jenis_buku}-" . date('YmdHis') . ".pdf");
+        return $pdf->stream("buku-{$jenis_buku}-".date('YmdHis').'.pdf');
     }
 }

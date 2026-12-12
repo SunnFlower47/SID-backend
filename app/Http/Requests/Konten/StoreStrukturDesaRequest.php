@@ -30,7 +30,7 @@ class StoreStrukturDesaRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:16',
-                Rule::unique('struktur_desas', 'nik')
+                Rule::unique('struktur_desas', 'nik'),
             ],
             'no_hp' => 'nullable|string|max:15',
             'email' => 'nullable|email|max:255',

@@ -26,7 +26,7 @@ class SuratTypeTemplate extends Model
     protected $casts = [
         'form_json' => 'array',
         'is_active' => 'boolean',
-        'urutan'    => 'integer',
+        'urutan' => 'integer',
     ];
 
     public function suratType(): BelongsTo
@@ -43,14 +43,14 @@ class SuratTypeTemplate extends Model
             if ($template->isDirty('file_template')) {
                 $oldFile = $template->getOriginal('file_template');
                 if ($oldFile) {
-                    Storage::disk('local')->delete('templates/surat/' . $oldFile);
+                    Storage::disk('local')->delete('templates/surat/'.$oldFile);
                 }
             }
         });
 
         static::deleted(function (SuratTypeTemplate $template) {
             if ($template->file_template) {
-                Storage::disk('local')->delete('templates/surat/' . $template->file_template);
+                Storage::disk('local')->delete('templates/surat/'.$template->file_template);
             }
         });
     }

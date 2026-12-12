@@ -43,8 +43,8 @@ return new class extends Migration
         Schema::create('aset_mutasi', function (Blueprint $table) {
             $table->id();
             $table->foreignId('aset_inventaris_id')
-                  ->constrained('aset_inventaris')
-                  ->cascadeOnDelete();
+                ->constrained('aset_inventaris')
+                ->cascadeOnDelete();
 
             $table->integer('tahun');
             $table->tinyInteger('semester')->default(1); // 1 atau 2

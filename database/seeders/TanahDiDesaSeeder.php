@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\TanahDiDesa;
 use App\Models\TanahDiDesaMutasi;
+use Illuminate\Database\Seeder;
 
 class TanahDiDesaSeeder extends Seeder
 {
@@ -25,7 +25,7 @@ class TanahDiDesaSeeder extends Seeder
             'no_buku_c' => 'C.450',
             'no_persil' => 'Persil 20 D.II',
             'no_kelas' => 'S.1',
-            
+
             'luas_sawah' => 0,
             'luas_tegalan' => 500.5,
             'luas_kebun' => 200,
@@ -33,14 +33,14 @@ class TanahDiDesaSeeder extends Seeder
             'luas_industri' => 0,
             'luas_fasilitas_umum' => 0,
             'luas_lain_lain' => 0,
-            
+
             'lokasi_tanah' => 'Dusun Mekarsari RT 02 / RW 04',
             'batas_utara' => 'Jalan Desa',
             'batas_timur' => 'Tanah Pak Asep',
             'batas_selatan' => 'Saluran Irigasi',
             'batas_barat' => 'Tanah Pak Budi',
-            
-            'keterangan' => 'Tanah pekarangan dan kebun campuran.'
+
+            'keterangan' => 'Tanah pekarangan dan kebun campuran.',
         ]);
 
         // Berikan 1 histori mutasi agar user bisa lihat UI mutasinya
@@ -49,7 +49,7 @@ class TanahDiDesaSeeder extends Seeder
             'pemilik_lama' => 'Bapak Udin Hendarmin',
             'pemilik_baru' => 'Bapak Ujang Mulyana',
             'tanggal_mutasi' => '2010-02-12',
-            'keterangan' => 'Dibeli melalui Akta Jual Beli No. 123/AJB/2010'
+            'keterangan' => 'Dibeli melalui Akta Jual Beli No. 123/AJB/2010',
         ]);
     }
 }

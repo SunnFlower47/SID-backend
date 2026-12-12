@@ -42,7 +42,7 @@ return new class extends Migration
             $table->decimal('penggunaan_lain', 15, 2)->default(0);
 
             $table->text('keterangan')->nullable();
-            
+
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
         });

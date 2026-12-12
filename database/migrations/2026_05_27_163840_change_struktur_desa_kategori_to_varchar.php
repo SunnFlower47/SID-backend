@@ -35,7 +35,7 @@ return new class extends Migration
                 'ketua_bumdes',
                 'staf_kaur',
                 'staf_kasi',
-                'lainnya'
+                'lainnya',
             ])->default('lainnya')->change();
         });
     }

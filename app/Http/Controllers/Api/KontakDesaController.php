@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\DesaSetting;
 use App\Models\KontakDesa;
 
@@ -22,7 +21,7 @@ class KontakDesaController extends Controller
                 ->whereIn('jenis', ['kantor_desa', 'kepala_desa', 'sekretaris'])
                 ->byOrder()
                 ->get()
-                ->map(function($kontak) {
+                ->map(function ($kontak) {
                     return [
                         'nama' => $kontak->nama,
                         'jabatan' => $kontak->jabatan,
@@ -30,7 +29,7 @@ class KontakDesaController extends Controller
                         'telepon' => $kontak->no_telepon,
                         'email' => $kontak->email,
                         'jam_operasional' => $kontak->jam_operasional,
-                        'deskripsi' => $kontak->deskripsi
+                        'deskripsi' => $kontak->deskripsi,
                     ];
                 });
 
@@ -38,20 +37,15 @@ class KontakDesaController extends Controller
                 'success' => true,
                 'data' => [
                     'desa' => $desaInfo,
-                    'kontak_publik' => $kontakPublik
-                ]
+                    'kontak_publik' => $kontakPublik,
+                ],
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil informasi kontak',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
 }
-
-
-
-
-

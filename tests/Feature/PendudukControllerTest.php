@@ -2,16 +2,16 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use App\Models\User;
-use App\Models\Penduduk;
+use App\Models\Dusun;
 use App\Models\KartuKeluarga;
+use App\Models\Penduduk;
 use App\Models\Rt;
 use App\Models\Rw;
-use App\Models\Dusun;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Spatie\Permission\Models\Role;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
 
 class PendudukControllerTest extends TestCase
 {
@@ -27,7 +27,7 @@ class PendudukControllerTest extends TestCase
         $this->user = User::factory()->create();
         $role = Role::create(['name' => 'Super Admin', 'guard_name' => 'web']);
         $this->user->assignRole($role);
-        
+
         // Mocking can:kependudukan middleware
         // Spatie permissions are automatically handled if roles are assigned
     }
@@ -71,7 +71,7 @@ class PendudukControllerTest extends TestCase
     public function test_store_penduduk_creates_record_and_kk_if_new()
     {
         $rt = Rt::factory()->create();
-        
+
         $data = [
             'nik' => '3205051111110001',
             'nama' => 'John New Doe',
@@ -96,18 +96,18 @@ class PendudukControllerTest extends TestCase
             ->post(route('penduduk.store'), $data);
 
         $response->assertRedirect(route('penduduk.index'));
-        
+
         // Verify KK was created
         $this->assertDatabaseHas('kartu_keluargas', [
             'nkk' => '3205052222220002',
-            'nama_kepala_keluarga' => 'John New Doe'
+            'nama_kepala_keluarga' => 'John New Doe',
         ]);
 
         // Verify Penduduk was created and linked
         $kk = KartuKeluarga::where('nkk', '3205052222220002')->first();
         $this->assertDatabaseHas('penduduks', [
             'nik' => '3205051111110001',
-            'kartu_keluarga_id' => $kk->id
+            'kartu_keluarga_id' => $kk->id,
         ]);
     }
 
@@ -118,10 +118,10 @@ class PendudukControllerTest extends TestCase
 
         $data = $penduduk->toArray();
         $data['nama'] = 'Updated Name';
-        
+
         // Remove virtual attributes that shouldn't be sent back to database
         unset($data['nkk'], $data['alamat'], $data['rt_id'], $data['rw_id'], $data['dusun_id']);
-        
+
         // Ensure date format matches validation if any
         $data['tanggal_lahir'] = $penduduk->tanggal_lahir->format('Y-m-d');
         $data['kk_option'] = 'existing';
@@ -133,7 +133,7 @@ class PendudukControllerTest extends TestCase
         $response->assertRedirect(route('penduduk.index'));
         $this->assertDatabaseHas('penduduks', [
             'id' => $penduduk->id,
-            'nama' => 'Updated Name'
+            'nama' => 'Updated Name',
         ]);
     }
 
@@ -152,7 +152,7 @@ class PendudukControllerTest extends TestCase
     public function test_store_penduduk_with_enrichment_fields()
     {
         $rt = Rt::factory()->create();
-        
+
         $data = [
             'nik' => '3205051111110003',
             'nama' => 'Jane Enrichment Doe',
@@ -178,14 +178,14 @@ class PendudukControllerTest extends TestCase
             'telepon' => '0812345678',
             'cacat_type' => 'Tidak Ada',
             'sakit_menahun' => 'Tidak Ada',
-            'status_asuransi' => 'BPJS Mandiri'
+            'status_asuransi' => 'BPJS Mandiri',
         ];
 
         $response = $this->actingAs($this->user)
             ->post(route('penduduk.store'), $data);
 
         $response->assertRedirect(route('penduduk.index'));
-        
+
         $this->assertDatabaseHas('penduduks', [
             'nik' => '3205051111110003',
             'golongan_darah' => 'O',
@@ -195,7 +195,7 @@ class PendudukControllerTest extends TestCase
             'telepon' => '0812345678',
             'cacat_type' => 'Tidak Ada',
             'sakit_menahun' => 'Tidak Ada',
-            'status_asuransi' => 'BPJS Mandiri'
+            'status_asuransi' => 'BPJS Mandiri',
         ]);
     }
 
@@ -205,7 +205,7 @@ class PendudukControllerTest extends TestCase
         $penduduk = Penduduk::factory()->create([
             'kartu_keluarga_id' => $kk->id,
             'nama' => 'Enriched Resident',
-            'golongan_darah' => 'A'
+            'golongan_darah' => 'A',
         ]);
 
         $data = $penduduk->toArray();
@@ -217,7 +217,7 @@ class PendudukControllerTest extends TestCase
         $data['cacat_type'] = 'Fisik';
         $data['sakit_menahun'] = 'Diabetes';
         $data['status_asuransi'] = 'BPJS PBI';
-        
+
         unset($data['nkk'], $data['alamat'], $data['rt_id'], $data['rw_id'], $data['dusun_id']);
         $data['tanggal_lahir'] = $penduduk->tanggal_lahir->format('Y-m-d');
         $data['kk_option'] = 'existing';
@@ -227,7 +227,7 @@ class PendudukControllerTest extends TestCase
             ->put(route('penduduk.update', $penduduk->id), $data);
 
         $response->assertRedirect(route('penduduk.index'));
-        
+
         $this->assertDatabaseHas('penduduks', [
             'id' => $penduduk->id,
             'golongan_darah' => 'AB',
@@ -237,7 +237,7 @@ class PendudukControllerTest extends TestCase
             'telepon' => '089999999',
             'cacat_type' => 'Fisik',
             'sakit_menahun' => 'Diabetes',
-            'status_asuransi' => 'BPJS PBI'
+            'status_asuransi' => 'BPJS PBI',
         ]);
     }
 }

@@ -37,7 +37,7 @@ return new class extends Migration
                 'telepon',
                 'cacat_type',
                 'sakit_menahun',
-                'status_asuransi'
+                'status_asuransi',
             ]);
         });
     }

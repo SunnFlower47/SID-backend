@@ -51,7 +51,7 @@ class BantuanSosialTemplateExport implements FromArray, WithHeadings, WithStyles
                 '0',
                 'Ibu Hamil, Balita, Lansia',
                 'aktif',
-            ]
+            ],
         ];
     }
 

@@ -2,12 +2,12 @@
 
 namespace Database\Seeders;
 
-use App\Models\Penduduk;
 use App\Models\KartuKeluarga;
+use App\Models\Penduduk;
 use App\Models\Rt;
-use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
 use Carbon\Carbon;
+use Faker\Factory;
+use Illuminate\Database\Seeder;
 
 class PendudukSeeder extends Seeder
 {
@@ -16,11 +16,12 @@ class PendudukSeeder extends Seeder
         $rts = Rt::all();
         if ($rts->isEmpty()) {
             $this->command->error('Run WilayahSeeder first!');
+
             return;
         }
 
         // --- 1. SEED SIMULATION USERS ---
-        
+
         // User A
         $rtA = $rts->first();
         $kkA = KartuKeluarga::updateOrCreate([
@@ -32,7 +33,7 @@ class PendudukSeeder extends Seeder
             'rt_id' => $rtA->id,
             'rw_id' => $rtA->rw_id,
             'dusun_id' => $rtA->dusun_id,
-            'status_kk' => 'normal'
+            'status_kk' => 'normal',
         ]);
 
         Penduduk::updateOrCreate([
@@ -61,7 +62,7 @@ class PendudukSeeder extends Seeder
             'rt_id' => $rtB->id,
             'rw_id' => $rtB->rw_id,
             'dusun_id' => $rtB->dusun_id,
-            'status_kk' => 'normal'
+            'status_kk' => 'normal',
         ]);
 
         Penduduk::updateOrCreate([
@@ -80,8 +81,8 @@ class PendudukSeeder extends Seeder
         ]);
 
         // --- 2. SEED RANDOM INHABITANTS (for stats) ---
-        
-        $faker = \Faker\Factory::create('id_ID');
+
+        $faker = Factory::create('id_ID');
         $pekerjaanList = ['PETANI', 'WIRASWASTA', 'BURUH HARIAN LEPAS', 'KARYAWAN SWASTA', 'TIDAK / BELUM BEKERJA', 'PELAJAR / MAHASISWA', 'PEDAGANG', 'GURU', 'PERAWAT'];
         $pendidikanList = ['TIDAK / BELUM SEKOLAH', 'TAMAT SD / SEDERAJAT', 'SLTP / SEDERAJAT', 'SLTA / SEDERAJAT', 'DIPLOMA IV / STRATA I'];
         $agamaList = ['ISLAM', 'KRISTEN', 'KATHOLIK', 'HINDU', 'BUDHA', 'KHONGHUCU'];
@@ -89,7 +90,7 @@ class PendudukSeeder extends Seeder
         for ($i = 0; $i < 150; $i++) {
             $rt = $rts->random();
             $nkk = $faker->numerify('3214############');
-            
+
             $kk = KartuKeluarga::create([
                 'nkk' => $nkk,
                 'nama_kepala_keluarga' => $faker->name,
@@ -98,7 +99,7 @@ class PendudukSeeder extends Seeder
                 'rt_id' => $rt->id,
                 'rw_id' => $rt->rw_id,
                 'dusun_id' => $rt->dusun_id,
-                'status_kk' => 'normal'
+                'status_kk' => 'normal',
             ]);
 
             // Create 1-5 members per KK
@@ -106,7 +107,7 @@ class PendudukSeeder extends Seeder
             for ($j = 0; $j < $numMembers; $j++) {
                 $jk = $faker->randomElement(['LAKI-LAKI', 'PEREMPUAN']);
                 $kedudukan = ($j === 0) ? 'Kepala Keluarga' : $faker->randomElement(['Istri', 'Anak', 'Orang Tua']);
-                
+
                 Penduduk::create([
                     'nik' => $faker->numerify('3214############'),
                     'nama' => $faker->name($jk === 'LAKI-LAKI' ? 'male' : 'female'),

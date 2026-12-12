@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\Tenant\Pelayanan;
 
 use App\Http\Controllers\Controller;
+use App\Mail\ContactMessageReply;
 use App\Models\ContactMessage;
+use App\Models\Pengaduan;
+use App\Models\SuratPengajuan;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
 
 class ContactMessageController extends Controller
 {
@@ -30,10 +35,10 @@ class ContactMessageController extends Controller
         // Search by name, email, or subject
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('nama', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('subjek', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('subjek', 'like', "%{$search}%");
             });
         }
 
@@ -51,7 +56,7 @@ class ContactMessageController extends Controller
             'archived' => ContactMessage::archived()->count(),
         ];
 
-        return \Inertia\Inertia::render('Tenant/Pelayanan/ContactMessage/Index', [
+        return Inertia::render('Tenant/Pelayanan/ContactMessage/Index', [
             'messages' => $messages,
             'filters' => $request->only(['status', 'search']),
             'stats' => $stats,
@@ -68,8 +73,8 @@ class ContactMessageController extends Controller
             $contactMessage->markAsRead();
         }
 
-        return \Inertia\Inertia::render('Tenant/Pelayanan/ContactMessage/Show', [
-            'contactMessage' => $contactMessage
+        return Inertia::render('Tenant/Pelayanan/ContactMessage/Show', [
+            'contactMessage' => $contactMessage,
         ]);
     }
 
@@ -89,7 +94,7 @@ class ContactMessageController extends Controller
     public function markAsReplied(Request $request, ContactMessage $contactMessage)
     {
         $validator = Validator::make($request->all(), [
-            'admin_reply' => 'required|string|max:2000'
+            'admin_reply' => 'required|string|max:2000',
         ]);
 
         if ($validator->fails()) {
@@ -98,8 +103,8 @@ class ContactMessageController extends Controller
 
         try {
             // Kirim Email balasan ke warga
-            \Illuminate\Support\Facades\Mail::to($contactMessage->email)
-                ->send(new \App\Mail\ContactMessageReply($contactMessage, $request->admin_reply));
+            Mail::to($contactMessage->email)
+                ->send(new ContactMessageReply($contactMessage, $request->admin_reply));
 
             $contactMessage->markAsReplied($request->admin_reply);
 
@@ -107,6 +112,7 @@ class ContactMessageController extends Controller
         } catch (\Exception $e) {
             // Tetap simpan balasan meskipun gagal kirim email (opsional, tapi disarankan)
             $contactMessage->markAsReplied($request->admin_reply);
+
             return redirect()->back()->with('success', 'Pesan disimpan sebagai dibalas, namun peringatan: Gagal mengirim email (Pastikan konfigurasi SMTP .env sudah diatur).');
         }
     }
@@ -139,7 +145,7 @@ class ContactMessageController extends Controller
         $validator = Validator::make($request->all(), [
             'action' => 'required|in:mark_read,mark_replied,archive,delete',
             'message_ids' => 'required|array|min:1',
-            'message_ids.*' => 'exists:contact_messages,id'
+            'message_ids.*' => 'exists:contact_messages,id',
         ]);
 
         if ($validator->fails()) {
@@ -192,11 +198,11 @@ class ContactMessageController extends Controller
                     'id' => $message->id,
                     'type' => 'contact_message',
                     'title' => 'Pesan Kontak Baru',
-                    'message' => "{$message->nama}: " . Str::limit($message->subjek, 50),
+                    'message' => "{$message->nama}: ".Str::limit($message->subjek, 50),
                     'status' => $message->status,
                     'icon' => 'fas fa-envelope',
                     'time' => $message->created_at->diffForHumans(),
-                    'url' => route('contact-messages.show', $message)
+                    'url' => route('contact-messages.show', $message),
                 ];
             });
 
@@ -204,7 +210,7 @@ class ContactMessageController extends Controller
             $totalUnreadCount += ContactMessage::unread()->where('created_at', '>=', now()->subDays(7))->count();
 
             // 2. Pengajuan Surat (pending/baru) - last 7 days only
-            $pendingSurat = \App\Models\SuratPengajuan::where('status', 'pending')
+            $pendingSurat = SuratPengajuan::where('status', 'pending')
                 ->where('created_at', '>=', now()->subDays(7))
                 ->orderBy('created_at', 'desc')
                 ->limit(5)
@@ -215,19 +221,19 @@ class ContactMessageController extends Controller
                     'id' => $surat->id,
                     'type' => 'surat_pengajuan',
                     'title' => 'Pengajuan Surat Baru',
-                    'message' => "{$surat->nama_pemohon}: " . Str::limit($surat->jenis_surat, 50),
+                    'message' => "{$surat->nama_pemohon}: ".Str::limit($surat->jenis_surat, 50),
                     'status' => $surat->status,
                     'icon' => 'fas fa-file-alt',
                     'time' => $surat->created_at->diffForHumans(),
-                    'url' => route('admin.surat-pengajuan.show', $surat)
+                    'url' => route('admin.surat-pengajuan.show', $surat),
                 ];
             });
 
             $notifications = $notifications->merge($suratNotifications);
-            $totalUnreadCount += \App\Models\SuratPengajuan::where('status', 'pending')->where('created_at', '>=', now()->subDays(7))->count();
+            $totalUnreadCount += SuratPengajuan::where('status', 'pending')->where('created_at', '>=', now()->subDays(7))->count();
 
             // 3. Pengaduan (pending/baru) - last 7 days only
-            $pendingPengaduan = \App\Models\Pengaduan::where('status', 'pending')
+            $pendingPengaduan = Pengaduan::where('status', 'pending')
                 ->where('created_at', '>=', now()->subDays(7))
                 ->orderBy('created_at', 'desc')
                 ->limit(5)
@@ -238,16 +244,16 @@ class ContactMessageController extends Controller
                     'id' => $pengaduan->id,
                     'type' => 'pengaduan',
                     'title' => 'Pengaduan Baru',
-                    'message' => "{$pengaduan->nama_pelapor}: " . Str::limit($pengaduan->judul, 50),
+                    'message' => "{$pengaduan->nama_pelapor}: ".Str::limit($pengaduan->judul, 50),
                     'status' => $pengaduan->status,
                     'icon' => 'fas fa-exclamation-triangle',
                     'time' => $pengaduan->created_at->diffForHumans(),
-                    'url' => route('pengaduan.show', $pengaduan)
+                    'url' => route('pengaduan.show', $pengaduan),
                 ];
             });
 
             $notifications = $notifications->merge($pengaduanNotifications);
-            $totalUnreadCount += \App\Models\Pengaduan::where('status', 'pending')->where('created_at', '>=', now()->subDays(7))->count();
+            $totalUnreadCount += Pengaduan::where('status', 'pending')->where('created_at', '>=', now()->subDays(7))->count();
 
             // Sort all notifications by created_at desc and limit to 10
             $allNotifications = $notifications->sortByDesc(function ($notification) {
@@ -258,8 +264,8 @@ class ContactMessageController extends Controller
                 'success' => true,
                 'data' => [
                     'notifications' => $allNotifications,
-                    'unread_count' => $totalUnreadCount
-                ]
+                    'unread_count' => $totalUnreadCount,
+                ],
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -267,8 +273,8 @@ class ContactMessageController extends Controller
                 'message' => 'Gagal mengambil notifikasi',
                 'data' => [
                     'notifications' => [],
-                    'unread_count' => 0
-                ]
+                    'unread_count' => 0,
+                ],
             ]);
         }
     }

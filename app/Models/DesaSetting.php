@@ -4,8 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class DesaSetting extends Model
 {
@@ -16,18 +16,22 @@ class DesaSetting extends Model
         'value',
         'type',
         'group',
-        'description'
+        'description',
     ];
 
     protected $casts = [
-        'value' => 'string'
+        'value' => 'string',
     ];
 
     // Groups constants
     const GROUP_GENERAL = 'general';
+
     const GROUP_LOGO = 'logo';
+
     const GROUP_GEOGRAPHY = 'geography';
+
     const GROUP_PROFILE = 'profile'; // New group for Vision, Mission, History
+
     const GROUP_SOCIAL = 'social';   // New group for Social Media
 
     /**
@@ -36,6 +40,7 @@ class DesaSetting extends Model
     public static function getValue($key, $default = null)
     {
         $setting = static::where('key', $key)->first();
+
         return $setting ? $setting->value : $default;
     }
 
@@ -50,7 +55,7 @@ class DesaSetting extends Model
                 'value' => $value,
                 'type' => $type,
                 'group' => $group,
-                'description' => $description
+                'description' => $description,
             ]
         );
     }
@@ -121,7 +126,7 @@ class DesaSetting extends Model
                 'ai_greeting' => static::getValue('ai_greeting', 'Halo Warga! Ada yang bisa saya bantu?'),
                 'meta_description' => static::getValue('meta_description', 'Portal layanan mandiri...'),
                 'meta_keywords' => static::getValue('meta_keywords', 'desa digital, purwakarta'),
-            ]
+            ],
         ];
     }
 
@@ -135,7 +140,7 @@ class DesaSetting extends Model
             'luas_pemukiman' => static::getValue('luas_pemukiman', '450'),
             'luas_pertanian' => static::getValue('luas_pertanian', '600'),
             'luas_hutan' => static::getValue('luas_hutan', '200'),
-            'luas_lainnya' => static::getValue('luas_lainnya', '0')
+            'luas_lainnya' => static::getValue('luas_lainnya', '0'),
         ];
     }
 
@@ -144,7 +149,7 @@ class DesaSetting extends Model
      */
     public static function getKepalaDesaInfo()
     {
-        $kepalaDesa = \App\Models\StrukturDesa::where('kategori', 'kepala_desa')
+        $kepalaDesa = StrukturDesa::where('kategori', 'kepala_desa')
             ->where('status_aktif', true)
             ->first();
 
@@ -152,7 +157,7 @@ class DesaSetting extends Model
             return [
                 'nama' => $kepalaDesa->nama,
                 'nip' => $kepalaDesa->nik ?? '',
-                'jabatan' => $kepalaDesa->jabatan
+                'jabatan' => $kepalaDesa->jabatan,
             ];
         }
 
@@ -160,7 +165,7 @@ class DesaSetting extends Model
         return [
             'nama' => static::getValue('nama_kepala_desa', 'Bapak Kades'),
             'nip' => static::getValue('nip_kepala_desa', '19651231 199003 1 001'),
-            'jabatan' => static::getValue('jabatan_kepala_desa', 'Kepala Desa Cibatu')
+            'jabatan' => static::getValue('jabatan_kepala_desa', 'Kepala Desa Cibatu'),
         ];
     }
 
@@ -169,7 +174,7 @@ class DesaSetting extends Model
      */
     public static function getSekretarisInfo()
     {
-        $sekretaris = \App\Models\StrukturDesa::where('kategori', 'sekretaris')
+        $sekretaris = StrukturDesa::where('kategori', 'sekretaris')
             ->where('status_aktif', true)
             ->first();
 
@@ -177,7 +182,7 @@ class DesaSetting extends Model
             return [
                 'nama' => $sekretaris->nama,
                 'nip' => $sekretaris->nik ?? '',
-                'jabatan' => $sekretaris->jabatan
+                'jabatan' => $sekretaris->jabatan,
             ];
         }
 
@@ -185,7 +190,7 @@ class DesaSetting extends Model
         return [
             'nama' => static::getValue('nama_sekretaris', 'Drs. BUDIMAN, M.Si'),
             'nip' => static::getValue('nip_sekretaris', '19700315 199203 1 002'),
-            'jabatan' => static::getValue('jabatan_sekretaris', 'Sekretaris Desa Cibatu')
+            'jabatan' => static::getValue('jabatan_sekretaris', 'Sekretaris Desa Cibatu'),
         ];
     }
 
@@ -198,7 +203,7 @@ class DesaSetting extends Model
             'desa' => static::getValue('logo_desa'),
             'kabupaten' => static::getValue('logo_kabupaten'),
             'provinsi' => static::getValue('logo_provinsi'),
-            'warna_primer' => static::getValue('warna_primer', '#10b981')
+            'warna_primer' => static::getValue('warna_primer', '#10b981'),
         ];
     }
 
@@ -216,15 +221,16 @@ class DesaSetting extends Model
         if ($kodeSurat) {
             // Cek apakah $kodeSurat adalah ID/Slug di Master Surat (surat_types)
             // Contoh: jika 'kematian' atau 'pindah', otomatis ambil kode klasifikasi resmi (misal '474.3') dari Master Surat
-            $type = \App\Models\SuratType::where('id', $kodeSurat)
+            $type = SuratType::where('id', $kodeSurat)
                 ->orWhere('id', 'LIKE', $kodeSurat)
                 ->first();
-            if ($type && !empty($type->kode)) {
+            if ($type && ! empty($type->kode)) {
                 $kodeSurat = $type->kode;
             }
+
             return "{$kodeSurat}/{$nomorUrut}/{$kodeDesa}/{$bulanRomawi}/{$tahun}";
         }
-        
+
         return "{$nomorUrut}/{$kodeDesa}/{$bulanRomawi}/{$tahun}";
     }
 
@@ -233,17 +239,18 @@ class DesaSetting extends Model
      */
     public static function intToRoman($number)
     {
-        $map = array('M' => 1000, 'CM' => 900, 'D' => 500, 'CD' => 400, 'C' => 100, 'XC' => 90, 'L' => 50, 'XL' => 40, 'X' => 10, 'IX' => 9, 'V' => 5, 'IV' => 4, 'I' => 1);
+        $map = ['M' => 1000, 'CM' => 900, 'D' => 500, 'CD' => 400, 'C' => 100, 'XC' => 90, 'L' => 50, 'XL' => 40, 'X' => 10, 'IX' => 9, 'V' => 5, 'IV' => 4, 'I' => 1];
         $returnValue = '';
         while ($number > 0) {
             foreach ($map as $roman => $int) {
-                if($number >= $int) {
+                if ($number >= $int) {
                     $number -= $int;
                     $returnValue .= $roman;
                     break;
                 }
             }
         }
+
         return $returnValue;
     }
 
@@ -260,7 +267,7 @@ class DesaSetting extends Model
         // Jika belum ada counter untuk tahun ini, inisialisasi dengan nomor terakhir dari database
         if ($lastNumber == 0) {
             // Hitung dari surat_pengajuans yang sudah ada
-            $approvedPengajuans = \App\Models\SuratPengajuan::whereYear('created_at', $currentYear)
+            $approvedPengajuans = SuratPengajuan::whereYear('created_at', $currentYear)
                 ->get();
 
             $maxNumber = 0;
@@ -295,9 +302,11 @@ class DesaSetting extends Model
             if (is_numeric($parts[0])) {
                 return (int) $parts[0];
             }
+
             // Jika bukan, berarti nomor urut ada di bagian kedua (format lama)
             return (int) $parts[1];
         }
+
         return 0;
     }
 

@@ -16,9 +16,9 @@ Artisan::command('wilayah-backup:prune {--days=30}', function () {
         ->whereNotNull('backup_payload')
         ->where(function ($q) use ($cutoff) {
             $q->where('applied_at', '<', $cutoff)
-              ->orWhere(function ($qq) use ($cutoff) {
-                  $qq->whereNull('applied_at')->where('created_at', '<', $cutoff);
-              });
+                ->orWhere(function ($qq) use ($cutoff) {
+                    $qq->whereNull('applied_at')->where('created_at', '<', $cutoff);
+                });
         })
         ->update(['backup_payload' => null]);
 

@@ -11,6 +11,7 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 class BukuAdministrasiBaseExport implements FromView, WithEvents
 {
     protected $data;
+
     protected $view;
 
     public function __construct(string $view, array $data)
@@ -23,18 +24,18 @@ class BukuAdministrasiBaseExport implements FromView, WithEvents
     {
         return view($this->view, [
             'data' => $this->data['data'],
-            'filters' => $this->data['filters'] ?? []
+            'filters' => $this->data['filters'] ?? [],
         ]);
     }
 
     public function registerEvents(): array
     {
         return [
-            AfterSheet::class => function(AfterSheet $event) {
+            AfterSheet::class => function (AfterSheet $event) {
                 $sheet = $event->sheet->getDelegate();
                 $highestRow = $sheet->getHighestRow();
                 $highestColumn = $sheet->getHighestColumn();
-                
+
                 // We add a basic border to the entire sheet if needed
                 // It's better if the view itself contains styles, but we can do it here.
             },

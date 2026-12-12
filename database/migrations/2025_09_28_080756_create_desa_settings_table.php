@@ -64,7 +64,7 @@ return new class extends Migration
 
             // Created and updated timestamps
             ['key' => 'created_at', 'value' => now(), 'type' => 'datetime', 'group' => 'system', 'description' => 'Tanggal Dibuat'],
-            ['key' => 'updated_at', 'value' => now(), 'type' => 'datetime', 'group' => 'system', 'description' => 'Tanggal Diupdate']
+            ['key' => 'updated_at', 'value' => now(), 'type' => 'datetime', 'group' => 'system', 'description' => 'Tanggal Diupdate'],
         ]);
     }
 

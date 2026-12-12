@@ -5,6 +5,7 @@ namespace App\Mail;
 use App\Models\Pengaduan;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -14,6 +15,7 @@ class PengaduanReply extends Mailable
     use Queueable, SerializesModels;
 
     public $pengaduan;
+
     public $adminReply;
 
     /**
@@ -31,7 +33,7 @@ class PengaduanReply extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Tanggapan Pengaduan: ' . $this->pengaduan->judul,
+            subject: 'Tanggapan Pengaduan: '.$this->pengaduan->judul,
         );
     }
 
@@ -48,7 +50,7 @@ class PengaduanReply extends Mailable
     /**
      * Get the attachments for the message.
      *
-     * @return array<int, \Illuminate\Mail\Mailables\Attachment>
+     * @return array<int, Attachment>
      */
     public function attachments(): array
     {

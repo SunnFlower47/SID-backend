@@ -30,7 +30,7 @@ class UmkmTemplateExport implements FromArray, WithHeadings, WithStyles
             'Tanggal Berdiri',
             'Produk Unggulan',
             'Unggulan',
-            'Terverifikasi'
+            'Terverifikasi',
         ];
     }
 
@@ -56,7 +56,7 @@ class UmkmTemplateExport implements FromArray, WithHeadings, WithStyles
                 '20/05/2020',
                 'Nasi Rames, Ayam Bakar',
                 'Ya',
-                'Ya'
+                'Ya',
             ],
             [
                 'Kerajinan Bambu Pak Jajang',
@@ -77,8 +77,8 @@ class UmkmTemplateExport implements FromArray, WithHeadings, WithStyles
                 '10/01/2018',
                 'Tampah, Boboko',
                 'Tidak',
-                'Tidak'
-            ]
+                'Tidak',
+            ],
         ];
     }
 

@@ -2,23 +2,25 @@
 
 namespace App\Exports\Buku;
 
-use Maatwebsite\Excel\Concerns\FromQuery;
-use Maatwebsite\Excel\Concerns\WithMapping;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithEvents;
-use Maatwebsite\Excel\Concerns\WithCustomStartCell;
-use Maatwebsite\Excel\Concerns\WithTitle;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-use Maatwebsite\Excel\Events\AfterSheet;
-use Carbon\Carbon;
 use App\Models\DesaSetting;
-use App\Models\MasterJabatan;
+use App\Models\StrukturDesa;
+use Carbon\Carbon;
+use Maatwebsite\Excel\Concerns\FromQuery;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithEvents;
+use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 
-
-class BukuMutasiPendudukExport implements FromQuery, WithMapping, WithHeadings, WithEvents, WithCustomStartCell, WithTitle, ShouldAutoSize
+class BukuMutasiPendudukExport implements FromQuery, ShouldAutoSize, WithCustomStartCell, WithEvents, WithHeadings, WithMapping, WithTitle
 {
     protected $query;
+
     protected $rowNumber = 0;
+
     protected $startRow = 12; // Data starts at row 12
 
     public function __construct($query)
@@ -36,15 +38,15 @@ class BukuMutasiPendudukExport implements FromQuery, WithMapping, WithHeadings, 
         $this->rowNumber++;
 
         $penduduk = $mutasi->penduduk;
-        
-        $ttl = $penduduk ? ($penduduk->tempat_lahir . ', ' . ($penduduk->tanggal_lahir ? Carbon::parse($penduduk->tanggal_lahir)->translatedFormat('d M Y') : '')) : '-';
+
+        $ttl = $penduduk ? ($penduduk->tempat_lahir.', '.($penduduk->tanggal_lahir ? Carbon::parse($penduduk->tanggal_lahir)->translatedFormat('d M Y') : '')) : '-';
 
         $datangDari = '-';
         $tglDatang = '-';
         $pindahKe = '-';
         $tglPindah = '-';
         $meninggal = '-';
-        
+
         $tglMutasi = $mutasi->tanggal_mutasi ? Carbon::parse($mutasi->tanggal_mutasi)->translatedFormat('d M Y') : '-';
 
         if ($mutasi->jenis_mutasi === 'pindah_masuk' || $mutasi->jenis_mutasi === 'kelahiran') {
@@ -55,7 +57,7 @@ class BukuMutasiPendudukExport implements FromQuery, WithMapping, WithHeadings, 
             $tglPindah = $tglMutasi;
         } elseif ($mutasi->jenis_mutasi === 'kematian') {
             $lokasi = $mutasi->asal_tujuan ?? 'Tidak diketahui';
-            $meninggal = $tglMutasi . ' di ' . $lokasi;
+            $meninggal = $tglMutasi.' di '.$lokasi;
         }
 
         return [
@@ -78,7 +80,7 @@ class BukuMutasiPendudukExport implements FromQuery, WithMapping, WithHeadings, 
         return [
             ['NO', 'NAMA LENGKAP', "TEMPAT DAN\nTGL LAHIR", "JENIS\nKELAMIN", "KEWARGA-\nNEGARAAN", 'DATANG DARI', '', 'PINDAH KE', '', "MENINGGAL\n(TEMPAT & TGL)", 'KETERANGAN'],
             ['', '', '', '', '', 'ASAL USUL', 'TANGGAL', 'TUJUAN', 'TANGGAL', '', ''],
-            ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11']
+            ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'],
         ];
     }
 
@@ -95,21 +97,21 @@ class BukuMutasiPendudukExport implements FromQuery, WithMapping, WithHeadings, 
     public function registerEvents(): array
     {
         return [
-            AfterSheet::class => function(AfterSheet $event) {
+            AfterSheet::class => function (AfterSheet $event) {
                 $sheet = $event->sheet->getDelegate();
-                $namaDesa = strtoupper(\App\Models\DesaSetting::getValue('nama_desa', 'CIBATU'));
-                $kecamatan = strtoupper(\App\Models\DesaSetting::getValue('kecamatan', 'CIBATU'));
-                $kabupaten = strtoupper(\App\Models\DesaSetting::getValue('kabupaten', 'PURWAKARTA'));
-                $namaDesaCamel = \App\Models\DesaSetting::getValue('nama_desa', 'Cibatu');
+                $namaDesa = strtoupper(DesaSetting::getValue('nama_desa', 'CIBATU'));
+                $kecamatan = strtoupper(DesaSetting::getValue('kecamatan', 'CIBATU'));
+                $kabupaten = strtoupper(DesaSetting::getValue('kabupaten', 'PURWAKARTA'));
+                $namaDesaCamel = DesaSetting::getValue('nama_desa', 'Cibatu');
 
                 // Header / Kop
                 $sheet->mergeCells('A1:K1');
-                $sheet->setCellValue('A1', "BUKU MUTASI PENDUDUK DESA");
+                $sheet->setCellValue('A1', 'BUKU MUTASI PENDUDUK DESA');
                 $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
                 $sheet->getStyle('A1')->getAlignment()->setHorizontal('center');
 
                 $sheet->mergeCells('A2:K2');
-                $sheet->setCellValue('A2', "(Lampiran XII — Permendagri No. 47 Tahun 2016)");
+                $sheet->setCellValue('A2', '(Lampiran XII — Permendagri No. 47 Tahun 2016)');
                 $sheet->getStyle('A2')->getFont()->setSize(11);
                 $sheet->getStyle('A2')->getAlignment()->setHorizontal('center');
 
@@ -127,7 +129,7 @@ class BukuMutasiPendudukExport implements FromQuery, WithMapping, WithHeadings, 
                 // Styling headings
                 $sheet->getStyle('A9:K11')->getFont()->setBold(true);
                 $sheet->getStyle('A9:K11')->getAlignment()->setHorizontal('center')->setVertical('center')->setWrapText(true);
-                
+
                 // Set AutoSize false because ShouldAutoSize doesn't play well with merged kop
                 // We'll set manual width
                 $sheet->getColumnDimension('A')->setWidth(5);
@@ -143,47 +145,47 @@ class BukuMutasiPendudukExport implements FromQuery, WithMapping, WithHeadings, 
                 $sheet->getColumnDimension('K')->setWidth(20);
 
                 $lastRow = $this->rowNumber + 11;
-                
+
                 // Borders for data
                 $styleArray = [
                     'borders' => [
                         'allBorders' => [
-                            'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                            'borderStyle' => Border::BORDER_THIN,
                         ],
                     ],
                 ];
-                $sheet->getStyle('A9:K' . $lastRow)->applyFromArray($styleArray);
-                $sheet->getStyle('A12:A' . $lastRow)->getAlignment()->setHorizontal('center');
-                $sheet->getStyle('D12:D' . $lastRow)->getAlignment()->setHorizontal('center');
-                $sheet->getStyle('E12:G' . $lastRow)->getAlignment()->setHorizontal('center');
-                $sheet->getStyle('I12:I' . $lastRow)->getAlignment()->setHorizontal('center');
+                $sheet->getStyle('A9:K'.$lastRow)->applyFromArray($styleArray);
+                $sheet->getStyle('A12:A'.$lastRow)->getAlignment()->setHorizontal('center');
+                $sheet->getStyle('D12:D'.$lastRow)->getAlignment()->setHorizontal('center');
+                $sheet->getStyle('E12:G'.$lastRow)->getAlignment()->setHorizontal('center');
+                $sheet->getStyle('I12:I'.$lastRow)->getAlignment()->setHorizontal('center');
 
                 // Menyiapkan Tanda Tangan
                 $ttdRow = $lastRow + 3;
 
-                $kades = \App\Models\StrukturDesa::where('kategori', 'kepala_desa')->where('status_aktif', true)->first();
-                $sekdes = \App\Models\StrukturDesa::where('kategori', 'sekretaris')->where('status_aktif', true)->first();
+                $kades = StrukturDesa::where('kategori', 'kepala_desa')->where('status_aktif', true)->first();
+                $sekdes = StrukturDesa::where('kategori', 'sekretaris')->where('status_aktif', true)->first();
 
                 $namaKades = $kades ? $kades->nama : '..........................';
                 $namaSekdes = $sekdes ? $sekdes->nama : '..........................';
 
                 // Kolom TTD Sekdes (Kiri)
-                $sheet->setCellValue("B{$ttdRow}", "MENGETAHUI,");
-                $sheet->setCellValue("B" . ($ttdRow + 1), "SEKRETARIS DESA");
-                $sheet->getStyle("B{$ttdRow}:B" . ($ttdRow + 1))->getAlignment()->setHorizontal('center');
-                
-                $sheet->setCellValue("B" . ($ttdRow + 5), $namaSekdes);
-                $sheet->getStyle("B" . ($ttdRow + 5))->getFont()->setBold(true)->setUnderline(true);
-                $sheet->getStyle("B" . ($ttdRow + 5))->getAlignment()->setHorizontal('center');
+                $sheet->setCellValue("B{$ttdRow}", 'MENGETAHUI,');
+                $sheet->setCellValue('B'.($ttdRow + 1), 'SEKRETARIS DESA');
+                $sheet->getStyle("B{$ttdRow}:B".($ttdRow + 1))->getAlignment()->setHorizontal('center');
+
+                $sheet->setCellValue('B'.($ttdRow + 5), $namaSekdes);
+                $sheet->getStyle('B'.($ttdRow + 5))->getFont()->setBold(true)->setUnderline(true);
+                $sheet->getStyle('B'.($ttdRow + 5))->getAlignment()->setHorizontal('center');
 
                 // Kolom TTD Kades (Kanan)
-                $sheet->setCellValue("J{$ttdRow}", "Cibatu, " . date('d F Y'));
-                $sheet->setCellValue("J" . ($ttdRow + 1), "KEPALA DESA {$namaDesa}");
-                $sheet->getStyle("J{$ttdRow}:J" . ($ttdRow + 1))->getAlignment()->setHorizontal('center');
+                $sheet->setCellValue("J{$ttdRow}", 'Cibatu, '.date('d F Y'));
+                $sheet->setCellValue('J'.($ttdRow + 1), "KEPALA DESA {$namaDesa}");
+                $sheet->getStyle("J{$ttdRow}:J".($ttdRow + 1))->getAlignment()->setHorizontal('center');
 
-                $sheet->setCellValue("J" . ($ttdRow + 5), $namaKades);
-                $sheet->getStyle("J" . ($ttdRow + 5))->getFont()->setBold(true)->setUnderline(true);
-                $sheet->getStyle("J" . ($ttdRow + 5))->getAlignment()->setHorizontal('center');
+                $sheet->setCellValue('J'.($ttdRow + 5), $namaKades);
+                $sheet->getStyle('J'.($ttdRow + 5))->getFont()->setBold(true)->setUnderline(true);
+                $sheet->getStyle('J'.($ttdRow + 5))->getAlignment()->setHorizontal('center');
             },
         ];
     }

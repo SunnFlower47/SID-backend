@@ -12,11 +12,11 @@ class AsetBarangSeeder extends Seeder
         // Ambil ID kategori dari database
         $kategoris = DB::table('aset_kategoris')->pluck('id', 'kode');
 
-        $tanah          = $kategoris['2'] ?? null;
+        $tanah = $kategoris['2'] ?? null;
         $peralatanMesin = $kategoris['3'] ?? null;
-        $gedung         = $kategoris['4'] ?? null;
-        $jalan          = $kategoris['5'] ?? null;
-        $asetLainnya    = $kategoris['6'] ?? null;
+        $gedung = $kategoris['4'] ?? null;
+        $jalan = $kategoris['5'] ?? null;
+        $asetLainnya = $kategoris['6'] ?? null;
 
         $barangs = [];
 
@@ -133,6 +133,6 @@ class AsetBarangSeeder extends Seeder
             );
         }
 
-        $this->command->info('✅ AsetBarangSeeder: ' . count($barangs) . ' jenis barang berhasil diisi.');
+        $this->command->info('✅ AsetBarangSeeder: '.count($barangs).' jenis barang berhasil diisi.');
     }
 }

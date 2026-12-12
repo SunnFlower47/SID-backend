@@ -2,9 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\SuratType;
-use Spatie\Activitylog\Facades\LogBatch;
+use Illuminate\Database\Seeder;
 
 class SuratTypeSeeder extends Seeder
 {
@@ -28,7 +27,7 @@ class SuratTypeSeeder extends Seeder
                     ['name' => 'nama_usaha', 'label' => 'Nama Usaha', 'type' => 'text'],
                     ['name' => 'alamat_usaha', 'label' => 'Alamat Usaha', 'type' => 'textarea'],
                     ['name' => 'jenis_usaha', 'label' => 'Jenis Usaha', 'type' => 'text'],
-                ]
+                ],
             ],
             [
                 'id' => 'keterangan-domisili',
@@ -41,7 +40,7 @@ class SuratTypeSeeder extends Seeder
                 'has_template' => true,
                 'is_active' => true,
                 'persyaratan' => "1. Fotokopi KTP\n2. Fotokopi KK\n3. Surat Pengantar RT/RW",
-                'form_json' => []
+                'form_json' => [],
             ],
             [
                 'id' => 'pengantar',
@@ -54,7 +53,7 @@ class SuratTypeSeeder extends Seeder
                 'has_template' => true,
                 'is_active' => true,
                 'persyaratan' => "1. Fotokopi KTP\n2. Fotokopi KK\n3. Surat Pengantar RT/RW",
-                'form_json' => []
+                'form_json' => [],
             ],
             [
                 'id' => 'pindah',
@@ -73,7 +72,7 @@ class SuratTypeSeeder extends Seeder
                     ['name' => 'kelurahan_tujuan', 'label' => 'Kelurahan Tujuan', 'type' => 'text'],
                     ['name' => 'kecamatan_tujuan', 'label' => 'Kecamatan Tujuan', 'type' => 'text'],
                     ['name' => 'kabupaten_tujuan', 'label' => 'Kabupaten Tujuan', 'type' => 'text'],
-                ]
+                ],
             ],
             [
                 'id' => 'kematian',
@@ -90,7 +89,7 @@ class SuratTypeSeeder extends Seeder
                     ['name' => 'tanggal_meninggal', 'label' => 'Tanggal Meninggal', 'type' => 'date'],
                     ['name' => 'penyebab_kematian', 'label' => 'Penyebab Kematian', 'type' => 'text'],
                     ['name' => 'tempat_meninggal', 'label' => 'Tempat Meninggal', 'type' => 'text'],
-                ]
+                ],
             ],
             [
                 'id' => 'kelahiran',
@@ -110,7 +109,7 @@ class SuratTypeSeeder extends Seeder
                     ['name' => 'jenis_kelamin_bayi', 'label' => 'Jenis Kelamin Bayi', 'type' => 'select', 'options' => ['LAKI-LAKI', 'PEREMPUAN']],
                     ['name' => 'nama_ayah', 'label' => 'Nama Ayah', 'type' => 'text'],
                     ['name' => 'nama_ibu', 'label' => 'Nama Ibu', 'type' => 'text'],
-                ]
+                ],
             ],
             [
                 'id' => 'sktm_dewasa',
@@ -128,7 +127,7 @@ class SuratTypeSeeder extends Seeder
                     ['name' => 'penghasilan', 'label' => 'Penghasilan', 'type' => 'number'],
                     ['name' => 'jumlah_tanggungan', 'label' => 'Jumlah Tanggungan', 'type' => 'number'],
                     ['name' => 'alasan_tidak_mampu', 'label' => 'Alasan Tidak Mampu', 'type' => 'textarea'],
-                ]
+                ],
             ],
             [
                 'id' => 'sktm_anak',
@@ -147,7 +146,7 @@ class SuratTypeSeeder extends Seeder
                     ['name' => 'pekerjaan_ortu', 'label' => 'Pekerjaan Orang Tua', 'type' => 'text'],
                     ['name' => 'penghasilan_ortu', 'label' => 'Penghasilan Orang Tua', 'type' => 'number'],
                     ['name' => 'jumlah_tanggungan', 'label' => 'Jumlah Tanggungan', 'type' => 'number'],
-                ]
+                ],
             ],
             [
                 'id' => 'berita-acara-penghapusan-aset',
@@ -160,7 +159,7 @@ class SuratTypeSeeder extends Seeder
                 'has_template' => true,
                 'is_active' => true,
                 'persyaratan' => "1. Data Aset yang diusulkan dihapus\n2. Alasan Penghapusan (Rusak/Hilang/Dicuri/Dihibahkan)\n3. Dokumen pendukung atau bukti fisik",
-                'form_json' => []
+                'form_json' => [],
             ],
             [
                 'id' => 'sk-penghapusan-aset',
@@ -173,8 +172,8 @@ class SuratTypeSeeder extends Seeder
                 'has_template' => true,
                 'is_active' => true,
                 'persyaratan' => "1. Berita Acara Penghapusan Aset\n2. Dokumen Aset",
-                'form_json' => []
-            ]
+                'form_json' => [],
+            ],
         ];
 
         foreach ($types as $type) {

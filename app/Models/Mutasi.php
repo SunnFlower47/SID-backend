@@ -2,16 +2,16 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class Mutasi extends Model
 {
-    use SoftDeletes, LogsActivity, HasFactory;
+    use HasFactory, LogsActivity, SoftDeletes;
 
     protected $appends = [
         'data_kematian',
@@ -123,15 +123,15 @@ class Mutasi extends Model
      */
     public function getJenisMutasiLabelAttribute(): string
     {
-        return match($this->jenis_mutasi) {
-            'kelahiran'     => 'Kelahiran',
-            'kematian'      => 'Kematian',
-            'pindah_masuk'  => 'Pindah Masuk',
+        return match ($this->jenis_mutasi) {
+            'kelahiran' => 'Kelahiran',
+            'kematian' => 'Kematian',
+            'pindah_masuk' => 'Pindah Masuk',
             'pindah_keluar' => 'Pindah Keluar',
-            'pindah_rt_rw'  => 'Pindah RT/RW',
-            'pisah_kk'      => 'Pisah KK',
-            'pembaruan_kk'  => 'Pembaruan KK',  // FASE 4: resolusi KK bermasalah
-            default         => 'Tidak Diketahui'
+            'pindah_rt_rw' => 'Pindah RT/RW',
+            'pisah_kk' => 'Pisah KK',
+            'pembaruan_kk' => 'Pembaruan KK',  // FASE 4: resolusi KK bermasalah
+            default => 'Tidak Diketahui'
         };
     }
 
@@ -154,7 +154,7 @@ class Mutasi extends Model
         }
 
         if ($this->jenis_mutasi === 'pisah_kk') {
-            return !in_array($this->kategori_mutasi, ['dalam_desa']);
+            return ! in_array($this->kategori_mutasi, ['dalam_desa']);
         }
 
         return false;
@@ -190,7 +190,10 @@ class Mutasi extends Model
      */
     public function getDataKematianAttribute(): ?array
     {
-        if (!is_array($this->detail_tambahan)) return null;
+        if (! is_array($this->detail_tambahan)) {
+            return null;
+        }
+
         return $this->detail_tambahan['kematian'] ?? null;
     }
 
@@ -199,7 +202,10 @@ class Mutasi extends Model
      */
     public function getDataPemakamanAttribute(): ?array
     {
-        if (!is_array($this->detail_tambahan)) return null;
+        if (! is_array($this->detail_tambahan)) {
+            return null;
+        }
+
         return $this->detail_tambahan['pemakaman'] ?? null;
     }
 
@@ -208,7 +214,10 @@ class Mutasi extends Model
      */
     public function getDataPelaporAttribute(): ?array
     {
-        if (!is_array($this->detail_tambahan)) return null;
+        if (! is_array($this->detail_tambahan)) {
+            return null;
+        }
+
         return [
             'nama' => $this->detail_tambahan['pelapor_nama'] ?? null,
             'umur' => $this->detail_tambahan['pelapor_umur'] ?? null,
@@ -223,7 +232,10 @@ class Mutasi extends Model
      */
     public function getDataSnapshotAttribute(): ?array
     {
-        if (!is_array($this->detail_tambahan)) return null;
+        if (! is_array($this->detail_tambahan)) {
+            return null;
+        }
+
         // Untuk pisah KK, snapshot ada di root detail_tambahan
         // Untuk pindah RT/RW, snapshot ada di key 'snapshot_asal'
         return $this->detail_tambahan['snapshot_asal'] ?? $this->detail_tambahan;

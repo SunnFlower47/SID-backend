@@ -2,31 +2,39 @@
 
 namespace App\Imports;
 
+use App\Models\PajakPbbObjek;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
-use App\Models\PajakPbbObjek;
 
 class PreviewPajakPbbImport implements ToCollection, WithChunkReading
 {
     public $validRows = [];
+
     public $invalidRows = [];
+
     public $columnErrorCounts = [
         'nop' => 0,
         'nama' => 0,
     ];
+
     public $seenNop = [];
 
     public $totalDataRows = 0;
+
     public $validCount = 0;
+
     public $invalidCount = 0;
 
     private $headers = [];
+
     private $headerIndexes = [];
+
     private $isHeaderParsed = false;
+
     private $rowCounter = 1;
-    
+
     private $fullReport;
 
     public function __construct(bool $fullReport = false)
@@ -39,22 +47,26 @@ class PreviewPajakPbbImport implements ToCollection, WithChunkReading
         foreach ($rows as $row) {
             $this->rowCounter++;
 
-            if (!$this->isHeaderParsed) {
+            if (! $this->isHeaderParsed) {
                 $rawHeader = $row->toArray();
                 $this->headers = array_map(function ($h) {
                     $text = trim((string) $h);
                     $text = Str::lower($text);
                     $text = preg_replace('/[^a-z0-9\s]/', ' ', $text);
                     $text = preg_replace('/\s+/', ' ', $text);
+
                     return trim($text);
                 }, $rawHeader);
 
                 $findHeaderIndex = function (array $headers, array $candidates) {
                     foreach ($headers as $idx => $h) {
                         foreach ($candidates as $candidate) {
-                            if ($h === $candidate || str_contains($h, $candidate)) return $idx;
+                            if ($h === $candidate || str_contains($h, $candidate)) {
+                                return $idx;
+                            }
                         }
                     }
+
                     return false;
                 };
 
@@ -68,6 +80,7 @@ class PreviewPajakPbbImport implements ToCollection, WithChunkReading
                 }
 
                 $this->isHeaderParsed = true;
+
                 continue;
             }
 
@@ -79,8 +92,12 @@ class PreviewPajakPbbImport implements ToCollection, WithChunkReading
             $nama = ($namaIdx !== false && isset($row[$namaIdx])) ? trim((string) $row[$namaIdx]) : '';
 
             // Skip dummy instruction row
-            if (str_contains(strtolower($nopRaw), 'hapus')) continue;
-            if ($nop === '' && $nama === '') continue;
+            if (str_contains(strtolower($nopRaw), 'hapus')) {
+                continue;
+            }
+            if ($nop === '' && $nama === '') {
+                continue;
+            }
 
             $this->totalDataRows++;
             $errors = [];
@@ -89,7 +106,7 @@ class PreviewPajakPbbImport implements ToCollection, WithChunkReading
                 $errors['nop'][] = 'NOP wajib diisi';
                 $this->columnErrorCounts['nop']++;
             } elseif (strlen($nop) !== 18) {
-                $errors['nop'][] = 'NOP harus 18 digit (terdeteksi ' . strlen($nop) . ' digit)';
+                $errors['nop'][] = 'NOP harus 18 digit (terdeteksi '.strlen($nop).' digit)';
                 $this->columnErrorCounts['nop']++;
             } elseif (isset($this->seenNop[$nop])) {
                 $errors['nop'][] = 'NOP duplikat di file Excel ini';
@@ -100,12 +117,12 @@ class PreviewPajakPbbImport implements ToCollection, WithChunkReading
                 $errors['nama_info'] = 'Nama kosong, akan diisi "Anonim"';
             }
 
-            if ($nop !== '' && strlen($nop) === 18 && !isset($this->seenNop[$nop])) {
+            if ($nop !== '' && strlen($nop) === 18 && ! isset($this->seenNop[$nop])) {
                 $existing = PajakPbbObjek::where('nop', $nop)->first();
                 if ($existing) {
                     $errors['nop_info'] = "Update (Nama Lama: {$existing->nama_wp})";
                 } else {
-                    $errors['nop_info'] = "NOP Baru (Insert)";
+                    $errors['nop_info'] = 'NOP Baru (Insert)';
                 }
             }
 
@@ -124,8 +141,12 @@ class PreviewPajakPbbImport implements ToCollection, WithChunkReading
             if (empty($fatalErrors)) {
                 $this->validCount++;
                 if (count($this->validRows) < 50) {
-                    if (!empty($errors['nop_info'])) $preview['info'] = $errors['nop_info'];
-                    if (!empty($errors['nama_info'])) $preview['info'] = ($preview['info'] ?? '') . ' | ' . $errors['nama_info'];
+                    if (! empty($errors['nop_info'])) {
+                        $preview['info'] = $errors['nop_info'];
+                    }
+                    if (! empty($errors['nama_info'])) {
+                        $preview['info'] = ($preview['info'] ?? '').' | '.$errors['nama_info'];
+                    }
                     $this->validRows[] = $preview;
                 }
             } else {
@@ -137,7 +158,9 @@ class PreviewPajakPbbImport implements ToCollection, WithChunkReading
                 }
             }
 
-            if ($nop !== '') $this->seenNop[$nop] = true;
+            if ($nop !== '') {
+                $this->seenNop[$nop] = true;
+            }
         }
     }
 
@@ -162,7 +185,7 @@ class PreviewPajakPbbImport implements ToCollection, WithChunkReading
                 'invalid_shown' => count($this->invalidRows),
                 'valid_total' => $this->validCount,
                 'invalid_total' => $this->invalidCount,
-            ]
+            ],
         ];
     }
 }

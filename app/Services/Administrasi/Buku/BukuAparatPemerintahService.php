@@ -3,6 +3,7 @@
 namespace App\Services\Administrasi\Buku;
 
 use App\Contracts\BukuAdministrasiInterface;
+use App\Models\StrukturDesa;
 use Illuminate\Support\Carbon;
 
 class BukuAparatPemerintahService implements BukuAdministrasiInterface
@@ -12,21 +13,21 @@ class BukuAparatPemerintahService implements BukuAdministrasiInterface
      */
     public function getData(array $filters, bool $isExport)
     {
-        $query = \App\Models\StrukturDesa::query()
+        $query = StrukturDesa::query()
             ->orderBy('urutan', 'asc')
             ->orderBy('tanggal_pengangkatan', 'desc');
 
-        if (!empty($filters['start_date']) && !empty($filters['end_date'])) {
+        if (! empty($filters['start_date']) && ! empty($filters['end_date'])) {
             $startDate = Carbon::parse($filters['start_date'])->startOfDay();
             $endDate = Carbon::parse($filters['end_date'])->endOfDay();
             $query->whereBetween('tanggal_pengangkatan', [$startDate, $endDate]);
         }
 
-        if (!empty($filters['search'])) {
-            $query->where(function($q) use ($filters) {
+        if (! empty($filters['search'])) {
+            $query->where(function ($q) use ($filters) {
                 $q->where('nama', 'like', "%{$filters['search']}%")
-                  ->orWhere('jabatan', 'like', "%{$filters['search']}%")
-                  ->orWhere('nik', 'like', "%{$filters['search']}%");
+                    ->orWhere('jabatan', 'like', "%{$filters['search']}%")
+                    ->orWhere('nik', 'like', "%{$filters['search']}%");
             });
         }
 
@@ -35,7 +36,6 @@ class BukuAparatPemerintahService implements BukuAdministrasiInterface
 
     public function getQuery(array $filters)
     {
-        throw new \Exception("Method getQuery() not implemented for BukuAparatPemerintahService.");
+        throw new \Exception('Method getQuery() not implemented for BukuAparatPemerintahService.');
     }
-
 }

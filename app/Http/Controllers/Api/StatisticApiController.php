@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Models\Berita;
+use App\Models\Mutasi;
 use App\Models\Penduduk;
+use App\Models\Pengaduan;
 use App\Models\SuratPengajuan;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Cache;
 use App\Traits\ApiResponse;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class StatisticApiController extends Controller
 {
@@ -47,14 +49,14 @@ class StatisticApiController extends Controller
             $avgKkPerRw = $totalRw > 0 ? round($totalKK / $totalRw, 1) : 0;
             $avgJiwaPerKk = $totalKK > 0 ? round($totalPenduduk / $totalKK, 1) : 0;
 
-            $totalMutasi = \App\Models\Mutasi::count();
-            $totalBerita = \App\Models\Berita::published()->count();
+            $totalMutasi = Mutasi::count();
+            $totalBerita = Berita::published()->count();
             $totalPengajuan = SuratPengajuan::count();
 
             $pendidikan = DB::table('penduduks as p')
-                ->leftJoin('mutasis as m', function($join) {
+                ->leftJoin('mutasis as m', function ($join) {
                     $join->on('m.penduduk_id', '=', 'p.id')
-                         ->whereIn('m.jenis_mutasi', ['kematian', 'pindah_keluar']);
+                        ->whereIn('m.jenis_mutasi', ['kematian', 'pindah_keluar']);
                 })
                 ->select('p.pendidikan', DB::raw('COUNT(*) as jumlah'))
                 ->whereNull('m.id')
@@ -67,9 +69,9 @@ class StatisticApiController extends Controller
                 ->toArray();
 
             $pekerjaan = DB::table('penduduks as p')
-                ->leftJoin('mutasis as m', function($join) {
+                ->leftJoin('mutasis as m', function ($join) {
                     $join->on('m.penduduk_id', '=', 'p.id')
-                         ->whereIn('m.jenis_mutasi', ['kematian', 'pindah_keluar']);
+                        ->whereIn('m.jenis_mutasi', ['kematian', 'pindah_keluar']);
                 })
                 ->select('p.pekerjaan', DB::raw('COUNT(*) as jumlah'))
                 ->whereNull('m.id')
@@ -82,9 +84,9 @@ class StatisticApiController extends Controller
                 ->toArray();
 
             $ageGroups = DB::table('penduduks as p')
-                ->leftJoin('mutasis as m', function($join) {
+                ->leftJoin('mutasis as m', function ($join) {
                     $join->on('m.penduduk_id', '=', 'p.id')
-                         ->whereIn('m.jenis_mutasi', ['kematian', 'pindah_keluar']);
+                        ->whereIn('m.jenis_mutasi', ['kematian', 'pindah_keluar']);
                 })
                 ->select(
                     DB::raw('CASE
@@ -168,8 +170,8 @@ class StatisticApiController extends Controller
                     'kartu_keluarga' => $totalKK,
                     'mutasi' => $totalMutasi,
                     'berita' => $totalBerita,
-                    'pengajuan_surat' => $totalPengajuan
-                ]
+                    'pengajuan_surat' => $totalPengajuan,
+                ],
             ])->withHeaders([
                 'Cache-Control' => 'public, max-age=120',
                 'X-Content-Type-Options' => 'nosniff',
@@ -192,7 +194,7 @@ class StatisticApiController extends Controller
                 'dewasa' => Penduduk::whereNull('deleted_at')->whereRaw('TIMESTAMPDIFF(YEAR, tanggal_lahir, CURDATE()) BETWEEN 31 AND 50')->count(),
                 'lansia' => Penduduk::whereNull('deleted_at')->whereRaw('TIMESTAMPDIFF(YEAR, tanggal_lahir, CURDATE()) BETWEEN 51 AND 65')->count(),
                 'manula' => Penduduk::whereNull('deleted_at')->whereRaw('TIMESTAMPDIFF(YEAR, tanggal_lahir, CURDATE()) > 65')->count(),
-            ]
+            ],
         ];
 
         return $this->successResponse($stats);
@@ -212,7 +214,7 @@ class StatisticApiController extends Controller
                 ->whereNull('p.deleted_at')
                 ->groupBy('d.nama')
                 ->get()
-                ->pluck('total', 'dusun')
+                ->pluck('total', 'dusun'),
         ];
 
         return $this->successResponse($stats);
@@ -224,10 +226,10 @@ class StatisticApiController extends Controller
     public function getMutasiStats()
     {
         $stats = [
-            'total' => \App\Models\Mutasi::count(),
-            'masuk' => \App\Models\Mutasi::where('jenis_mutasi', 'masuk')->count(),
-            'keluar' => \App\Models\Mutasi::where('jenis_mutasi', 'keluar')->count(),
-            'this_month' => \App\Models\Mutasi::whereMonth('created_at', now()->month)->count()
+            'total' => Mutasi::count(),
+            'masuk' => Mutasi::where('jenis_mutasi', 'masuk')->count(),
+            'keluar' => Mutasi::where('jenis_mutasi', 'keluar')->count(),
+            'this_month' => Mutasi::whereMonth('created_at', now()->month)->count(),
         ];
 
         return $this->successResponse($stats);
@@ -245,8 +247,8 @@ class StatisticApiController extends Controller
                     'total_kk' => DB::table('penduduks')->whereNull('deleted_at')->distinct('kartu_keluarga_id')->count(),
                     'total_rt' => DB::table('kartu_keluargas')->distinct('rt_id')->count(),
                     'surat_selesai' => SuratPengajuan::whereIn('status', ['completed', 'selesai'])->count(),
-                    'pengaduan_total' => \App\Models\Pengaduan::count(),
-                    'pengaduan_selesai' => \App\Models\Pengaduan::where('status', 'selesai')->count(),
+                    'pengaduan_total' => Pengaduan::count(),
+                    'pengaduan_selesai' => Pengaduan::where('status', 'selesai')->count(),
                 ];
 
                 return $this->successResponse($stats);
@@ -271,7 +273,7 @@ class StatisticApiController extends Controller
 
                 return response()->json([
                     'success' => true,
-                    'data' => $stats
+                    'data' => $stats,
                 ])->withHeaders([
                     'Cache-Control' => 'public, max-age=300',
                     'X-Content-Type-Options' => 'nosniff',

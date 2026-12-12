@@ -30,11 +30,10 @@ class KaderPemberdayaan extends Model
 
     public function getStatusLabelAttribute(): string
     {
-        return match($this->status) {
+        return match ($this->status) {
             'aktif' => 'Aktif',
             'tidak_aktif' => 'Tidak Aktif',
             default => 'Aktif',
         };
     }
 }
-

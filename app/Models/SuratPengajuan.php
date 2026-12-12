@@ -4,18 +4,19 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\Traits\LogsActivity;
+use Illuminate\Support\Facades\Cache;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class SuratPengajuan extends Model
 {
     use HasFactory, LogsActivity;
 
     const STATUS_LIST = [
-        'pending'  => 'Menunggu Persetujuan',
+        'pending' => 'Menunggu Persetujuan',
         'diproses' => 'Diproses',
-        'ditolak'  => 'Ditolak',
-        'selesai'  => 'Selesai',
+        'ditolak' => 'Ditolak',
+        'selesai' => 'Selesai',
     ];
 
     /**
@@ -24,11 +25,11 @@ class SuratPengajuan extends Model
     protected static function booted()
     {
         static::saved(function ($surat) {
-            \Illuminate\Support\Facades\Cache::forget('dashboard_surat_stats');
+            Cache::forget('dashboard_surat_stats');
         });
 
         static::deleted(function ($surat) {
-            \Illuminate\Support\Facades\Cache::forget('dashboard_surat_stats');
+            Cache::forget('dashboard_surat_stats');
         });
     }
 
@@ -67,12 +68,12 @@ class SuratPengajuan extends Model
 
     protected $casts = [
         'tanggal_surat' => 'date',
-        'approved_at'   => 'datetime',
-        'processed_at'  => 'datetime',
-        'completed_at'  => 'datetime',
+        'approved_at' => 'datetime',
+        'processed_at' => 'datetime',
+        'completed_at' => 'datetime',
         'data_tambahan' => 'array',
-        'is_tte'        => 'boolean',
-        'tte_at'        => 'datetime',
+        'is_tte' => 'boolean',
+        'tte_at' => 'datetime',
     ];
 
     /**
@@ -109,7 +110,7 @@ class SuratPengajuan extends Model
             'sktm_anak' => 'Surat Keterangan Tidak Mampu (Anak)',
             'domisili' => 'Surat Keterangan Domisili',
             'berita-acara-penghapusan-aset' => 'Berita Acara Penghapusan Aset',
-            'sk-penghapusan-aset' => 'Surat Keputusan (SK) Penghapusan Aset'
+            'sk-penghapusan-aset' => 'Surat Keputusan (SK) Penghapusan Aset',
         ];
 
         if (isset($types[$this->jenis_surat])) {
@@ -118,7 +119,7 @@ class SuratPengajuan extends Model
 
         // Cek ke database jika tidak ada di mapping (untuk surat lainnya)
         if (is_numeric($this->jenis_surat)) {
-            $masterType = \App\Models\SuratType::find($this->jenis_surat);
+            $masterType = SuratType::find($this->jenis_surat);
             if ($masterType) {
                 return $masterType->nama;
             }
@@ -140,7 +141,7 @@ class SuratPengajuan extends Model
             // legacy fallback
             'approved' => 'green',
             'rejected' => 'red',
-            'completed' => 'blue'
+            'completed' => 'blue',
         ];
 
         return $colors[$this->status] ?? 'gray';
@@ -181,4 +182,3 @@ class SuratPengajuan extends Model
             ->dontSubmitEmptyLogs();
     }
 }
-

@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Storage;
 
 class HistoriPengeluaran extends Model
 {
@@ -29,12 +28,12 @@ class HistoriPengeluaran extends Model
     ];
 
     protected $casts = [
-        'jumlah'              => 'decimal:2',
+        'jumlah' => 'decimal:2',
         'tanggal_pengeluaran' => 'date',
-        'pajak_ppn'           => 'decimal:2',
-        'pajak_pph21'         => 'decimal:2',
-        'pajak_pph22'         => 'decimal:2',
-        'pajak_pph23'         => 'decimal:2',
+        'pajak_ppn' => 'decimal:2',
+        'pajak_pph21' => 'decimal:2',
+        'pajak_pph22' => 'decimal:2',
+        'pajak_pph23' => 'decimal:2',
         'tanggal_setor_pajak' => 'date',
     ];
 
@@ -43,10 +42,10 @@ class HistoriPengeluaran extends Model
      */
     const JENIS_BUKTI = [
         'kwitansi' => 'Kwitansi',
-        'nota'     => 'Nota/Faktur',
-        'spj'      => 'SPJ (Surat Pertanggungjawaban)',
+        'nota' => 'Nota/Faktur',
+        'spj' => 'SPJ (Surat Pertanggungjawaban)',
         'transfer' => 'Bukti Transfer',
-        'lainnya'  => 'Lainnya',
+        'lainnya' => 'Lainnya',
     ];
 
     /**
@@ -90,7 +89,7 @@ class HistoriPengeluaran extends Model
      */
     public function getHasDokumenAttribute(): bool
     {
-        return !empty($this->file_bukti);
+        return ! empty($this->file_bukti);
     }
 
     /**

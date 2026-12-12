@@ -9,18 +9,20 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class AuthenticatedSessionController extends Controller
 {
     /**
      * Display the login view.
      */
-    public function create(Request $request): \Inertia\Response
+    public function create(Request $request): Response
     {
         // Fallback defensive: pastikan csp_nonce selalu tersedia walau middleware tidak terpasang
         $nonce = $request->attributes->get('csp_nonce') ?? base64_encode(random_bytes(16));
 
-        return \Inertia\Inertia::render('Auth/Login', [
+        return Inertia::render('Auth/Login', [
             'csp_nonce' => $nonce,
         ]);
     }
@@ -52,7 +54,7 @@ class AuthenticatedSessionController extends Controller
                 'user_name' => Auth::user() ? Auth::user()->name : 'No user',
                 'user_role' => Auth::user() ? Auth::user()->roles->pluck('name')->toArray() : 'No roles',
                 'ip' => $request->ip(),
-                'user_agent' => $request->userAgent()
+                'user_agent' => $request->userAgent(),
             ]);
 
             // Force logout regardless of user state
@@ -65,10 +67,11 @@ class AuthenticatedSessionController extends Controller
 
             Log::info('Logout successful');
             session()->flash('success', 'Anda telah berhasil logout');
+
             return redirect('/');
 
         } catch (\Exception $e) {
-            Log::error('Logout error: ' . $e->getMessage());
+            Log::error('Logout error: '.$e->getMessage());
 
             // Force logout even if there's an error
             if (Auth::check()) {

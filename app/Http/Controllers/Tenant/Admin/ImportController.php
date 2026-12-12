@@ -2,12 +2,18 @@
 
 namespace App\Http\Controllers\Tenant\Admin;
 
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Services\Kependudukan\ImportService;
+use App\Exports\BantuanSosialTemplateExport;
+use App\Exports\PajakPbbTemplateExport;
 use App\Exports\PendudukTemplateExport;
-use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\UmkmTemplateExport;
+use App\Http\Controllers\Controller;
+use App\Services\Kependudukan\ImportService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Maatwebsite\Excel\Concerns\FromArray;
+use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Facades\Excel;
 
 class ImportController extends Controller
 {
@@ -26,7 +32,8 @@ class ImportController extends Controller
     public function index()
     {
         Gate::authorize('penduduk.view');
-        return \Inertia\Inertia::render('Tenant/Import/Import');
+
+        return Inertia::render('Tenant/Import/Import');
     }
 
     /**
@@ -42,11 +49,12 @@ class ImportController extends Controller
 
         try {
             $this->importService->importBasicExcel($request->file('file'));
+
             return redirect()->route('import.index')
                 ->with('success', 'Data berhasil diimport dari Excel!');
         } catch (\Exception $e) {
             return redirect()->route('import.index')
-                ->with('error', 'Terjadi kesalahan saat mengimport data: ' . $e->getMessage());
+                ->with('error', 'Terjadi kesalahan saat mengimport data: '.$e->getMessage());
         }
     }
 
@@ -56,14 +64,15 @@ class ImportController extends Controller
     public function importBantuanSosial(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls|max:10240'
+            'file' => 'required|file|mimes:xlsx,xls|max:10240',
         ]);
 
         try {
             $this->importService->importBantuanSosial($request->file('file'));
+
             return redirect()->back()->with('success', 'Data bantuan sosial berhasil diimport!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Error importing data: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error importing data: '.$e->getMessage());
         }
     }
 
@@ -73,14 +82,15 @@ class ImportController extends Controller
     public function importUmkm(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls|max:10240'
+            'file' => 'required|file|mimes:xlsx,xls|max:10240',
         ]);
 
         try {
             $this->importService->importUmkm($request->file('file'));
+
             return redirect()->back()->with('success', 'Data UMKM berhasil diimport!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Error importing data: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error importing data: '.$e->getMessage());
         }
     }
 
@@ -92,14 +102,15 @@ class ImportController extends Controller
         Gate::authorize('pajak_pbb.sync');
 
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls|max:10240'
+            'file' => 'required|file|mimes:xlsx,xls|max:10240',
         ]);
 
         try {
             $this->importService->importPajakPbb($request->file('file'));
+
             return redirect()->back()->with('success', 'Data Pajak PBB berhasil diimport dan sistem sedang mengunduh tagihan Mapagbumi di latar belakang!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Error importing data: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error importing data: '.$e->getMessage());
         }
     }
 
@@ -109,16 +120,17 @@ class ImportController extends Controller
     public function previewPenduduk(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls|max:10240'
+            'file' => 'required|file|mimes:xlsx,xls|max:10240',
         ]);
 
         try {
             $previewResult = $this->importService->previewPenduduk($request->file('file'));
+
             return response()->json(array_merge(['success' => true], $previewResult));
         } catch (\Throwable $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal membaca file: ' . $e->getMessage()
+                'message' => 'Gagal membaca file: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -126,11 +138,12 @@ class ImportController extends Controller
     public function previewBantuanSosial(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls|max:10240'
+            'file' => 'required|file|mimes:xlsx,xls|max:10240',
         ]);
 
         try {
             $previewResult = $this->importService->previewBantuanSosial($request->file('file'));
+
             return response()->json(array_merge(['success' => true], $previewResult));
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()]);
@@ -140,11 +153,12 @@ class ImportController extends Controller
     public function previewUmkm(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls|max:10240'
+            'file' => 'required|file|mimes:xlsx,xls|max:10240',
         ]);
 
         try {
             $previewResult = $this->importService->previewUmkm($request->file('file'));
+
             return response()->json(array_merge(['success' => true], $previewResult));
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()]);
@@ -157,16 +171,17 @@ class ImportController extends Controller
     public function previewPajakPbb(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls|max:10240'
+            'file' => 'required|file|mimes:xlsx,xls|max:10240',
         ]);
 
         try {
             $previewResult = $this->importService->previewPajakPbb($request->file('file'));
+
             return response()->json(array_merge(['success' => true], $previewResult));
         } catch (\Throwable $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal membaca file: ' . $e->getMessage()
+                'message' => 'Gagal membaca file: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -177,7 +192,7 @@ class ImportController extends Controller
     public function downloadPendudukInvalidReport(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls|max:10240'
+            'file' => 'required|file|mimes:xlsx,xls|max:10240',
         ]);
 
         try {
@@ -187,18 +202,26 @@ class ImportController extends Controller
                 return redirect()->back()->with('success', 'Tidak ada baris invalid.');
             }
 
-            $filename = 'invalid_rows_penduduk_' . now()->format('Ymd_His') . '.xlsx';
-            return Excel::download(new class($invalidRows) implements \Maatwebsite\Excel\Concerns\FromArray, \Maatwebsite\Excel\Concerns\WithHeadings {
+            $filename = 'invalid_rows_penduduk_'.now()->format('Ymd_His').'.xlsx';
+
+            return Excel::download(new class($invalidRows) implements FromArray, WithHeadings
+            {
                 public function __construct(private array $rows) {}
-                public function headings(): array { return ['Baris', 'NIK', 'Nama', 'No. KK', 'Error Details']; }
-                public function array(): array {
+
+                public function headings(): array
+                {
+                    return ['Baris', 'NIK', 'Nama', 'No. KK', 'Error Details'];
+                }
+
+                public function array(): array
+                {
                     return array_map(function ($r) {
-                        return [ $r['baris'], $r['nik'], $r['nama'], $r['nkk'], json_encode($r['errors']) ];
+                        return [$r['baris'], $r['nik'], $r['nama'], $r['nkk'], json_encode($r['errors'])];
                     }, $this->rows);
                 }
             }, $filename);
         } catch (\Throwable $e) {
-            return redirect()->back()->with('error', 'Gagal membuat laporan: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal membuat laporan: '.$e->getMessage());
         }
     }
 
@@ -208,7 +231,7 @@ class ImportController extends Controller
     public function downloadPajakPbbInvalidReport(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls|max:10240'
+            'file' => 'required|file|mimes:xlsx,xls|max:10240',
         ]);
 
         try {
@@ -218,18 +241,26 @@ class ImportController extends Controller
                 return redirect()->back()->with('success', 'Tidak ada baris invalid.');
             }
 
-            $filename = 'invalid_rows_pajak_pbb_' . now()->format('Ymd_His') . '.xlsx';
-            return Excel::download(new class($invalidRows) implements \Maatwebsite\Excel\Concerns\FromArray, \Maatwebsite\Excel\Concerns\WithHeadings {
+            $filename = 'invalid_rows_pajak_pbb_'.now()->format('Ymd_His').'.xlsx';
+
+            return Excel::download(new class($invalidRows) implements FromArray, WithHeadings
+            {
                 public function __construct(private array $rows) {}
-                public function headings(): array { return ['Baris', 'NOP', 'Nama Wajib Pajak', 'Error Details']; }
-                public function array(): array {
+
+                public function headings(): array
+                {
+                    return ['Baris', 'NOP', 'Nama Wajib Pajak', 'Error Details'];
+                }
+
+                public function array(): array
+                {
                     return array_map(function ($r) {
-                        return [ $r['row'], $r['nop'], $r['nama'], json_encode($r['errors']) ];
+                        return [$r['row'], $r['nop'], $r['nama'], json_encode($r['errors'])];
                     }, $this->rows);
                 }
             }, $filename);
         } catch (\Throwable $e) {
-            return redirect()->back()->with('error', 'Gagal membuat laporan: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal membuat laporan: '.$e->getMessage());
         }
     }
 
@@ -239,7 +270,7 @@ class ImportController extends Controller
     public function importPenduduk(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls|max:10240'
+            'file' => 'required|file|mimes:xlsx,xls|max:10240',
         ]);
 
         set_time_limit(0);
@@ -252,9 +283,10 @@ class ImportController extends Controller
             );
 
             $msg = "Import selesai! ✅ Baru: {$summary['imported']} | Diperbarui: {$summary['updated']} | Issues: {$summary['issues']}";
+
             return redirect()->back()->with('success', $msg);
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Error importing data: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error importing data: '.$e->getMessage());
         }
     }
 
@@ -268,19 +300,20 @@ class ImportController extends Controller
         }
 
         if ($type === 'pajak_pbb') {
-            return Excel::download(new \App\Exports\PajakPbbTemplateExport, 'template_pajak_pbb.xlsx');
+            return Excel::download(new PajakPbbTemplateExport, 'template_pajak_pbb.xlsx');
         }
 
         if ($type === 'bantuan_sosial') {
-            return Excel::download(new \App\Exports\BantuanSosialTemplateExport, 'template_bantuan_sosial.xlsx');
+            return Excel::download(new BantuanSosialTemplateExport, 'template_bantuan_sosial.xlsx');
         }
 
         if ($type === 'umkm') {
-            return Excel::download(new \App\Exports\UmkmTemplateExport, 'template_umkm.xlsx');
+            return Excel::download(new UmkmTemplateExport, 'template_umkm.xlsx');
         }
 
         try {
             $templatePath = $this->importService->getTemplatePath($type);
+
             return response()->download($templatePath);
         } catch (\Exception $e) {
             return redirect()->back()->with('error', $e->getMessage());

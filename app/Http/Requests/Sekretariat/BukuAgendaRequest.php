@@ -14,13 +14,13 @@ class BukuAgendaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tanggal'           => ['required', 'date'],
-            'jenis_surat'       => ['required', 'in:Masuk,Keluar'],
-            'nomor_surat'       => ['nullable', 'string', 'max:255'],
-            'tanggal_surat'     => ['required', 'date'],
+            'tanggal' => ['required', 'date'],
+            'jenis_surat' => ['required', 'in:Masuk,Keluar'],
+            'nomor_surat' => ['nullable', 'string', 'max:255'],
+            'tanggal_surat' => ['required', 'date'],
             'pengirim_penerima' => ['required', 'string', 'max:255'],
-            'isi_singkat'       => ['required', 'string'],
-            'keterangan'        => ['nullable', 'string', 'max:255'],
+            'isi_singkat' => ['required', 'string'],
+            'keterangan' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

@@ -2,13 +2,11 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 use App\Traits\HasWilayahLabels;
-use Spatie\Activitylog\Traits\LogsActivity;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class KontakDesa extends Model
 {
@@ -87,7 +85,6 @@ class KontakDesa extends Model
         return $query->with(['rtMaster', 'rwMaster', 'dusunMaster']);
     }
 
-
     /**
      * Get the jenis label
      */
@@ -123,15 +120,21 @@ class KontakDesa extends Model
         return "{$this->alamat}, RT {$this->rt_label}/RW {$this->rw_label}, {$this->dusun_label}";
     }
 
-
     /**
      * Get the primary contact
      */
     public function getKontakUtamaAttribute()
     {
-        if ($this->no_hp) return $this->no_hp;
-        if ($this->no_telepon) return $this->no_telepon;
-        if ($this->whatsapp) return $this->whatsapp;
+        if ($this->no_hp) {
+            return $this->no_hp;
+        }
+        if ($this->no_telepon) {
+            return $this->no_telepon;
+        }
+        if ($this->whatsapp) {
+            return $this->whatsapp;
+        }
+
         return null;
     }
 

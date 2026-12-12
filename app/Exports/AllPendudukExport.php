@@ -5,17 +5,18 @@ namespace App\Exports;
 use App\Models\Penduduk;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use Maatwebsite\Excel\Concerns\WithEvents;
-use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Events\AfterSheet;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class AllPendudukExport implements FromQuery, WithChunkReading, WithHeadings, WithMapping, WithStyles, WithColumnWidths, WithEvents, WithColumnFormatting
+class AllPendudukExport implements FromQuery, WithChunkReading, WithColumnFormatting, WithColumnWidths, WithEvents, WithHeadings, WithMapping, WithStyles
 {
     public function query()
     {
@@ -68,16 +69,16 @@ class AllPendudukExport implements FromQuery, WithChunkReading, WithHeadings, Wi
             'RT',
             'RW',
             'Dusun',
-            'Keterangan'
+            'Keterangan',
         ];
     }
 
     public function map($penduduk): array
     {
         return [
-            $penduduk->nik ? "'" . $penduduk->nik : '',
+            $penduduk->nik ? "'".$penduduk->nik : '',
             strtoupper($penduduk->nama ?: ''),
-            $penduduk->nkk ? "'" . $penduduk->nkk : '',
+            $penduduk->nkk ? "'".$penduduk->nkk : '',
             strtoupper($penduduk->jenis_kelamin_label ?: ''),
             strtoupper($penduduk->tempat_lahir ?: ''),
             $penduduk->tanggal_lahir ? $penduduk->tanggal_lahir->format('d/m/Y') : '',
@@ -112,9 +113,9 @@ class AllPendudukExport implements FromQuery, WithChunkReading, WithHeadings, Wi
             1 => [
                 'font' => ['bold' => true],
                 'fill' => [
-                    'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                    'fillType' => Fill::FILL_SOLID,
                     'startColor' => ['argb' => 'FFF0F0F0'],
-                ]
+                ],
             ],
         ];
     }
@@ -148,7 +149,7 @@ class AllPendudukExport implements FromQuery, WithChunkReading, WithHeadings, Wi
             'X' => 8,  // RT
             'Y' => 8,  // RW
             'Z' => 20, // Dusun
-            'AA'=> 30, // Keterangan
+            'AA' => 30, // Keterangan
         ];
     }
 
@@ -165,7 +166,7 @@ class AllPendudukExport implements FromQuery, WithChunkReading, WithHeadings, Wi
     public function registerEvents(): array
     {
         return [
-            AfterSheet::class => function(AfterSheet $event) {
+            AfterSheet::class => function (AfterSheet $event) {
                 // Freeze pane di baris pertama, sehingga saat scroll bawah header tetap diam
                 $event->sheet->getDelegate()->freezePane('A2');
             },

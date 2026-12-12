@@ -2,18 +2,19 @@
 
 namespace App\Imports;
 
-use App\Models\Umkm;
 use App\Models\Penduduk;
+use App\Models\Umkm;
 use App\Traits\WilayahResolver;
-use Maatwebsite\Excel\Concerns\ToCollection;
-use Maatwebsite\Excel\Concerns\WithHeadingRow;
-use Maatwebsite\Excel\Concerns\WithValidation;
-use Maatwebsite\Excel\Concerns\WithChunkReading;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
+use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithChunkReading;
+use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithValidation;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 
-class UmkmImport implements ToCollection, WithHeadingRow, WithValidation, WithChunkReading
+class UmkmImport implements ToCollection, WithChunkReading, WithHeadingRow, WithValidation
 {
     use WilayahResolver;
 
@@ -24,7 +25,7 @@ class UmkmImport implements ToCollection, WithHeadingRow, WithValidation, WithCh
                 // Cari penduduk berdasarkan NIK
                 $penduduk = Penduduk::where('nik', $row['nik_pemilik'])->first();
 
-                if (!$penduduk) {
+                if (! $penduduk) {
                     continue; // Skip or handle error
                 }
 
@@ -51,17 +52,27 @@ class UmkmImport implements ToCollection, WithHeadingRow, WithValidation, WithCh
                     'omset_bulanan' => $row['omset_bulanan'] ?? 0,
                     'jumlah_karyawan' => $row['jumlah_karyawan'] ?? 0,
                     'status_usaha' => $row['status_usaha'] ?? 'aktif',
-                    'tanggal_berdiri' => (function($val) {
-                        if (empty($val) || $val === '-') return null;
-                        if (is_numeric($val)) return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($val)->format('Y-m-d');
-                        if (strpos($val, '/') !== false) {
-                            try { return Carbon::createFromFormat('d/m/Y', $val)->format('Y-m-d'); } 
-                            catch (\Exception $e) { return null; }
+                    'tanggal_berdiri' => (function ($val) {
+                        if (empty($val) || $val === '-') {
+                            return null;
                         }
-                        try { return Carbon::parse($val)->format('Y-m-d'); } 
-                        catch (\Exception $e) { return null; }
+                        if (is_numeric($val)) {
+                            return Date::excelToDateTimeObject($val)->format('Y-m-d');
+                        }
+                        if (strpos($val, '/') !== false) {
+                            try {
+                                return Carbon::createFromFormat('d/m/Y', $val)->format('Y-m-d');
+                            } catch (\Exception $e) {
+                                return null;
+                            }
+                        }
+                        try {
+                            return Carbon::parse($val)->format('Y-m-d');
+                        } catch (\Exception $e) {
+                            return null;
+                        }
                     })($row['tanggal_berdiri']),
-                    'produk_unggulan' => !empty($row['produk_unggulan']) ? explode(',', $row['produk_unggulan']) : [],
+                    'produk_unggulan' => ! empty($row['produk_unggulan']) ? explode(',', $row['produk_unggulan']) : [],
                     'is_unggulan' => ($row['unggulan'] ?? '') === 'Ya',
                     'is_verified' => ($row['terverifikasi'] ?? '') === 'Ya',
                 ]);
@@ -102,9 +113,9 @@ class UmkmImport implements ToCollection, WithHeadingRow, WithValidation, WithCh
                 $data[$field] = (string) $data[$field];
             }
         }
-        
+
         if (isset($data['tanggal_berdiri']) && is_numeric($data['tanggal_berdiri'])) {
-            $data['tanggal_berdiri'] = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($data['tanggal_berdiri'])->format('Y-m-d');
+            $data['tanggal_berdiri'] = Date::excelToDateTimeObject($data['tanggal_berdiri'])->format('Y-m-d');
         }
 
         return $data;

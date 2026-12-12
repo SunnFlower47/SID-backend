@@ -38,7 +38,7 @@ class AnggotaBpd extends Model
 
     public function getStatusLabelAttribute(): string
     {
-        return match($this->status) {
+        return match ($this->status) {
             'aktif' => 'Aktif',
             'tidak_aktif' => 'Purna Tugas / Tidak Aktif',
             default => 'Aktif',

@@ -11,19 +11,19 @@ return new class extends Migration
         Schema::table('aset_inventaris', function (Blueprint $table) {
             // ── Golongan 4: Gedung & Bangunan ─────────────────────────────────
             $table->string('no_imb', 150)->nullable()->after('no_sertifikat')
-                  ->comment('Nomor Izin Mendirikan Bangunan');
+                ->comment('Nomor Izin Mendirikan Bangunan');
             $table->decimal('luas_bangunan', 12, 2)->nullable()->after('no_imb')
-                  ->comment('Luas bangunan dalam m²');
+                ->comment('Luas bangunan dalam m²');
             $table->unsignedSmallInteger('tahun_dibangun')->nullable()->after('luas_bangunan')
-                  ->comment('Tahun pembangunan / perolehan gedung');
+                ->comment('Tahun pembangunan / perolehan gedung');
 
             // ── Golongan 5: Jalan, Jaringan & Irigasi ─────────────────────────
             $table->decimal('panjang', 12, 2)->nullable()->after('tahun_dibangun')
-                  ->comment('Panjang dalam meter (untuk jalan, saluran, dll)');
+                ->comment('Panjang dalam meter (untuk jalan, saluran, dll)');
             $table->decimal('lebar', 10, 2)->nullable()->after('panjang')
-                  ->comment('Lebar dalam meter');
+                ->comment('Lebar dalam meter');
             $table->decimal('volume', 15, 2)->nullable()->after('lebar')
-                  ->comment('Volume / luas total (m², m³)');
+                ->comment('Volume / luas total (m², m³)');
         });
     }
 

@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\ProyekDesa;
-use App\Models\BantuanSosial;
 use App\Models\Apbdes;
+use App\Models\BantuanSosial;
+use App\Models\PenerimaBantuanSosial;
+use App\Models\ProyekDesa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -30,30 +31,30 @@ class TransparansiController extends Controller
                     'tahun' => $tahun,
                     'total_anggaran' => $totalAnggaran,
                     'realisasi' => $totalRealisasi,
-                    'persentase' => $persentase
+                    'persentase' => $persentase,
                 ],
                 'proyek' => [
                     'total' => ProyekDesa::count(),
                     'selesai' => ProyekDesa::where('status', 'selesai')->count(),
                     'berjalan' => ProyekDesa::where('status', 'berjalan')->count(),
-                    'rencana' => ProyekDesa::where('status', 'rencana')->count()
+                    'rencana' => ProyekDesa::where('status', 'rencana')->count(),
                 ],
                 'bantuan_sosial' => [
                     'total_program' => BantuanSosial::count(),
-                    'total_penerima' => \App\Models\PenerimaBantuanSosial::count(),
-                    'total_dana' => BantuanSosial::sum('total_dana')
-                ]
+                    'total_penerima' => PenerimaBantuanSosial::count(),
+                    'total_dana' => BantuanSosial::sum('total_dana'),
+                ],
             ];
 
             return response()->json([
                 'success' => true,
-                'data' => $data
+                'data' => $data,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil data transparansi',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -79,21 +80,21 @@ class TransparansiController extends Controller
             $persentase = $totalAnggaran > 0 ? round(($totalRealisasi / $totalAnggaran) * 100, 2) : 0;
 
             // Group by nama_rekening for detailed breakdown
-            $pendapatanDetail = $pendapatan->groupBy('nama_rekening')->map(function($items) {
+            $pendapatanDetail = $pendapatan->groupBy('nama_rekening')->map(function ($items) {
                 return [
                     'sumber' => $items->first()->nama_rekening,
                     'jumlah' => $items->sum('anggaran'),
                     'realisasi' => $items->sum('realisasi'),
-                    'persentase' => $items->sum('anggaran') > 0 ? round(($items->sum('realisasi') / $items->sum('anggaran')) * 100, 2) : 0
+                    'persentase' => $items->sum('anggaran') > 0 ? round(($items->sum('realisasi') / $items->sum('anggaran')) * 100, 2) : 0,
                 ];
             })->values();
 
-            $belanjaDetail = $belanja->groupBy('nama_rekening')->map(function($items) {
+            $belanjaDetail = $belanja->groupBy('nama_rekening')->map(function ($items) {
                 return [
                     'bidang' => $items->first()->nama_rekening,
                     'jumlah' => $items->sum('anggaran'),
                     'realisasi' => $items->sum('realisasi'),
-                    'persentase' => $items->sum('anggaran') > 0 ? round(($items->sum('realisasi') / $items->sum('anggaran')) * 100, 2) : 0
+                    'persentase' => $items->sum('anggaran') > 0 ? round(($items->sum('realisasi') / $items->sum('anggaran')) * 100, 2) : 0,
                 ];
             })->values();
 
@@ -107,28 +108,28 @@ class TransparansiController extends Controller
                 'detail' => [
                     'pendapatan' => [
                         'total' => $pendapatan->sum('anggaran'),
-                        'realisasi' => $pendapatan->sum('realisasi')
+                        'realisasi' => $pendapatan->sum('realisasi'),
                     ],
                     'belanja' => [
                         'total' => $belanja->sum('anggaran'),
-                        'realisasi' => $belanja->sum('realisasi')
+                        'realisasi' => $belanja->sum('realisasi'),
                     ],
                     'pembiayaan' => [
                         'total' => $pembiayaan->sum('anggaran'),
-                        'realisasi' => $pembiayaan->sum('realisasi')
-                    ]
-                ]
+                        'realisasi' => $pembiayaan->sum('realisasi'),
+                    ],
+                ],
             ];
 
             return response()->json([
                 'success' => true,
-                'data' => $data
+                'data' => $data,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil data APBDes',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -151,7 +152,7 @@ class TransparansiController extends Controller
 
             $data = $proyek->orderBy('created_at', 'desc')
                 ->get()
-                ->map(function($item) {
+                ->map(function ($item) {
                     return [
                         'id' => $item->id,
                         'nama' => $item->nama_proyek,
@@ -161,19 +162,19 @@ class TransparansiController extends Controller
                         'progress' => $item->progress ?? 0,
                         'status' => $item->status,
                         'tanggal_mulai' => $item->tanggal_mulai,
-                        'tanggal_selesai' => $item->tanggal_selesai
+                        'tanggal_selesai' => $item->tanggal_selesai,
                     ];
                 });
 
             return response()->json([
                 'success' => true,
-                'data' => $data
+                'data' => $data,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil data proyek pembangunan',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -192,17 +193,17 @@ class TransparansiController extends Controller
                 ->get();
 
             // Hitung total penerima dan dana dari tabel penerima
-            $totalPenerima = \App\Models\PenerimaBantuanSosial::count();
-            $totalDana = \App\Models\PenerimaBantuanSosial::sum('nilai_diterima');
+            $totalPenerima = PenerimaBantuanSosial::count();
+            $totalDana = PenerimaBantuanSosial::sum('nilai_diterima');
 
             $data = [
                 'total_program' => $bantuanSosial->count(),
                 'total_penerima' => $totalPenerima,
                 'total_dana' => $totalDana,
-                'program' => $bantuanSosial->map(function($item) {
+                'program' => $bantuanSosial->map(function ($item) {
                     // Hitung penerima dan dana per program
-                    $penerimaCount = \App\Models\PenerimaBantuanSosial::where('bantuan_sosial_id', $item->id)->count();
-                    $totalDanaProgram = \App\Models\PenerimaBantuanSosial::where('bantuan_sosial_id', $item->id)->sum('nilai_diterima');
+                    $penerimaCount = PenerimaBantuanSosial::where('bantuan_sosial_id', $item->id)->count();
+                    $totalDanaProgram = PenerimaBantuanSosial::where('bantuan_sosial_id', $item->id)->sum('nilai_diterima');
 
                     return [
                         'id' => $item->id,
@@ -212,24 +213,24 @@ class TransparansiController extends Controller
                         'jumlah_penerima' => $penerimaCount,
                         'status' => $item->status,
                         'tanggal_mulai' => $item->tanggal_mulai,
-                        'tanggal_selesai' => $item->tanggal_selesai
+                        'tanggal_selesai' => $item->tanggal_selesai,
                     ];
-                })
+                }),
             ];
 
             return response()->json([
                 'success' => true,
-                'data' => $data
+                'data' => $data,
             ]);
         } catch (\Exception $e) {
             // Log error untuk debugging
-            Log::error('Error in bantuanSosialTransparansi: ' . $e->getMessage());
-            Log::error('Stack trace: ' . $e->getTraceAsString());
+            Log::error('Error in bantuanSosialTransparansi: '.$e->getMessage());
+            Log::error('Stack trace: '.$e->getTraceAsString());
 
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil data bantuan sosial transparansi',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }

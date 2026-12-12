@@ -2,21 +2,26 @@
 
 namespace App\Exports\Buku;
 
+use App\Models\DesaSetting;
+use App\Models\StrukturDesa;
+use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
-use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
-use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Events\AfterSheet;
-use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 
-class InventarisKekayaanExport implements FromCollection, WithHeadings, WithMapping, WithEvents, WithTitle, WithCustomStartCell
+class InventarisKekayaanExport implements FromCollection, WithCustomStartCell, WithEvents, WithHeadings, WithMapping, WithTitle
 {
     protected $data;
+
     protected $tahun;
+
     protected $rowNumber = 1;
 
     public function __construct(string $viewName, array $viewData)
@@ -32,7 +37,7 @@ class InventarisKekayaanExport implements FromCollection, WithHeadings, WithMapp
 
     public function title(): string
     {
-        return "Buku Inventaris " . $this->tahun;
+        return 'Buku Inventaris '.$this->tahun;
     }
 
     public function startCell(): string
@@ -54,7 +59,7 @@ class InventarisKekayaanExport implements FromCollection, WithHeadings, WithMapp
                 '', '', '',
                 "KEADAAN BARANG /\nBANGUNAN AKHIR TAHUN",
                 '',
-                'KET.'
+                'KET.',
             ],
             [
                 '', '',
@@ -70,18 +75,18 @@ class InventarisKekayaanExport implements FromCollection, WithHeadings, WithMapp
                 "TGL\nPENGHAPUSAN",
                 'BAIK',
                 'RUSAK',
-                ''
+                '',
             ],
             [
                 '', '', '',
                 "PEMERINTAH\n(PUSAT)",
                 'PROVINSI',
                 "KAB/\nKOTA",
-                '', '', '', '', '', '', '', '', '', ''
+                '', '', '', '', '', '', '', '', '', '',
             ],
             [
-                '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16'
-            ]
+                '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16',
+            ],
         ];
     }
 
@@ -89,7 +94,7 @@ class InventarisKekayaanExport implements FromCollection, WithHeadings, WithMapp
     {
         $namaBarang = $row['nama_barang'];
         if ($row['kode_barang'] !== '-') {
-            $namaBarang .= "\n" . $row['kode_barang'];
+            $namaBarang .= "\n".$row['kode_barang'];
         }
 
         return [
@@ -108,29 +113,28 @@ class InventarisKekayaanExport implements FromCollection, WithHeadings, WithMapp
             $row['tgl_penghapusan'] ?: '-',
             $row['akhir_baik'] > 0 ? $row['akhir_baik'] : '-',
             $row['akhir_rusak'] > 0 ? $row['akhir_rusak'] : '-',
-            $row['keterangan'] ?: '-'
+            $row['keterangan'] ?: '-',
         ];
     }
 
     public function registerEvents(): array
     {
         return [
-            AfterSheet::class => function(AfterSheet $event) {
+            AfterSheet::class => function (AfterSheet $event) {
                 $sheet = $event->sheet->getDelegate();
-                $namaDesa = strtoupper(\App\Models\DesaSetting::getValue('nama_desa', 'CIBATU'));
-                $kecamatan = strtoupper(\App\Models\DesaSetting::getValue('kecamatan', 'CIBATU'));
-                $kabupaten = strtoupper(\App\Models\DesaSetting::getValue('kabupaten', 'PURWAKARTA'));
-                $namaDesaCamel = \App\Models\DesaSetting::getValue('nama_desa', 'Cibatu');
+                $namaDesa = strtoupper(DesaSetting::getValue('nama_desa', 'CIBATU'));
+                $kecamatan = strtoupper(DesaSetting::getValue('kecamatan', 'CIBATU'));
+                $kabupaten = strtoupper(DesaSetting::getValue('kabupaten', 'PURWAKARTA'));
+                $namaDesaCamel = DesaSetting::getValue('nama_desa', 'Cibatu');
 
-                
                 // Menulis Kop Laporan di baris 1 s/d 3
                 $sheet->mergeCells('A1:P1');
                 $sheet->setCellValue('A1', 'BUKU INVENTARIS DAN KEKAYAAN DESA');
                 $sheet->mergeCells('A2:P2');
-                $sheet->setCellValue('A2', 'Tahun Anggaran: ' . $this->tahun);
+                $sheet->setCellValue('A2', 'Tahun Anggaran: '.$this->tahun);
                 $sheet->mergeCells('A3:P3');
                 $sheet->setCellValue('A3', '(Format Permendagri No. 47 Tahun 2016 — Lampiran Buku Administrasi Umum)');
-                
+
                 $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
                 $sheet->getStyle('A2:A3')->getFont()->setBold(true)->setSize(11);
                 $sheet->getStyle('A1:P3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -160,7 +164,7 @@ class InventarisKekayaanExport implements FromCollection, WithHeadings, WithMapp
                 $sheet->getColumnDimension('P')->setWidth(25);
 
                 if ($highestRow >= 5) {
-                    $range = 'A5:' . $highestColumn . $highestRow;
+                    $range = 'A5:'.$highestColumn.$highestRow;
 
                     // Set Border seluruh tabel
                     $sheet->getStyle($range)
@@ -173,7 +177,7 @@ class InventarisKekayaanExport implements FromCollection, WithHeadings, WithMapp
                         ->getAlignment()
                         ->setVertical(Alignment::VERTICAL_CENTER)
                         ->setWrapText(true);
-                        
+
                     // Header Tabel (Baris 5 s/d 8)
                     $sheet->getStyle('A5:P8')->getFont()->setBold(true);
                     $sheet->getStyle('A5:P8')
@@ -186,10 +190,10 @@ class InventarisKekayaanExport implements FromCollection, WithHeadings, WithMapp
 
                     // Center semua text/angka untuk kolom angka/nilai
                     if ($highestRow >= 9) {
-                        $sheet->getStyle('C9:O' . $highestRow)
+                        $sheet->getStyle('C9:O'.$highestRow)
                             ->getAlignment()
                             ->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                        $sheet->getStyle('A9:A' . $highestRow)
+                        $sheet->getStyle('A9:A'.$highestRow)
                             ->getAlignment()
                             ->setHorizontal(Alignment::HORIZONTAL_CENTER);
                     }
@@ -220,33 +224,33 @@ class InventarisKekayaanExport implements FromCollection, WithHeadings, WithMapp
                     // Baris 7 (Bantuan Detail)
                     // D7, E7, F7 tidak dimerge, terisi teks dari index ke-2 `headings()`
                 }
-                
+
                 // Tambahkan TTD di akhir
                 $ttdRow = $highestRow + 3;
-                $sheet->setCellValue('M' . $ttdRow, $namaDesaCamel . ', ' . \Carbon\Carbon::now()->translatedFormat('d F Y'));
-                
-                $sheet->setCellValue('B' . ($ttdRow + 1), 'Mengetahui,');
-                $sheet->setCellValue('B' . ($ttdRow + 2), "KEPALA DESA {$namaDesa}");
-                
-                $sheet->setCellValue('M' . ($ttdRow + 1), 'SEKRETARIS DESA');
-                
+                $sheet->setCellValue('M'.$ttdRow, $namaDesaCamel.', '.Carbon::now()->translatedFormat('d F Y'));
+
+                $sheet->setCellValue('B'.($ttdRow + 1), 'Mengetahui,');
+                $sheet->setCellValue('B'.($ttdRow + 2), "KEPALA DESA {$namaDesa}");
+
+                $sheet->setCellValue('M'.($ttdRow + 1), 'SEKRETARIS DESA');
+
                 // Spasi TTD
-                $kades = \App\Models\StrukturDesa::where('kategori', 'kepala_desa')->where('status_aktif', true)->first();
-                $sekdes = \App\Models\StrukturDesa::where('kategori', 'sekretaris')->where('status_aktif', true)->first();
+                $kades = StrukturDesa::where('kategori', 'kepala_desa')->where('status_aktif', true)->first();
+                $sekdes = StrukturDesa::where('kategori', 'sekretaris')->where('status_aktif', true)->first();
                 $namaKades = $kades ? $kades->nama : '..........................................';
                 $namaSekdes = $sekdes ? $sekdes->nama : '..........................................';
 
                 $ttdRowEnd = $ttdRow + 6;
-                $sheet->setCellValue('B' . $ttdRowEnd, $namaKades);
-                $sheet->setCellValue('M' . $ttdRowEnd, $namaSekdes);
-                
-                $sheet->getStyle('B' . $ttdRowEnd)->getFont()->setBold(true)->setUnderline(true);
-                $sheet->getStyle('M' . $ttdRowEnd)->getFont()->setBold(true)->setUnderline(true);
+                $sheet->setCellValue('B'.$ttdRowEnd, $namaKades);
+                $sheet->setCellValue('M'.$ttdRowEnd, $namaSekdes);
 
-                $sheet->getStyle('B' . $ttdRow . ':B' . $ttdRowEnd)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle('M' . $ttdRow . ':M' . $ttdRowEnd)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle('B' . ($ttdRow + 2))->getFont()->setBold(true);
-                $sheet->getStyle('M' . ($ttdRow + 1))->getFont()->setBold(true);
+                $sheet->getStyle('B'.$ttdRowEnd)->getFont()->setBold(true)->setUnderline(true);
+                $sheet->getStyle('M'.$ttdRowEnd)->getFont()->setBold(true)->setUnderline(true);
+
+                $sheet->getStyle('B'.$ttdRow.':B'.$ttdRowEnd)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle('M'.$ttdRow.':M'.$ttdRowEnd)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle('B'.($ttdRow + 2))->getFont()->setBold(true);
+                $sheet->getStyle('M'.($ttdRow + 1))->getFont()->setBold(true);
             },
         ];
     }

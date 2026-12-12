@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Models\Penduduk;
 use App\Models\KartuKeluarga;
+use App\Models\Penduduk;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class PendudukFactory extends Factory

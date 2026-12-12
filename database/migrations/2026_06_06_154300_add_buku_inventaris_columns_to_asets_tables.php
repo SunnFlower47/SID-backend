@@ -10,7 +10,7 @@ return new class extends Migration
     {
         // nup dan alasan_kurang sudah ada di database, jadi kita hanya perlu menambah kondisi di aset_mutasi
         Schema::table('aset_mutasi', function (Blueprint $table) {
-            if (!Schema::hasColumn('aset_mutasi', 'kondisi')) {
+            if (! Schema::hasColumn('aset_mutasi', 'kondisi')) {
                 $table->string('kondisi', 50)->nullable()->after('keterangan');  // kondisi pada saat transaksi
             }
         });

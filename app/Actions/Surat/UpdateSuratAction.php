@@ -2,7 +2,9 @@
 
 namespace App\Actions\Surat;
 
+use App\Models\DesaSetting;
 use App\Models\SuratPengajuan;
+use App\Models\SuratType;
 use Illuminate\Support\Facades\DB;
 
 class UpdateSuratAction
@@ -22,16 +24,16 @@ class UpdateSuratAction
 
             return [
                 'type' => 'success',
-                'message' => 'Surat pengajuan berhasil diperbarui.'
+                'message' => 'Surat pengajuan berhasil diperbarui.',
             ];
         });
     }
 
     private function generateNomorSurat($suratType)
     {
-        $type = \App\Models\SuratType::find($suratType);
+        $type = SuratType::find($suratType);
         $kodeSurat = $type ? $type->kode : 'SK';
 
-        return \App\Models\DesaSetting::generateNomorSurat($kodeSurat);
+        return DesaSetting::generateNomorSurat($kodeSurat);
     }
 }

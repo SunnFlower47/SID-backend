@@ -3,11 +3,10 @@
 namespace App\Http\Controllers\Tenant\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\ImportConflict;
 use App\Models\Rw;
-use App\Models\Rt;
 use App\Services\Kependudukan\ImportConflictService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
@@ -30,12 +29,12 @@ class ImportConflictController extends Controller
         Gate::authorize('settings.view');
 
         return Inertia::render('Tenant/ImportConflict/Index', [
-            'conflicts' => Inertia::defer(function() use ($request) {
+            'conflicts' => Inertia::defer(function () use ($request) {
                 return $this->importConflictService->getConflicts($request->all());
             }),
             'stats' => $this->importConflictService->getConflictStats(),
             'rws' => Rw::with('rts')->orderBy('kode')->get(),
-            'filters' => $request->only(['status', 'batch_id', 'issue_type'])
+            'filters' => $request->only(['status', 'batch_id', 'issue_type']),
         ]);
     }
 
@@ -95,6 +94,7 @@ class ImportConflictController extends Controller
 
         try {
             $this->importConflictService->resetConflict($conflict);
+
             return back()->with('success', 'Status issue berhasil di-reset menjadi Pending.');
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
@@ -110,9 +110,10 @@ class ImportConflictController extends Controller
 
         try {
             $this->importConflictService->reprocessConflict($conflict);
+
             return back()->with('success', 'Reprocess issue berhasil dijalankan.');
         } catch (\Throwable $e) {
-            return back()->with('error', 'Reprocess gagal: ' . $e->getMessage());
+            return back()->with('error', 'Reprocess gagal: '.$e->getMessage());
         }
     }
 
@@ -125,9 +126,10 @@ class ImportConflictController extends Controller
 
         try {
             $conflict->delete();
+
             return back()->with('success', 'Data konflik berhasil dihapus.');
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal menghapus konflik: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menghapus konflik: '.$e->getMessage());
         }
     }
 
@@ -140,9 +142,10 @@ class ImportConflictController extends Controller
 
         try {
             ImportConflict::truncate();
+
             return back()->with('success', 'Semua data konflik berhasil dibersihkan.');
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal membersihkan konflik: ' . $e->getMessage());
+            return back()->with('error', 'Gagal membersihkan konflik: '.$e->getMessage());
         }
     }
 }

@@ -2,14 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 use App\Traits\HasWilayahLabels;
-use Spatie\Activitylog\Traits\LogsActivity;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class Testimoni extends Model
 {
@@ -68,7 +66,6 @@ class Testimoni extends Model
         return $query->with(['rtMaster', 'rwMaster', 'dusunMaster']);
     }
 
-
     // Scope untuk filter status
     public function scopeApproved($query)
     {
@@ -97,7 +94,6 @@ class Testimoni extends Model
         return "RT {$this->rt_label} / RW {$this->rw_label}";
     }
 
-
     // Accessor untuk nama anonim
     public function getDisplayNameAttribute()
     {
@@ -107,12 +103,15 @@ class Testimoni extends Model
     // Accessor untuk rating stars
     public function getRatingStarsAttribute()
     {
-        if (!$this->rating) return '';
+        if (! $this->rating) {
+            return '';
+        }
 
         $stars = '';
         for ($i = 1; $i <= 5; $i++) {
             $stars .= $i <= $this->rating ? '★' : '☆';
         }
+
         return $stars;
     }
 

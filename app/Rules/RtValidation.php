@@ -13,14 +13,16 @@ class RtValidation implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         // Check if RT is exactly 3 digits
-        if (!preg_match('/^[0-9]{3}$/', $value)) {
+        if (! preg_match('/^[0-9]{3}$/', $value)) {
             $fail('RT harus terdiri dari 3 digit angka (contoh: 001, 002, 003).');
+
             return;
         }
 
         // Check if RT is not 000
         if ($value === '000') {
             $fail('RT tidak boleh 000.');
+
             return;
         }
 
@@ -28,6 +30,7 @@ class RtValidation implements ValidationRule
         $rtNumber = (int) $value;
         if ($rtNumber < 1 || $rtNumber > 999) {
             $fail('RT harus antara 001-999.');
+
             return;
         }
     }

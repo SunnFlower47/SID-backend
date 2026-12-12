@@ -25,11 +25,11 @@ class AsetMutasi extends Model
     ];
 
     protected $casts = [
-        'tanggal'   => 'date',
+        'tanggal' => 'date',
         'kwantitas' => 'float',
-        'nilai'     => 'float',
-        'tahun'     => 'integer',
-        'semester'  => 'integer',
+        'nilai' => 'float',
+        'tahun' => 'integer',
+        'semester' => 'integer',
     ];
 
     // ── Relasi ───────────────────────────────────────────────────────────────

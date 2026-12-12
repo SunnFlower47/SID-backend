@@ -12,8 +12,8 @@ class DusunFactory extends Factory
     public function definition()
     {
         return [
-            'nama' => 'Dusun ' . $this->faker->unique()->cityPrefix(),
-            'kode' => 'DSN-' . $this->faker->unique()->numberBetween(1, 99),
+            'nama' => 'Dusun '.$this->faker->unique()->cityPrefix(),
+            'kode' => 'DSN-'.$this->faker->unique()->numberBetween(1, 99),
         ];
     }
 }

@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Tenant\Konten;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\StrukturDesa;
-use App\Models\MasterJabatan;
-use Inertia\Inertia;
 use App\Http\Requests\Konten\StoreStrukturDesaRequest;
 use App\Http\Requests\Konten\UpdateStrukturDesaRequest;
+use App\Models\MasterJabatan;
+use App\Models\Rw;
+use App\Models\StrukturDesa;
 use App\Services\System\FileUploadService;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class StrukturDesaController extends Controller
 {
@@ -28,15 +29,14 @@ class StrukturDesaController extends Controller
     {
         return Inertia::render('Tenant/StrukturDesa/Index', [
             'filters' => $request->all(['search', 'kategori']),
-            'struktur' => Inertia::defer(fn() => 
-                StrukturDesa::query()
-                    ->when($request->search, fn($q) => $q->where('nama', 'like', "%{$request->search}%"))
-                    ->when($request->kategori, fn($q) => $q->where('kategori', $request->kategori))
-                    ->byHierarchy()
-                    ->paginate(20)
-                    ->withQueryString()
+            'struktur' => Inertia::defer(fn () => StrukturDesa::query()
+                ->when($request->search, fn ($q) => $q->where('nama', 'like', "%{$request->search}%"))
+                ->when($request->kategori, fn ($q) => $q->where('kategori', $request->kategori))
+                ->byHierarchy()
+                ->paginate(20)
+                ->withQueryString()
             ),
-            'stats' => Inertia::defer(fn() => [
+            'stats' => Inertia::defer(fn () => [
                 'total' => StrukturDesa::count(),
                 'aktif' => StrukturDesa::where('status_aktif', true)->count(),
                 'kepala_desa' => StrukturDesa::where('kategori', 'kepala_desa')->count(),
@@ -45,10 +45,10 @@ class StrukturDesaController extends Controller
                 'ketua_rw' => StrukturDesa::where('kategori', 'ketua_rw')->count(),
                 'ketua_rt' => StrukturDesa::where('kategori', 'ketua_rt')->count(),
             ]),
-            'kategoriOptions' => MasterJabatan::forStruktur()->get()->map(fn($j) => [
+            'kategoriOptions' => MasterJabatan::forStruktur()->get()->map(fn ($j) => [
                 'value' => $j->slug,
-                'label' => $j->nama
-            ])
+                'label' => $j->nama,
+            ]),
         ]);
     }
 
@@ -58,11 +58,11 @@ class StrukturDesaController extends Controller
     public function create()
     {
         return Inertia::render('Tenant/StrukturDesa/Create', [
-            'kategoriOptions' => MasterJabatan::forStruktur()->get()->map(fn($j) => [
+            'kategoriOptions' => MasterJabatan::forStruktur()->get()->map(fn ($j) => [
                 'value' => $j->slug,
-                'label' => $j->nama
+                'label' => $j->nama,
             ]),
-            'masterRwOptions' => $this->getMasterRwOptions()
+            'masterRwOptions' => $this->getMasterRwOptions(),
         ]);
     }
 
@@ -92,7 +92,7 @@ class StrukturDesaController extends Controller
     public function show(StrukturDesa $strukturDesa)
     {
         return Inertia::render('Tenant/StrukturDesa/Show', [
-            'strukturDesa' => $strukturDesa->load(['rtMaster', 'rwMaster', 'dusunMaster'])
+            'strukturDesa' => $strukturDesa->load(['rtMaster', 'rwMaster', 'dusunMaster']),
         ]);
     }
 
@@ -103,11 +103,11 @@ class StrukturDesaController extends Controller
     {
         return Inertia::render('Tenant/StrukturDesa/Edit', [
             'strukturDesa' => $strukturDesa,
-            'kategoriOptions' => MasterJabatan::forStruktur()->get()->map(fn($j) => [
+            'kategoriOptions' => MasterJabatan::forStruktur()->get()->map(fn ($j) => [
                 'value' => $j->slug,
-                'label' => $j->nama
+                'label' => $j->nama,
             ]),
-            'masterRwOptions' => $this->getMasterRwOptions()
+            'masterRwOptions' => $this->getMasterRwOptions(),
         ]);
     }
 
@@ -148,21 +148,20 @@ class StrukturDesaController extends Controller
 
     private function getMasterRwOptions()
     {
-        return \App\Models\Rw::with('rts')->orderBy('kode')->get()->map(function($rw) {
+        return Rw::with('rts')->orderBy('kode')->get()->map(function ($rw) {
             return [
                 'id' => $rw->id,
                 'kode' => $rw->kode,
                 'nama' => $rw->nama,
-                'rts' => $rw->rts->map(function($rt) {
+                'rts' => $rw->rts->map(function ($rt) {
                     return [
                         'id' => $rt->id,
                         'kode' => $rt->kode,
                         'dusun_id' => $rt->dusun_id,
-                        'dusun' => optional($rt->dusun)->nama
+                        'dusun' => optional($rt->dusun)->nama,
                     ];
-                })
+                }),
             ];
         });
     }
 }
-

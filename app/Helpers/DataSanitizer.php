@@ -4,7 +4,6 @@ namespace App\Helpers;
 
 class DataSanitizer
 {
-
     /**
      * Hash individual value using HMAC for search compatibility
      */
@@ -30,8 +29,9 @@ class DataSanitizer
         }
 
         // Hash data sensitif untuk response dengan salt yang lebih kuat
-        $salt = config('app.key') . 'sensitive-data-salt';
-        return hash('sha256', $value . $salt);
+        $salt = config('app.key').'sensitive-data-salt';
+
+        return hash('sha256', $value.$salt);
     }
 
     /**
@@ -76,6 +76,6 @@ class DataSanitizer
             return '***';
         }
 
-        return substr($value, 0, 2) . str_repeat('*', strlen($value) - 4) . substr($value, -2);
+        return substr($value, 0, 2).str_repeat('*', strlen($value) - 4).substr($value, -2);
     }
 }

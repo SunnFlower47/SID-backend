@@ -10,7 +10,6 @@ use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Storage;
 
 class SuratStatusChangedMail extends Mailable implements ShouldQueue
 {
@@ -32,6 +31,7 @@ class SuratStatusChangedMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         $statusText = strtoupper($this->suratPengajuan->status);
+
         return new Envelope(
             subject: "Update Status Pengajuan Surat [{$statusText}] - {$this->suratPengajuan->nomor_pengajuan}",
         );
@@ -53,7 +53,7 @@ class SuratStatusChangedMail extends Mailable implements ShouldQueue
     /**
      * Get the attachments for the message.
      *
-     * @return array<int, \Illuminate\Mail\Mailables\Attachment>
+     * @return array<int, Attachment>
      */
     public function attachments(): array
     {
@@ -62,7 +62,7 @@ class SuratStatusChangedMail extends Mailable implements ShouldQueue
         // Hanya attach jika status selesai dan ada file balasan admin
         if ($this->suratPengajuan->status === 'selesai' && $this->suratPengajuan->file_balasan_admin) {
             $attachments[] = Attachment::fromStorageDisk('local', $this->suratPengajuan->file_balasan_admin)
-                ->as('Surat_Hasil_Pengajuan_' . $this->suratPengajuan->nomor_pengajuan . '.pdf')
+                ->as('Surat_Hasil_Pengajuan_'.$this->suratPengajuan->nomor_pengajuan.'.pdf')
                 ->withMime('application/pdf');
         }
 

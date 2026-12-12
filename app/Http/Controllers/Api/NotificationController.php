@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\SuratPengajuan;
 use App\Models\Pengaduan;
-use Illuminate\Http\Request;
+use App\Models\SuratPengajuan;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
 
 class NotificationController extends Controller
 {
@@ -27,13 +29,13 @@ class NotificationController extends Controller
                         'id' => $surat->id,
                         'type' => 'surat',
                         'title' => 'Pengajuan Surat Baru',
-                        'message' => ($surat->penduduk?->nama ?? 'Penduduk Tidak Ditemukan') . " mengajukan " . ($surat->surat_type_name),
+                        'message' => ($surat->penduduk?->nama ?? 'Penduduk Tidak Ditemukan').' mengajukan '.($surat->surat_type_name),
                         'time' => $surat->created_at->diffForHumans(),
                         'status' => $surat->status,
                         'url' => route('admin.surat-pengajuan.show', $surat->id),
                         'icon' => 'fas fa-file-alt',
                         'color' => $this->getStatusColor($surat->status),
-                        'timestamp' => $surat->created_at->timestamp
+                        'timestamp' => $surat->created_at->timestamp,
                     ];
                 });
 
@@ -53,7 +55,7 @@ class NotificationController extends Controller
                         'url' => route('pengaduan.show', $pengaduan->id),
                         'icon' => 'fas fa-exclamation-triangle',
                         'color' => $this->getPengaduanStatusColor($pengaduan->status),
-                        'timestamp' => $pengaduan->created_at->timestamp
+                        'timestamp' => $pengaduan->created_at->timestamp,
                     ];
                 });
 
@@ -61,8 +63,9 @@ class NotificationController extends Controller
             $notifications = $recentSurat->concat($recentPengaduan)
                 ->sortByDesc('timestamp')
                 ->values()
-                ->map(function($item) {
+                ->map(function ($item) {
                     unset($item['timestamp']);
+
                     return $item;
                 });
 
@@ -70,11 +73,11 @@ class NotificationController extends Controller
             $unreadCount = $notifications->where('status', '!=', 'selesai')->count();
 
             // If it's an Inertia page visit (like clicking "Lihat Semua"), return the Inertia page
-            if (!$request->wantsJson() || $request->header('X-Inertia')) {
-                return \Inertia\Inertia::render('Tenant/Notification/Index', [
+            if (! $request->wantsJson() || $request->header('X-Inertia')) {
+                return Inertia::render('Tenant/Notification/Index', [
                     'notifications' => $notifications,
                     'unreadCount' => $unreadCount,
-                    'totalCount' => $notifications->count()
+                    'totalCount' => $notifications->count(),
                 ]);
             }
 
@@ -83,16 +86,17 @@ class NotificationController extends Controller
                 'data' => [
                     'notifications' => $notifications,
                     'unread_count' => $unreadCount,
-                    'total_count' => $notifications->count()
-                ]
+                    'total_count' => $notifications->count(),
+                ],
             ]);
 
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Notification Error: ' . $e->getMessage());
+            Log::error('Notification Error: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal memuat notifikasi',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -116,14 +120,14 @@ class NotificationController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Notifikasi ditandai sebagai dibaca'
+                'message' => 'Notifikasi ditandai sebagai dibaca',
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal menandai notifikasi',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -149,15 +153,15 @@ class NotificationController extends Controller
                 'data' => [
                     'surat_count' => $suratCount,
                     'pengaduan_count' => $pengaduanCount,
-                    'total_count' => $totalCount
-                ]
+                    'total_count' => $totalCount,
+                ],
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal memuat jumlah notifikasi',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -167,7 +171,7 @@ class NotificationController extends Controller
      */
     private function getStatusColor($status)
     {
-        return match($status) {
+        return match ($status) {
             'pending' => 'text-yellow-600',
             'diproses' => 'text-blue-600',
             'selesai' => 'text-green-600',
@@ -181,7 +185,7 @@ class NotificationController extends Controller
      */
     private function getPengaduanStatusColor($status)
     {
-        return match($status) {
+        return match ($status) {
             'baru' => 'text-yellow-600',
             'diproses' => 'text-blue-600',
             'selesai' => 'text-green-600',

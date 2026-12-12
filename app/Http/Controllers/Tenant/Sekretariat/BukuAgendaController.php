@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Tenant\Sekretariat;
 
 use App\Http\Controllers\Controller;
-use App\Models\BukuAgenda;
 use App\Http\Requests\Sekretariat\BukuAgendaRequest;
+use App\Models\BukuAgenda;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -21,10 +21,10 @@ class BukuAgendaController extends Controller
         $query = BukuAgenda::query()->orderBy('tanggal', 'desc')->orderBy('created_at', 'desc');
 
         if ($request->has('search') && $request->search != '') {
-            $query->where(function($q) use ($request) {
-                $q->where('nomor_surat', 'like', '%' . $request->search . '%')
-                  ->orWhere('pengirim_penerima', 'like', '%' . $request->search . '%')
-                  ->orWhere('isi_singkat', 'like', '%' . $request->search . '%');
+            $query->where(function ($q) use ($request) {
+                $q->where('nomor_surat', 'like', '%'.$request->search.'%')
+                    ->orWhere('pengirim_penerima', 'like', '%'.$request->search.'%')
+                    ->orWhere('isi_singkat', 'like', '%'.$request->search.'%');
             });
         }
 
@@ -48,14 +48,14 @@ class BukuAgendaController extends Controller
         Gate::authorize('buku_agenda.create');
 
         $jenis = $request->query('jenis', 'Masuk');
-        
+
         return Inertia::render('Tenant/Sekretariat/BukuAgenda/Form', [
             'agenda' => new BukuAgenda([
                 'tanggal' => date('Y-m-d'),
                 'tanggal_surat' => date('Y-m-d'),
-                'jenis_surat' => $jenis
+                'jenis_surat' => $jenis,
             ]),
-            'is_edit' => false
+            'is_edit' => false,
         ]);
     }
 
@@ -83,7 +83,7 @@ class BukuAgendaController extends Controller
 
         return Inertia::render('Tenant/Sekretariat/BukuAgenda/Form', [
             'agenda' => $agenda,
-            'is_edit' => true
+            'is_edit' => true,
         ]);
     }
 

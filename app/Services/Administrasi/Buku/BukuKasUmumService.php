@@ -3,7 +3,10 @@
 namespace App\Services\Administrasi\Buku;
 
 use App\Contracts\BukuAdministrasiInterface;
-use Illuminate\Support\Carbon;
+use App\Models\HistoriPengeluaran;
+use App\Models\PenerimaanKas;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 
 class BukuKasUmumService implements BukuAdministrasiInterface
 {
@@ -13,19 +16,19 @@ class BukuKasUmumService implements BukuAdministrasiInterface
         $search = $filters['search'] ?? null;
 
         // 1. Ambil data Penerimaan
-        $penerimaanQuery = \App\Models\PenerimaanKas::with('apbdes')
+        $penerimaanQuery = PenerimaanKas::with('apbdes')
             ->whereYear('tanggal_penerimaan', $tahun);
-            
+
         if ($search) {
             $penerimaanQuery->where(function ($q) use ($search) {
                 $q->where('uraian', 'like', "%{$search}%")
-                  ->orWhere('no_bukti', 'like', "%{$search}%");
+                    ->orWhere('no_bukti', 'like', "%{$search}%");
             });
         }
-        
-        $penerimaan = $penerimaanQuery->get()->map(function($item) {
+
+        $penerimaan = $penerimaanQuery->get()->map(function ($item) {
             return (object) [
-                'id' => 'masuk_' . $item->id,
+                'id' => 'masuk_'.$item->id,
                 'tanggal' => $item->tanggal_penerimaan,
                 'kode_rekening' => $item->apbdes ? $item->apbdes->kode_rekening : '',
                 'nama_rekening' => $item->apbdes ? $item->apbdes->nama_rekening : '',
@@ -46,20 +49,20 @@ class BukuKasUmumService implements BukuAdministrasiInterface
         });
 
         // 2. Ambil data Pengeluaran
-        $pengeluaranQuery = \App\Models\HistoriPengeluaran::with('apbdes')
+        $pengeluaranQuery = HistoriPengeluaran::with('apbdes')
             ->whereYear('tanggal_pengeluaran', $tahun);
-            
+
         if ($search) {
             $pengeluaranQuery->where(function ($q) use ($search) {
                 $q->where('nama_pengeluaran', 'like', "%{$search}%")
-                  ->orWhere('no_bukti', 'like', "%{$search}%")
-                  ->orWhere('nama_penerima', 'like', "%{$search}%");
+                    ->orWhere('no_bukti', 'like', "%{$search}%")
+                    ->orWhere('nama_penerima', 'like', "%{$search}%");
             });
         }
 
-        $pengeluaran = $pengeluaranQuery->get()->map(function($item) {
+        $pengeluaran = $pengeluaranQuery->get()->map(function ($item) {
             return (object) [
-                'id' => 'keluar_' . $item->id,
+                'id' => 'keluar_'.$item->id,
                 'tanggal' => $item->tanggal_pengeluaran,
                 'kode_rekening' => $item->apbdes ? $item->apbdes->kode_rekening : '',
                 'nama_rekening' => $item->apbdes ? $item->apbdes->nama_rekening : '',
@@ -80,25 +83,26 @@ class BukuKasUmumService implements BukuAdministrasiInterface
         });
 
         $combined = $penerimaan->concat($pengeluaran)->sortBy('tanggal')->values();
-        
+
         $saldo = 0;
         $kumulatifPengeluaran = 0;
         foreach ($combined as $item) {
             $saldo += $item->penerimaan - $item->pengeluaran;
             $kumulatifPengeluaran += $item->pengeluaran;
-            
+
             $item->saldo = $saldo;
             $item->kumulatif_pengeluaran = $kumulatifPengeluaran;
             $item->saldo_akumulasi = $saldo; // Alias
         }
 
-        if (!$isExport) {
-            $page = \Illuminate\Pagination\Paginator::resolveCurrentPage() ?: 1;
+        if (! $isExport) {
+            $page = Paginator::resolveCurrentPage() ?: 1;
             $perPage = 50;
             $items = $combined->slice(($page - 1) * $perPage, $perPage)->values();
-            return new \Illuminate\Pagination\LengthAwarePaginator(
+
+            return new LengthAwarePaginator(
                 $items, $combined->count(), $perPage, $page,
-                ['path' => \Illuminate\Pagination\Paginator::resolveCurrentPath()]
+                ['path' => Paginator::resolveCurrentPath()]
             );
         }
 
@@ -107,7 +111,6 @@ class BukuKasUmumService implements BukuAdministrasiInterface
 
     public function getQuery(array $filters)
     {
-        throw new \Exception("Method getQuery() not implemented for BukuKasUmumService.");
+        throw new \Exception('Method getQuery() not implemented for BukuKasUmumService.');
     }
-
 }

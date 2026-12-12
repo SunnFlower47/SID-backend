@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 class NikValidation implements ValidationRule
 {
     protected $excludeId;
+
     protected $table;
 
     public function __construct($excludeId = null, $table = 'penduduks')
@@ -23,8 +24,9 @@ class NikValidation implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         // Validasi format NIK (16 digit angka)
-        if (!preg_match('/^[0-9]{16}$/', $value)) {
+        if (! preg_match('/^[0-9]{16}$/', $value)) {
             $fail('NIK harus berupa 16 digit angka.');
+
             return;
         }
 
@@ -37,8 +39,8 @@ class NikValidation implements ValidationRule
 
         if ($query->exists()) {
             $fail('NIK sudah terdaftar dalam sistem.');
+
             return;
         }
     }
-
 }

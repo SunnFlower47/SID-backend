@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Tenant\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\DesaSetting;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
 
 class VillageProfileController extends Controller
 {
@@ -44,12 +44,12 @@ class VillageProfileController extends Controller
             'website' => 'nullable|url|max:255',
             'nama_kepala_desa' => 'nullable|string|max:255',
             'jam_operasional' => 'nullable|string|max:255',
-            
+
             // Geography
             'latitude' => 'nullable|string',
             'longitude' => 'nullable|string',
             'luas_total' => 'nullable|numeric',
-            
+
             // Additional Info
             'visi' => 'nullable|string',
             'misi' => 'nullable|string',
@@ -60,7 +60,7 @@ class VillageProfileController extends Controller
             'ai_greeting' => 'nullable|string',
             'meta_description' => 'nullable|string',
             'meta_keywords' => 'nullable|string',
-            
+
             // Social Media
             'link_facebook' => 'nullable|url|max:255',
             'link_instagram' => 'nullable|url|max:255',
@@ -128,7 +128,7 @@ class VillageProfileController extends Controller
         foreach ($keys as $key) {
             if ($request->hasFile($key)) {
                 $file = $request->file($key);
-                $filename = $key . '_' . time() . '.' . $file->getClientOriginalExtension();
+                $filename = $key.'_'.time().'.'.$file->getClientOriginalExtension();
                 $path = $file->storeAs('public/logos', $filename);
                 DesaSetting::setValue($key, Storage::url($path), 'image', DesaSetting::GROUP_LOGO);
             }

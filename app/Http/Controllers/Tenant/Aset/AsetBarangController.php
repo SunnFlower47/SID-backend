@@ -23,26 +23,28 @@ class AsetBarangController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('kode_barang', 'like', "%{$search}%")
-                  ->orWhere('nama_barang', 'like', "%{$search}%");
+                    ->orWhere('nama_barang', 'like', "%{$search}%");
             });
         }
 
         return Inertia::render('Tenant/Aset/MasterBarang/Index', [
-            'barangs'   => $query->paginate(50)->withQueryString(),
+            'barangs' => $query->paginate(50)->withQueryString(),
             'kategoris' => AsetKategori::ordered()->get(),
-            'filters'   => $request->only(['search', 'kategori_id']),
+            'filters' => $request->only(['search', 'kategori_id']),
         ]);
     }
 
     public function store(StoreAsetBarangRequest $request)
     {
         AsetBarang::create($request->validated());
+
         return back()->with('success', 'Kode barang berhasil ditambahkan.');
     }
 
     public function update(UpdateAsetBarangRequest $request, AsetBarang $asetBarang)
     {
         $asetBarang->update($request->validated());
+
         return back()->with('success', 'Kode barang berhasil diperbarui.');
     }
 
@@ -52,6 +54,7 @@ class AsetBarangController extends Controller
             return back()->with('error', 'Kode barang tidak dapat dihapus karena sudah digunakan di inventaris.');
         }
         $asetBarang->delete();
+
         return back()->with('success', 'Kode barang berhasil dihapus.');
     }
 }

@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Berita;
 use App\Http\Resources\AgendaDesaResource;
+use App\Models\Berita;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 

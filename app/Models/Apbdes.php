@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class Apbdes extends Model
 {
@@ -26,22 +26,22 @@ class Apbdes extends Model
      */
     const SUMBER_DANA = [
         // Dana Transfer Pusat
-        'dana_desa_ad'        => 'Dana Desa - Alokasi Dasar (AD)',
-        'dana_desa_af'        => 'Dana Desa - Alokasi Formula (AF)',
-        'dana_desa_ak'        => 'Dana Desa - Alokasi Kinerja (AK)',
+        'dana_desa_ad' => 'Dana Desa - Alokasi Dasar (AD)',
+        'dana_desa_af' => 'Dana Desa - Alokasi Formula (AF)',
+        'dana_desa_ak' => 'Dana Desa - Alokasi Kinerja (AK)',
         // Dana Transfer Daerah
-        'add'                 => 'Alokasi Dana Desa (ADD)',
-        'bhpr'                => 'Bagi Hasil Pajak & Retribusi (BHPR)',
-        'bantuan_keuangan'    => 'Bantuan Keuangan APBD Prov/Kab',
+        'add' => 'Alokasi Dana Desa (ADD)',
+        'bhpr' => 'Bagi Hasil Pajak & Retribusi (BHPR)',
+        'bantuan_keuangan' => 'Bantuan Keuangan APBD Prov/Kab',
         // Dana Lain
-        'dau'                 => 'Dana Alokasi Umum (DAU)',
-        'dak'                 => 'Dana Alokasi Khusus (DAK)',
-        'dbh'                 => 'Dana Bagi Hasil (DBH)',
-        'did'                 => 'Dana Insentif Daerah (DID)',
+        'dau' => 'Dana Alokasi Umum (DAU)',
+        'dak' => 'Dana Alokasi Khusus (DAK)',
+        'dbh' => 'Dana Bagi Hasil (DBH)',
+        'did' => 'Dana Insentif Daerah (DID)',
         // Pendapatan Desa
-        'pad'                 => 'Pendapatan Asli Desa (PAD)',
-        'hibah'               => 'Hibah & Sumbangan Pihak Ketiga',
-        'lain_lain'           => 'Lain-Lain PADes yang Sah',
+        'pad' => 'Pendapatan Asli Desa (PAD)',
+        'hibah' => 'Hibah & Sumbangan Pihak Ketiga',
+        'lain_lain' => 'Lain-Lain PADes yang Sah',
     ];
 
     protected $fillable = [
@@ -61,11 +61,11 @@ class Apbdes extends Model
     ];
 
     protected $casts = [
-        'tahun'        => 'integer',
-        'bidang'       => 'integer',
-        'anggaran'     => 'decimal:2',
-        'realisasi'    => 'decimal:2',
-        'sisa_anggaran'=> 'decimal:2',
+        'tahun' => 'integer',
+        'bidang' => 'integer',
+        'anggaran' => 'decimal:2',
+        'realisasi' => 'decimal:2',
+        'sisa_anggaran' => 'decimal:2',
     ];
 
     /**
@@ -95,7 +95,7 @@ class Apbdes extends Model
      */
     public function getBidangLabelAttribute()
     {
-        return self::BIDANG[$this->bidang] ?? 'Bidang ' . $this->bidang;
+        return self::BIDANG[$this->bidang] ?? 'Bidang '.$this->bidang;
     }
 
     /**
@@ -131,7 +131,10 @@ class Apbdes extends Model
      */
     public function getPersentaseRealisasiAttribute()
     {
-        if ($this->anggaran == 0) return 0;
+        if ($this->anggaran == 0) {
+            return 0;
+        }
+
         return round(($this->realisasi / $this->anggaran) * 100, 2);
     }
 

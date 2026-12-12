@@ -4,13 +4,14 @@ namespace App\Exports;
 
 use App\Models\Pengaduan;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class PengaduanExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithColumnWidths
+class PengaduanExport implements FromCollection, WithColumnWidths, WithHeadings, WithMapping, WithStyles
 {
     protected $filters;
 
@@ -58,7 +59,7 @@ class PengaduanExport implements FromCollection, WithHeadings, WithMapping, With
             'Tanggal Pengaduan',
             'Tanggal Ditanggapi',
             'Tanggapan',
-            'Dibuat Pada'
+            'Dibuat Pada',
         ];
     }
 
@@ -70,7 +71,7 @@ class PengaduanExport implements FromCollection, WithHeadings, WithMapping, With
             $no++,
             $pengaduan->id,
             $pengaduan->nama_pelapor,
-            $pengaduan->nik_pelapor ? "'" . $pengaduan->nik_pelapor : '-',
+            $pengaduan->nik_pelapor ? "'".$pengaduan->nik_pelapor : '-',
             $pengaduan->telepon ?? '-',
             $pengaduan->email ?? '-',
             $pengaduan->kategori,
@@ -80,7 +81,7 @@ class PengaduanExport implements FromCollection, WithHeadings, WithMapping, With
             $pengaduan->created_at->format('d/m/Y'),
             $pengaduan->tanggal_tanggapan ? $pengaduan->tanggal_tanggapan->format('d/m/Y') : '-',
             $pengaduan->tanggapan ?? '-',
-            $pengaduan->created_at->format('d/m/Y H:i')
+            $pengaduan->created_at->format('d/m/Y H:i'),
         ];
     }
 
@@ -90,10 +91,10 @@ class PengaduanExport implements FromCollection, WithHeadings, WithMapping, With
             1 => [
                 'font' => ['bold' => true],
                 'fill' => [
-                    'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                    'startColor' => ['rgb' => 'FFF3E0']
-                ]
-            ]
+                    'fillType' => Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => 'FFF3E0'],
+                ],
+            ],
         ];
     }
 
@@ -113,7 +114,7 @@ class PengaduanExport implements FromCollection, WithHeadings, WithMapping, With
             'K' => 18,
             'L' => 18,
             'M' => 40,
-            'N' => 18
+            'N' => 18,
         ];
     }
 }

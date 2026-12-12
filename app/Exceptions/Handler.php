@@ -2,19 +2,19 @@
 
 namespace App\Exceptions;
 
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\Exceptions\PostTooLargeException;
-use Illuminate\Validation\ValidationException;
-use Illuminate\Auth\AuthenticationException;
-use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Session\TokenMismatchException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Illuminate\Validation\ValidationException;
+use Log;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Throwable;
-use Log;
 
 class Handler extends ExceptionHandler
 {
@@ -40,7 +40,7 @@ class Handler extends ExceptionHandler
                 'message' => $e->getMessage(),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
         });
 
@@ -91,7 +91,7 @@ class Handler extends ExceptionHandler
                     'success' => false,
                     'message' => 'Validasi gagal',
                     'errors' => $e->errors(),
-                    'error' => 'VALIDATION_FAILED'
+                    'error' => 'VALIDATION_FAILED',
                 ], 422);
             }
 
@@ -123,7 +123,7 @@ class Handler extends ExceptionHandler
                 'success' => false,
                 'message' => $message,
                 'error' => $this->getErrorCode($statusCode),
-                'status_code' => $statusCode
+                'status_code' => $statusCode,
             ], $statusCode);
         }
 
@@ -150,7 +150,7 @@ class Handler extends ExceptionHandler
             default:
                 return response()->view('errors.generic', [
                     'message' => $message,
-                    'status_code' => $statusCode
+                    'status_code' => $statusCode,
                 ], $statusCode);
         }
     }
@@ -171,7 +171,7 @@ class Handler extends ExceptionHandler
             422 => 'VALIDATION_FAILED',
             429 => 'TOO_MANY_REQUESTS',
             500 => 'INTERNAL_SERVER_ERROR',
-            503 => 'SERVICE_UNAVAILABLE'
+            503 => 'SERVICE_UNAVAILABLE',
         ];
 
         return $errorCodes[$statusCode] ?? 'UNKNOWN_ERROR';

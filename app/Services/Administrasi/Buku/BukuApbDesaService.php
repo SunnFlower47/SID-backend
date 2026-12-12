@@ -3,7 +3,7 @@
 namespace App\Services\Administrasi\Buku;
 
 use App\Contracts\BukuAdministrasiInterface;
-use Illuminate\Support\Carbon;
+use App\Models\Apbdes;
 
 class BukuApbDesaService implements BukuAdministrasiInterface
 {
@@ -12,18 +12,18 @@ class BukuApbDesaService implements BukuAdministrasiInterface
      */
     public function getData(array $filters, bool $isExport)
     {
-        $query = \App\Models\Apbdes::query()
+        $query = Apbdes::query()
             ->orderBy('kode_rekening', 'asc');
 
-        if (!empty($filters['tahun'])) {
+        if (! empty($filters['tahun'])) {
             $query->where('tahun', $filters['tahun']);
         }
 
-        if (!empty($filters['search'])) {
-            $query->where(function($q) use ($filters) {
+        if (! empty($filters['search'])) {
+            $query->where(function ($q) use ($filters) {
                 $q->where('kode_rekening', 'like', "%{$filters['search']}%")
-                  ->orWhere('nama_rekening', 'like', "%{$filters['search']}%")
-                  ->orWhere('kegiatan', 'like', "%{$filters['search']}%");
+                    ->orWhere('nama_rekening', 'like', "%{$filters['search']}%")
+                    ->orWhere('kegiatan', 'like', "%{$filters['search']}%");
             });
         }
 
@@ -32,7 +32,6 @@ class BukuApbDesaService implements BukuAdministrasiInterface
 
     public function getQuery(array $filters)
     {
-        throw new \Exception("Method getQuery() not implemented for BukuApbDesaService.");
+        throw new \Exception('Method getQuery() not implemented for BukuApbDesaService.');
     }
-
 }

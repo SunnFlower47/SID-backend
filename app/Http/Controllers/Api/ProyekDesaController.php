@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\ProyekDesa;
 
 class ProyekDesaController extends Controller
@@ -21,13 +20,13 @@ class ProyekDesaController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => $proyeks
+                'data' => $proyeks,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil data proyek desa',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -42,13 +41,13 @@ class ProyekDesaController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => $proyek
+                'data' => $proyek,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Proyek tidak ditemukan',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 404);
         }
     }
@@ -65,13 +64,13 @@ class ProyekDesaController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => $proyeks
+                'data' => $proyeks,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal mengambil data proyek tahun ' . $year,
-                'error' => $e->getMessage()
+                'message' => 'Gagal mengambil data proyek tahun '.$year,
+                'error' => $e->getMessage(),
             ], 500);
         }
     }

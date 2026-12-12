@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\Berita;
 use App\Traits\ApiResponse;
 
@@ -35,7 +34,7 @@ class PengumumanApiController extends Controller
             ->where('kategori', 'pengumuman')
             ->first();
 
-        if (!$announcement) {
+        if (! $announcement) {
             return $this->errorResponse('Pengumuman tidak ditemukan', null, 404);
         }
 

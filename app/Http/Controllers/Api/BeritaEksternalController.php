@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Berita;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -36,14 +37,14 @@ class BeritaEksternalController extends Controller
             return response()->json([
                 'success' => true,
                 'data' => $news,
-                'source' => 'live'
+                'source' => 'live',
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil berita eksternal',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -71,7 +72,7 @@ class BeritaEksternalController extends Controller
             }
 
             // Sort by date and limit
-            usort($allNews, function($a, $b) {
+            usort($allNews, function ($a, $b) {
                 return strtotime($b['published_at']) - strtotime($a['published_at']);
             });
 
@@ -80,14 +81,14 @@ class BeritaEksternalController extends Controller
             return response()->json([
                 'success' => true,
                 'data' => $allNews,
-                'source' => 'combined'
+                'source' => 'combined',
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil berita gabungan',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -106,12 +107,12 @@ class BeritaEksternalController extends Controller
 
             // Get internal berita
             try {
-                $internalBeritas = \App\Models\Berita::published()
+                $internalBeritas = Berita::published()
                     ->with('author')
                     ->orderBy('published_at', 'desc')
                     ->limit($internalLimit)
                     ->get()
-                    ->map(function($berita) {
+                    ->map(function ($berita) {
                         return [
                             'id' => $berita->id,
                             'title' => $berita->judul,
@@ -123,7 +124,7 @@ class BeritaEksternalController extends Controller
                             'source' => 'Desa Cibatu',
                             'category' => $berita->kategori,
                             'author' => $berita->author ? $berita->author->name : 'Admin Desa',
-                            'is_external' => false
+                            'is_external' => false,
                         ];
                     });
 
@@ -141,21 +142,21 @@ class BeritaEksternalController extends Controller
             }
 
             // Sort by date and limit
-            usort($allNews, function($a, $b) {
+            usort($allNews, function ($a, $b) {
                 return strtotime($b['published_at']) - strtotime($a['published_at']);
             });
 
             return response()->json([
                 'success' => true,
                 'data' => $allNews,
-                'source' => 'internal_external_combined'
+                'source' => 'internal_external_combined',
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengambil berita gabungan internal dan eksternal',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -168,12 +169,12 @@ class BeritaEksternalController extends Controller
         try {
             $response = Http::timeout(15)->get('https://www.antaranews.com/rss/terkini.xml');
 
-            if (!$response->successful()) {
+            if (! $response->successful()) {
                 return $this->getFallbackNews();
             }
 
             $xml = simplexml_load_string($response->body());
-            if (!$xml) {
+            if (! $xml) {
                 return $this->getFallbackNews();
             }
 
@@ -181,14 +182,16 @@ class BeritaEksternalController extends Controller
             $count = 0;
 
             foreach ($xml->channel->item as $item) {
-                if ($count >= $limit) break;
+                if ($count >= $limit) {
+                    break;
+                }
 
                 $description = (string) $item->description;
                 $imageUrl = $this->extractImageFromDescription($description);
                 $cleanDescription = $this->cleanDescription($description);
 
                 $news[] = [
-                    'id' => 'antara_' . $count,
+                    'id' => 'antara_'.$count,
                     'title' => (string) $item->title,
                     'description' => $cleanDescription,
                     'link' => (string) $item->link,
@@ -198,7 +201,7 @@ class BeritaEksternalController extends Controller
                     'source' => 'Antara',
                     'is_external' => true,
                     'category' => 'Nasional',
-                    'author' => ['name' => 'Antara News']
+                    'author' => ['name' => 'Antara News'],
                 ];
 
                 $count++;
@@ -244,7 +247,7 @@ class BeritaEksternalController extends Controller
         }
 
         // Sort by date and limit
-        usort($allNews, function($a, $b) {
+        usort($allNews, function ($a, $b) {
             return strtotime($b['published_at']) - strtotime($a['published_at']);
         });
 
@@ -270,7 +273,10 @@ class BeritaEksternalController extends Controller
      */
     private function cleanDescription($description)
     {
-        if (!$description) return '';
+        if (! $description) {
+            return '';
+        }
+
         // Remove HTML tags and get plain text
         return strip_tags($description);
     }
@@ -285,7 +291,7 @@ class BeritaEksternalController extends Controller
             $rssUrls = [
                 'https://rss.tempo.co/nasional',
                 'https://www.tempo.co/rss/terkini',
-                'https://rss.tempo.co/terkini'
+                'https://rss.tempo.co/terkini',
             ];
 
             $response = null;
@@ -305,7 +311,7 @@ class BeritaEksternalController extends Controller
                 }
             }
 
-            if (!$xml) {
+            if (! $xml) {
                 return $this->getFallbackNews();
             }
 
@@ -313,7 +319,9 @@ class BeritaEksternalController extends Controller
             $count = 0;
 
             foreach ($xml->channel->item as $item) {
-                if ($count >= $limit) break;
+                if ($count >= $limit) {
+                    break;
+                }
 
                 $description = (string) $item->description;
                 $cleanDescription = $this->cleanDescription($description);
@@ -328,7 +336,7 @@ class BeritaEksternalController extends Controller
                 }
 
                 $news[] = [
-                    'id' => 'tempo_' . $count,
+                    'id' => 'tempo_'.$count,
                     'title' => (string) $item->title,
                     'description' => $cleanDescription,
                     'link' => (string) $item->link,
@@ -338,7 +346,7 @@ class BeritaEksternalController extends Controller
                     'source' => 'Tempo',
                     'is_external' => true,
                     'category' => 'Nasional',
-                    'author' => ['name' => 'Tempo.co']
+                    'author' => ['name' => 'Tempo.co'],
                 ];
 
                 $count++;
@@ -367,7 +375,7 @@ class BeritaEksternalController extends Controller
                 'source' => 'Tempo',
                 'is_external' => true,
                 'category' => 'Nasional',
-                'author' => ['name' => 'Tempo.co']
+                'author' => ['name' => 'Tempo.co'],
             ],
             [
                 'id' => 'fallback_2',
@@ -379,9 +387,8 @@ class BeritaEksternalController extends Controller
                 'source' => 'Tips',
                 'is_external' => false,
                 'category' => 'Tips',
-                'author' => ['name' => 'Sistem']
-            ]
+                'author' => ['name' => 'Sistem'],
+            ],
         ];
     }
 }
-

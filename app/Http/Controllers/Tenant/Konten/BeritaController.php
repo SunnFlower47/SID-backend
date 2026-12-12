@@ -3,17 +3,17 @@
 namespace App\Http\Controllers\Tenant\Konten;
 
 use App\Http\Controllers\Controller;
-
-use Illuminate\Http\Request;
-use App\Models\Berita;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Database\QueryException;
-use Inertia\Inertia;
 use App\Http\Requests\Konten\StoreBeritaRequest;
 use App\Http\Requests\Konten\UpdateBeritaRequest;
+use App\Models\Berita;
 use App\Services\System\FileUploadService;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 
 class BeritaController extends Controller
 {
@@ -31,28 +31,28 @@ class BeritaController extends Controller
     public function index(Request $request)
     {
         return Inertia::render('Tenant/Berita/Index', [
-            'berita' => Inertia::defer(fn() => Berita::with('author')
-                ->when($request->search, function($query, $search) {
+            'berita' => Inertia::defer(fn () => Berita::with('author')
+                ->when($request->search, function ($query, $search) {
                     $query->where('judul', 'like', "%{$search}%")
-                          ->orWhere('konten', 'like', "%{$search}%");
+                        ->orWhere('konten', 'like', "%{$search}%");
                 })
-                ->when($request->kategori, function($query, $kategori) {
+                ->when($request->kategori, function ($query, $kategori) {
                     $query->where('kategori', $kategori);
                 })
-                ->when($request->status, function($query, $status) {
+                ->when($request->status, function ($query, $status) {
                     $query->where('status', $status);
                 })
                 ->orderBy('created_at', 'desc')
                 ->paginate(10)
                 ->withQueryString()
             ),
-            'stats' => Inertia::defer(fn() => [
+            'stats' => Inertia::defer(fn () => [
                 'total' => Berita::count(),
                 'published' => Berita::where('status', 'published')->count(),
                 'draft' => Berita::where('status', 'draft')->count(),
                 'categories_count' => Berita::distinct('kategori')->count('kategori'),
             ]),
-            'filters' => $request->all(['search', 'kategori', 'status'])
+            'filters' => $request->all(['search', 'kategori', 'status']),
         ]);
     }
 
@@ -77,7 +77,7 @@ class BeritaController extends Controller
             $slug = $baseSlug;
             $counter = 1;
             while (Berita::where('slug', $slug)->exists()) {
-                $slug = $baseSlug . '-' . $counter;
+                $slug = $baseSlug.'-'.$counter;
                 $counter++;
             }
             $data['slug'] = $slug;
@@ -87,7 +87,7 @@ class BeritaController extends Controller
 
             if ($request->hasFile('gambar')) {
                 $uploadPath = $this->fileUploadService->upload($request->file('gambar'), 'berita');
-                if (!$uploadPath) {
+                if (! $uploadPath) {
                     return redirect()->back()
                         ->withErrors(['gambar' => 'Gagal mengupload gambar.'])
                         ->withInput();
@@ -105,11 +105,11 @@ class BeritaController extends Controller
             return redirect()->route('berita.index')
                 ->with('success', 'Berita berhasil dibuat');
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return redirect()->back()
                 ->withErrors($e->errors())
                 ->withInput();
-        } catch (\Illuminate\Database\QueryException $e) {
+        } catch (QueryException $e) {
             // Handle duplicate slug error specifically
             if ($e->getCode() == 23000 && strpos($e->getMessage(), 'beritas_slug_unique') !== false) {
                 return redirect()->back()
@@ -117,20 +117,20 @@ class BeritaController extends Controller
                     ->withInput();
             }
 
-            Log::error('Database error creating berita: ' . $e->getMessage(), [
+            Log::error('Database error creating berita: '.$e->getMessage(), [
                 'user_id' => Auth::id(),
                 'request_data' => $request->except(['gambar']),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return redirect()->back()
                 ->withErrors(['error' => 'Terjadi kesalahan database saat membuat berita. Silakan coba lagi.'])
                 ->withInput();
         } catch (\Exception $e) {
-            Log::error('Error creating berita: ' . $e->getMessage(), [
+            Log::error('Error creating berita: '.$e->getMessage(), [
                 'user_id' => Auth::id(),
                 'request_data' => $request->except(['gambar']),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return redirect()->back()
@@ -145,8 +145,9 @@ class BeritaController extends Controller
     public function show(Berita $berita)
     {
         $berita->load('author');
+
         return Inertia::render('Tenant/Berita/Show', [
-            'berita' => $berita
+            'berita' => $berita,
         ]);
     }
 
@@ -156,8 +157,9 @@ class BeritaController extends Controller
     public function edit(Berita $berita)
     {
         $berita->load('author');
+
         return Inertia::render('Tenant/Berita/Edit', [
-            'berita' => $berita
+            'berita' => $berita,
         ]);
     }
 
@@ -180,7 +182,7 @@ class BeritaController extends Controller
             unset($data['gambar']);
         }
 
-        if ($request->status === 'published' && !$berita->published_at) {
+        if ($request->status === 'published' && ! $berita->published_at) {
             $data['published_at'] = now();
         }
 

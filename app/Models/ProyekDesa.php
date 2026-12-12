@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class ProyekDesa extends Model
 {
@@ -93,7 +93,10 @@ class ProyekDesa extends Model
      */
     public function getPersentaseRealisasiAttribute()
     {
-        if ($this->anggaran == 0) return 0;
+        if ($this->anggaran == 0) {
+            return 0;
+        }
+
         return round(($this->realisasi / $this->anggaran) * 100, 2);
     }
 
@@ -102,9 +105,16 @@ class ProyekDesa extends Model
      */
     public function getProgressColorAttribute()
     {
-        if ($this->progress < 25) return 'danger';
-        if ($this->progress < 50) return 'warning';
-        if ($this->progress < 75) return 'info';
+        if ($this->progress < 25) {
+            return 'danger';
+        }
+        if ($this->progress < 50) {
+            return 'warning';
+        }
+        if ($this->progress < 75) {
+            return 'info';
+        }
+
         return 'success';
     }
 

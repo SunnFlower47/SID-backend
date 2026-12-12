@@ -3,15 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Spatie\Activitylog\Traits\LogsActivity;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\LogOptions;
-use Carbon\Carbon;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class PendudukDomisili extends Model
 {
-    use SoftDeletes, LogsActivity;
+    use LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'nik',
@@ -41,8 +40,8 @@ class PendudukDomisili extends Model
     ];
 
     protected $casts = [
-        'tanggal_lahir'   => 'date',
-        'tanggal_masuk'   => 'date',
+        'tanggal_lahir' => 'date',
+        'tanggal_masuk' => 'date',
         'tanggal_berlaku' => 'date',
         'perpanjangan_ke' => 'integer',
     ];
@@ -84,7 +83,10 @@ class PendudukDomisili extends Model
 
     public function getSisaHariBerlakuAttribute(): int
     {
-        if (!$this->tanggal_berlaku) return 0;
+        if (! $this->tanggal_berlaku) {
+            return 0;
+        }
+
         return max(0, now()->startOfDay()->diffInDays($this->tanggal_berlaku, false));
     }
 
@@ -125,7 +127,7 @@ class PendudukDomisili extends Model
     public function scopeWarningExpiry($query, int $days = 30)
     {
         return $query->where('status', 'aktif')
-                     ->whereBetween('tanggal_berlaku', [now()->toDateString(), now()->addDays($days)->toDateString()]);
+            ->whereBetween('tanggal_berlaku', [now()->toDateString(), now()->addDays($days)->toDateString()]);
     }
 
     public function scopeFilter($query, array $filters)
@@ -138,12 +140,12 @@ class PendudukDomisili extends Model
             });
         });
 
-        $query->when($filters['status'] ?? null, fn($q, $v) => $q->where('status', $v));
-        $query->when($filters['rt_id'] ?? null, fn($q, $v) => $q->where('rt_id', $v));
-        $query->when($filters['rw_id'] ?? null, fn($q, $v) => $q->where('rw_id', $v));
-        $query->when($filters['dusun_id'] ?? null, fn($q, $v) => $q->where('dusun_id', $v));
-        $query->when($filters['asal_daerah'] ?? null, fn($q, $v) => $q->where('asal_daerah', 'like', "%{$v}%"));
-        $query->when($filters['keperluan_domisili'] ?? null, fn($q, $v) => $q->where('keperluan_domisili', $v));
+        $query->when($filters['status'] ?? null, fn ($q, $v) => $q->where('status', $v));
+        $query->when($filters['rt_id'] ?? null, fn ($q, $v) => $q->where('rt_id', $v));
+        $query->when($filters['rw_id'] ?? null, fn ($q, $v) => $q->where('rw_id', $v));
+        $query->when($filters['dusun_id'] ?? null, fn ($q, $v) => $q->where('dusun_id', $v));
+        $query->when($filters['asal_daerah'] ?? null, fn ($q, $v) => $q->where('asal_daerah', 'like', "%{$v}%"));
+        $query->when($filters['keperluan_domisili'] ?? null, fn ($q, $v) => $q->where('keperluan_domisili', $v));
     }
 
     // =========================================================

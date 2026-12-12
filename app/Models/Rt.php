@@ -40,7 +40,7 @@ class Rt extends Model
     {
         return $this->belongsTo(Dusun::class, 'dusun_id');
     }
-    
+
     public function penduduks(): HasMany
     {
         return $this->hasMany(Penduduk::class, 'rt_id');

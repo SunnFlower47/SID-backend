@@ -12,13 +12,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('surat_types', function (Blueprint $table) {
-            if (!Schema::hasColumn('surat_types', 'template_code')) {
+            if (! Schema::hasColumn('surat_types', 'template_code')) {
                 $table->string('template_code')->nullable()->after('has_template');
             }
-            if (!Schema::hasColumn('surat_types', 'icon')) {
+            if (! Schema::hasColumn('surat_types', 'icon')) {
                 $table->string('icon')->nullable()->after('template_code');
             }
-            if (!Schema::hasColumn('surat_types', 'color')) {
+            if (! Schema::hasColumn('surat_types', 'color')) {
                 $table->string('color')->nullable()->after('icon');
             }
         });

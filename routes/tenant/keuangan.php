@@ -1,11 +1,11 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Tenant\Keuangan\TransparansiDesaController;
 use App\Http\Controllers\Tenant\Keuangan\AnggaranController;
 use App\Http\Controllers\Tenant\Keuangan\LaporanKeuanganController;
-use App\Http\Controllers\Tenant\Keuangan\PeraturanDesaController;
 use App\Http\Controllers\Tenant\Keuangan\MutasiBankController;
+use App\Http\Controllers\Tenant\Keuangan\PeraturanDesaController;
+use App\Http\Controllers\Tenant\Keuangan\TransparansiDesaController;
+use Illuminate\Support\Facades\Route;
 
 // MODULE 3: Keuangan
 Route::middleware([])->group(function () {
@@ -43,12 +43,12 @@ Route::middleware([])->group(function () {
 
     // ── Laporan Keuangan Desa ────────────────────────────────────
     Route::prefix('laporan-keuangan')->name('laporan-keuangan.')->controller(LaporanKeuanganController::class)->group(function () {
-        Route::get('/',               'index')         ->name('index');
-        Route::get('/pdf-realisasi',  'pdfRealisasi')  ->name('pdf-realisasi');
-        Route::get('/pdf-buku-kas',   'pdfBukuKas')    ->name('pdf-buku-kas');
-        Route::get('/pdf-proyek',     'pdfProyek')     ->name('pdf-proyek');
-        Route::get('/pdf-spp/{id}',   'pdfSpp')        ->name('pdf-spp');
-        Route::get('/pdf-kwitansi/{id}','pdfKwitansi') ->name('pdf-kwitansi');
+        Route::get('/', 'index')->name('index');
+        Route::get('/pdf-realisasi', 'pdfRealisasi')->name('pdf-realisasi');
+        Route::get('/pdf-buku-kas', 'pdfBukuKas')->name('pdf-buku-kas');
+        Route::get('/pdf-proyek', 'pdfProyek')->name('pdf-proyek');
+        Route::get('/pdf-spp/{id}', 'pdfSpp')->name('pdf-spp');
+        Route::get('/pdf-kwitansi/{id}', 'pdfKwitansi')->name('pdf-kwitansi');
     });
 
     // ── Persetujuan BPD (Peraturan Desa) ──────────────────────────

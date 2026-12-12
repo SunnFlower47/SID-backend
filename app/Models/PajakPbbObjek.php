@@ -29,8 +29,9 @@ class PajakPbbObjek extends Model
     {
         $value = $this->nop;
         if ($value && strlen($value) === 18) {
-            return substr($value, 0, 2) . '.' . substr($value, 2, 2) . '.' . substr($value, 4, 3) . '.' . substr($value, 7, 3) . '.' . substr($value, 10, 3) . '-' . substr($value, 13, 4) . '.' . substr($value, 17, 1);
+            return substr($value, 0, 2).'.'.substr($value, 2, 2).'.'.substr($value, 4, 3).'.'.substr($value, 7, 3).'.'.substr($value, 10, 3).'-'.substr($value, 13, 4).'.'.substr($value, 17, 1);
         }
+
         return $value;
     }
 

@@ -2,13 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 use App\Traits\HasWilayahLabels;
-use Spatie\Activitylog\Traits\LogsActivity;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class StrukturDesa extends Model
 {
@@ -72,7 +71,6 @@ class StrukturDesa extends Model
         return $query->with(['rtMaster', 'rwMaster', 'dusunMaster']);
     }
 
-
     /**
      * Get the kategori label
      */
@@ -105,9 +103,9 @@ class StrukturDesa extends Model
     public function getAlamatLengkapAttribute()
     {
         $alamat = $this->alamat ?? '';
+
         return "{$alamat}, RT {$this->rt_label}/RW {$this->rw_label}, {$this->dusun_label}";
     }
-
 
     /**
      * Get the status label
@@ -157,7 +155,7 @@ class StrukturDesa extends Model
      */
     public function getFotoUrlAttribute()
     {
-        if (!$this->foto) {
+        if (! $this->foto) {
             return null;
         }
 
@@ -167,23 +165,24 @@ class StrukturDesa extends Model
         }
 
         // Cek di disk default
-        if (\Illuminate\Support\Facades\Storage::exists($this->foto)) {
-            return \Illuminate\Support\Facades\Storage::url($this->foto);
+        if (Storage::exists($this->foto)) {
+            return Storage::url($this->foto);
         }
 
         // Jika tidak ada di default disk, cek di disk s3
         try {
-            if (config('filesystems.disks.s3.key') && \Illuminate\Support\Facades\Storage::disk('s3')->exists($this->foto)) {
-                return \Illuminate\Support\Facades\Storage::disk('s3')->url($this->foto);
+            if (config('filesystems.disks.s3.key') && Storage::disk('s3')->exists($this->foto)) {
+                return Storage::disk('s3')->url($this->foto);
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+        }
 
         // Jika tidak ada di s3 disk, cek di disk public (local)
-        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($this->foto)) {
-            return \Illuminate\Support\Facades\Storage::disk('public')->url($this->foto);
+        if (Storage::disk('public')->exists($this->foto)) {
+            return Storage::disk('public')->url($this->foto);
         }
 
         // Fallback default
-        return \Illuminate\Support\Facades\Storage::url($this->foto);
+        return Storage::url($this->foto);
     }
 }

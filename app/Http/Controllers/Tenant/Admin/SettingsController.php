@@ -3,19 +3,17 @@
 namespace App\Http\Controllers\Tenant\Admin;
 
 use App\Http\Controllers\Controller;
-
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
-use App\Models\User;
-use Spatie\Permission\Models\Role;
-use App\Models\Penduduk;
+use App\Models\DesaSetting;
 use App\Models\Mutasi;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\DB;
-use Spatie\Permission\Models\Permission;
+use App\Models\Penduduk;
+use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 class SettingsController extends Controller
 {
@@ -34,7 +32,7 @@ class SettingsController extends Controller
         $users = User::with(['roles', 'permissions'])->get();
         $roles = Role::with('permissions')->get();
         $permissions = Permission::all();
-        $desa_settings = \App\Models\DesaSetting::all()->keyBy('key');
+        $desa_settings = DesaSetting::all()->keyBy('key');
 
         return Inertia::render('Tenant/Settings/Index', [
             'users' => $users,
@@ -42,7 +40,7 @@ class SettingsController extends Controller
             'permissions' => $permissions,
             'permissions_structure' => config('permissions'),
             'stats' => $stats,
-            'desa_settings' => $desa_settings
+            'desa_settings' => $desa_settings,
         ]);
     }
 
@@ -53,7 +51,7 @@ class SettingsController extends Controller
 
             $request->validate([
                 'name' => 'required|string|max:255',
-                'email' => 'required|email|unique:users,email,' . $user->id,
+                'email' => 'required|email|unique:users,email,'.$user->id,
                 'password' => 'nullable|min:8',
                 'password_confirmation' => 'nullable|same:password',
                 'role' => 'required|exists:roles,id',
@@ -88,7 +86,7 @@ class SettingsController extends Controller
 
             return redirect()->back()->with('success', 'User berhasil diperbarui!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Terjadi kesalahan saat memperbarui user: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat memperbarui user: '.$e->getMessage());
         }
     }
 
@@ -126,7 +124,7 @@ class SettingsController extends Controller
 
             return redirect()->back()->with('success', 'User berhasil dibuat!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Terjadi kesalahan saat membuat user: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat membuat user: '.$e->getMessage());
         }
     }
 
@@ -165,7 +163,7 @@ class SettingsController extends Controller
 
             return redirect()->back()->with('success', 'Role berhasil diperbarui!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Terjadi kesalahan saat memperbarui role: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat memperbarui role: '.$e->getMessage());
         }
     }
 
@@ -188,7 +186,7 @@ class SettingsController extends Controller
 
             return redirect()->back()->with('success', 'Role berhasil dibuat!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Terjadi kesalahan saat membuat role: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat membuat role: '.$e->getMessage());
         }
     }
 

@@ -2,8 +2,8 @@
 
 namespace App\Services\Kependudukan;
 
-use App\Models\Penduduk;
 use App\Models\KartuKeluarga;
+use App\Models\Penduduk;
 use App\Models\Rw;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -18,7 +18,7 @@ class PendudukService
         return KartuKeluarga::withWilayah()
             ->orderBy('nkk')
             ->get()
-            ->map(function($kk) {
+            ->map(function ($kk) {
                 return [
                     'nkk' => $kk->nkk,
                     'kepala_keluarga' => $kk->nama_kepala_keluarga,
@@ -35,6 +35,7 @@ class PendudukService
     public function getMasterRwOptions()
     {
         $rws = Rw::with(['rts.dusun'])->orderBy('kode')->get();
+
         return $rws->map(function ($rw) {
             return [
                 'id' => $rw->id,
@@ -51,6 +52,7 @@ class PendudukService
             ];
         })->values();
     }
+
     /**
      * Create a new inhabitants with optional family members
      */
@@ -58,15 +60,15 @@ class PendudukService
     {
         return DB::transaction(function () use ($data, $familyMembers) {
             $kkId = null;
-            
+
             if (isset($data['kk_option'])) {
-                if ($data['kk_option'] === 'existing' && !empty($data['nkk_existing'])) {
-                    $kk = \App\Models\KartuKeluarga::where('nkk', $data['nkk_existing'])->first();
+                if ($data['kk_option'] === 'existing' && ! empty($data['nkk_existing'])) {
+                    $kk = KartuKeluarga::where('nkk', $data['nkk_existing'])->first();
                     if ($kk) {
                         $kkId = $kk->id;
                     }
-                } elseif ($data['kk_option'] === 'manual' && !empty($data['nkk'])) {
-                    $kk = \App\Models\KartuKeluarga::firstOrCreate(
+                } elseif ($data['kk_option'] === 'manual' && ! empty($data['nkk'])) {
+                    $kk = KartuKeluarga::firstOrCreate(
                         ['nkk' => $data['nkk']],
                         [
                             'alamat' => $data['alamat'] ?? 'Belum Diisi',
@@ -81,7 +83,7 @@ class PendudukService
                 }
             }
 
-            if (empty($kkId) && !empty($data['kartu_keluarga_id'])) {
+            if (empty($kkId) && ! empty($data['kartu_keluarga_id'])) {
                 $kkId = $data['kartu_keluarga_id'];
             }
 
@@ -109,10 +111,10 @@ class PendudukService
         return DB::transaction(function () use ($penduduk, $data) {
             $penduduk->update($data);
 
-            if (isset($data['nkk']) && (string)$data['nkk'] !== (string)$penduduk->nkk) {
+            if (isset($data['nkk']) && (string) $data['nkk'] !== (string) $penduduk->nkk) {
                 $newNkk = preg_replace('/\D+/', '', $data['nkk']);
                 if (strlen($newNkk) === 16) {
-                    $targetKk = \App\Models\KartuKeluarga::firstOrCreate(
+                    $targetKk = KartuKeluarga::firstOrCreate(
                         ['nkk' => $newNkk],
                         [
                             'alamat' => $penduduk->kartuKeluarga->alamat ?? 'Belum Diisi',
@@ -123,19 +125,21 @@ class PendudukService
                             'nik_kepala_keluarga' => $penduduk->nik,
                         ]
                     );
-                    
+
                     $oldKkId = $penduduk->kartu_keluarga_id;
                     $penduduk->kartu_keluarga_id = $targetKk->id;
                     $penduduk->save();
 
-                    $kkService = app(\App\Services\Kependudukan\KartuKeluargaService::class);
+                    $kkService = app(KartuKeluargaService::class);
                     $kkService->recalculate($targetKk->id);
-                    if ($oldKkId) $kkService->recalculate($oldKkId);
+                    if ($oldKkId) {
+                        $kkService->recalculate($oldKkId);
+                    }
                 }
             }
 
             if ($penduduk->kartu_keluarga_id) {
-                app(\App\Services\Kependudukan\KartuKeluargaService::class)->recalculate($penduduk->kartu_keluarga_id);
+                app(KartuKeluargaService::class)->recalculate($penduduk->kartu_keluarga_id);
             }
 
             return $penduduk->refresh();
@@ -148,8 +152,8 @@ class PendudukService
     public function updateFamilyAddress($nkk, array $data)
     {
         return DB::transaction(function () use ($nkk, $data) {
-            $kk = \App\Models\KartuKeluarga::where('nkk', $nkk)->firstOrFail();
-            
+            $kk = KartuKeluarga::where('nkk', $nkk)->firstOrFail();
+
             $kk->update([
                 'alamat' => $data['alamat'],
                 'rt_id' => $data['rt_id'],
@@ -157,8 +161,8 @@ class PendudukService
                 'dusun_id' => $data['dusun_id'] ?? $kk->dusun_id,
             ]);
 
-            app(\App\Services\Kependudukan\KartuKeluargaService::class)->recalculate($kk->id);
-            
+            app(KartuKeluargaService::class)->recalculate($kk->id);
+
             return 1;
         });
     }
@@ -169,7 +173,9 @@ class PendudukService
     protected function createFamilyMembers(Penduduk $mainPenduduk, array $members)
     {
         foreach ($members as $index => $memberData) {
-            if (empty($memberData['nik']) || empty($memberData['nama'])) continue;
+            if (empty($memberData['nik']) || empty($memberData['nama'])) {
+                continue;
+            }
 
             $familyData = array_merge($memberData, [
                 'kartu_keluarga_id' => $mainPenduduk->kartu_keluarga_id,
@@ -180,8 +186,8 @@ class PendudukService
             try {
                 Penduduk::create($familyData);
             } catch (\Exception $e) {
-                Log::error("Failed to create family member {$index}: " . $e->getMessage());
-                throw new \Exception("Gagal menambahkan anggota keluarga: " . $e->getMessage());
+                Log::error("Failed to create family member {$index}: ".$e->getMessage());
+                throw new \Exception('Gagal menambahkan anggota keluarga: '.$e->getMessage());
             }
         }
     }

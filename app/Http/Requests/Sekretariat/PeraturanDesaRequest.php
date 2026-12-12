@@ -14,13 +14,13 @@ class PeraturanDesaRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
-            'jenis_peraturan'    => ['required', 'string', 'max:255'],
-            'tahun_anggaran'     => ['required', 'integer', 'min:1900', 'max:2100'],
-            'judul'              => ['required', 'string', 'max:255'],
-            'nomor_peraturan'    => ['nullable', 'string', 'max:100'],
+            'jenis_peraturan' => ['required', 'string', 'max:255'],
+            'tahun_anggaran' => ['required', 'integer', 'min:1900', 'max:2100'],
+            'judul' => ['required', 'string', 'max:255'],
+            'nomor_peraturan' => ['nullable', 'string', 'max:100'],
             'tanggal_ditetapkan' => ['nullable', 'date'],
-            'status'             => ['required', 'in:draft,diajukan_bpd,dibahas,disetujui,ditolak'],
-            'keterangan_bpd'     => ['nullable', 'string'],
+            'status' => ['required', 'in:draft,diajukan_bpd,dibahas,disetujui,ditolak'],
+            'keterangan_bpd' => ['nullable', 'string'],
         ];
 
         if ($this->hasFile('file_dokumen')) {

@@ -18,8 +18,8 @@ return new class extends Migration
 
             // Jenis bukti pembayaran
             $table->enum('jenis_bukti', ['kwitansi', 'nota', 'spj', 'transfer', 'lainnya'])
-                  ->default('kwitansi')
-                  ->after('no_bukti');
+                ->default('kwitansi')
+                ->after('no_bukti');
 
             // Path file bukti (PDF/JPG/PNG)
             $table->string('file_bukti', 255)->nullable()->after('jenis_bukti');

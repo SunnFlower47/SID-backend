@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\StrukturDesa;
-use App\Models\Penduduk;
 use App\Http\Resources\StrukturDesaResource;
+use App\Models\Dusun;
+use App\Models\Penduduk;
+use App\Models\Rt;
+use App\Models\Rw;
+use App\Models\StrukturDesa;
 use App\Traits\ApiResponse;
-use Illuminate\Http\Request;
 
 class StrukturDesaController extends Controller
 {
@@ -30,7 +32,7 @@ class StrukturDesaController extends Controller
             return response()->json([
                 'success' => true,
                 'data' => $resolvedStruktur,
-                'grouped' => $groupedStruktur
+                'grouped' => $groupedStruktur,
             ]);
         } catch (\Exception $e) {
             return $this->errorResponse('Gagal mengambil data struktur desa', 500, $e->getMessage());
@@ -55,7 +57,7 @@ class StrukturDesaController extends Controller
             $strukturRtRw = StrukturDesa::where('status_aktif', true)
                 ->whereIn('kategori', ['ketua_rt', 'ketua_rw'])
                 ->get()
-                ->map(function($item) {
+                ->map(function ($item) {
                     return [
                         'rt' => $item->rt,
                         'rw' => $item->rw,
@@ -63,22 +65,22 @@ class StrukturDesaController extends Controller
                         'ketua_rw' => $item->kategori === 'ketua_rw' ? $item->nama : null,
                         'alamat' => $item->alamat,
                         'no_hp' => $item->no_hp,
-                        'jabatan' => $item->jabatan
+                        'jabatan' => $item->jabatan,
                     ];
                 });
 
             // If no data from struktur desa, fallback to master table
             if ($strukturRtRw->isEmpty()) {
-                $rtRw = \App\Models\Rt::with(['rwMaster', 'dusunMaster'])
+                $rtRw = Rt::with(['rwMaster', 'dusunMaster'])
                     ->get()
-                    ->map(function($rt) {
+                    ->map(function ($rt) {
                         return [
                             'rt' => $rt->kode,
                             'rw' => optional($rt->rwMaster)->kode,
-                            'ketua_rt' => 'Ketua RT ' . $rt->kode,
-                            'ketua_rw' => 'Ketua RW ' . optional($rt->rwMaster)->kode,
-                            'alamat' => 'RT ' . $rt->kode . ' RW ' . optional($rt->rwMaster)->kode,
-                            'dusun' => optional($rt->dusunMaster)->nama
+                            'ketua_rt' => 'Ketua RT '.$rt->kode,
+                            'ketua_rw' => 'Ketua RW '.optional($rt->rwMaster)->kode,
+                            'alamat' => 'RT '.$rt->kode.' RW '.optional($rt->rwMaster)->kode,
+                            'dusun' => optional($rt->dusunMaster)->nama,
                         ];
                     });
             } else {
@@ -97,14 +99,14 @@ class StrukturDesaController extends Controller
     public function masterWilayah()
     {
         try {
-            $dusun = \App\Models\Dusun::where('is_active', true)->get(['id', 'kode', 'nama']);
-            $rw = \App\Models\Rw::where('is_active', true)->get(['id', 'kode', 'nama']);
-            $rt = \App\Models\Rt::where('is_active', true)->get(['id', 'rw_id', 'dusun_id', 'kode', 'nama']);
+            $dusun = Dusun::where('is_active', true)->get(['id', 'kode', 'nama']);
+            $rw = Rw::where('is_active', true)->get(['id', 'kode', 'nama']);
+            $rt = Rt::where('is_active', true)->get(['id', 'rw_id', 'dusun_id', 'kode', 'nama']);
 
             return $this->successResponse([
                 'dusun' => $dusun,
                 'rw' => $rw,
-                'rt' => $rt
+                'rt' => $rt,
             ]);
         } catch (\Exception $e) {
             return $this->errorResponse('Gagal mengambil data master wilayah', 500, $e->getMessage());
