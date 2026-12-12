@@ -27,10 +27,23 @@
 - File:
   - docs/security-verification.md
   - docs/changelogs/2026-12-12_security_verification.md
-- Commit: 
+- Commit: 19a6a2c
 - Test: `./vendor/bin/pint --test` penuh (passed), `php artisan test` (144 passed, 3 skipped; 555 assertions), `npm run build` (sukses), `git diff` diverifikasi bebas secret dan PII asli.
 - Dampak/risiko: Nol risiko fungsional (hanya dokumentasi audit).
-- Rollback: `git revert <commit_hash>`
+- Rollback: `git revert 19a6a2c`
 - Tindakan manual: Tinjau `docs/security-verification.md`, lakukan cek manual yang terdaftar, dan tentukan persetujuan batch perbaikan prioritas B.10.
+
+## [15:27] fix(csp) -- Izinkan origin SeaweedFS lokal (:8333) di CSP khusus environment local/testing
+- Ringkasan: Menambahkan `http://localhost:8333` dan `http://127.0.0.1:8333` ke direktif `img-src` dan `connect-src` pada `CspNonceMiddleware` khusus saat `app()->environment(['local', 'testing'])` agar gambar S3 dari SeaweedFS lokal tidak terblokir CSP di browser, tanpa memaparkan host lokal tersebut pada environment `production`. Menambahkan test `test_csp_allows_local_seaweedfs_only_in_non_production` di `SecurityHeadersTest`.
+- File:
+  - app/Http/Middleware/CspNonceMiddleware.php
+  - tests/Feature/SecurityHeadersTest.php
+  - docs/changelogs/2026-12-12_security_verification.md
+- Commit: 
+- Test: `./vendor/bin/pint --test` penuh (passed), `php artisan test` (148 passed, 0 skipped, 562 assertions; 10.23s), `npm run build` (sukses).
+- Dampak/risiko: Sangat rendah; origin `:8333` tidak muncul di produksi.
+- Rollback: `git revert <commit_hash>`
+- Tindakan manual: Tidak ada.
+
 
 
