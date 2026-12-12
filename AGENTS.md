@@ -16,14 +16,15 @@ Dokumen ini adalah instruksi operasional wajib bagi AI agent yang bekerja di rep
 1. **Branch Terpisah**: Selalu buat dan bekerja di branch fitur/perbaikan (`fix/*`, `feat/*`, `chore/*`). Dilarang keras push atau commit langsung ke branch `main`.
 2. **Commit Kecil & Rapi**: Terapkan *1 perubahan logis = 1 commit kecil* menggunakan format [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `refactor:`, `chore:`, `test:`, `docs:`).
 3. **Persetujuan Perubahan Kritis**: Rencanakan dan tampilkan rencana perubahan terlebih dahulu sebelum menyentuh autentikasi, RBAC/permission, skema database, penanganan storage/berkas warga, atau arsitektur proxy. Tunggu persetujuan user.
-4. **Kontrak Lintas Repo**: Perubahan pada protokol proxy V2 atau API publik portal wajib diterapkan di kedua repositori (`sistem-desa-cibatu` & `cibatu-vibe-ai`) pada branch bernama sama. Sumber kebenaran tunggal spesifikasi adalah [docs/proxy-signature.md](file:///d:/SISTEM-DESA-CIBATU/sistem-desa-cibatu/docs/proxy-signature.md) dan test vectors.
+4. **Kontrak Lintas Repo**: Perubahan pada protokol proxy V2 atau API publik portal wajib diterapkan di kedua repositori (`sistem-desa-cibatu` & `cibatu-vibe-ai`) pada branch bernama sama, serta dicatat di `docs/COMPATIBILITY.md`. Sumber kebenaran tunggal spesifikasi adalah [docs/proxy-signature.md](file:///d:/SISTEM-DESA-CIBATU/sistem-desa-cibatu/docs/proxy-signature.md) dan test vectors.
 5. **Integritas Pengujian**: Dilarang melonggarkan test, linter, atau guard arsitektur hanya agar lulus. Laporkan output pengujian nyata (pass/fail/skip) apa adanya. Setiap klaim keamanan wajib memiliki bukti pengujian konkret.
-6. **Batasan Tindakan Git**: Agent dilarang menjalankan `git merge` ke `main` dan dilarang menjalankan `git push`. Kedua tindakan ini sepenuhnya wewenang pemilik proyek.
+6. **Batasan Tindakan Git**: Agent dilarang menjalankan `git merge` ke `main`, `git push`, maupun `git tag`. Ketiga tindakan ini sepenuhnya wewenang pemilik proyek.
 7. **Prinsip Berhenti & Tanya**: Jika instruksi ambigu, ada potensi konflik data, atau berisiko mengunci akses admin, **berhenti segera dan tanyakan kepada user**.
 
 ---
 
-## C. Changelog Wajib
+## C. Changelog & Manajemen Versi
+### C.1 Changelog Harian
 Setiap perubahan yang di-commit **wajib** dicatat pada berkas changelog harian di folder `docs/changelogs/YYYY-MM-DD_<topik>.md` (1 berkas per hari). Entri commit tanpa catatan changelog dianggap belum selesai.
 
 Format entri changelog:
@@ -38,6 +39,14 @@ Format entri changelog:
 - Tindakan manual: Hal yang wajib dilakukan user (misal: jalankan seeder di produksi, rotasi kunci)
 ```
 *Catatan hash commit*: Boleh dikosongkan atau diperbarui pada commit berikutnya jika diperlukan. Dilarang membuat commit terpisah semata-mata untuk memperbarui hash changelog.
+
+### C.2 Manajemen Versi & Rilis (SemVer)
+- **Skema**: SemVer `MAJOR.MINOR.PATCH` dengan annotated tag `vX.Y.Z` (melanjutkan seri `1.x` → `2.x`). Versi hanya naik saat persiapan merge ke `main`, bukan tiap commit di branch kerja.
+- **Aturan kenaikan**: `fix`/`security`/`chore` = **PATCH**, `feat` = **MINOR**, *breaking change* (kontrak proxy, skema DB merusak, route aktif dihapus) = **MAJOR**.
+- **Sumber kebenaran tunggal**: Berkas `VERSION` di root, dibaca aplikasi lewat `config('app.version')`. Versi **hanya** ditampilkan di UI admin yang sudah login, **dilarang** terekspos di halaman publik, API publik, atau `/up`.
+- **Ringkasan rilis**: `CHANGELOG.md` di root (format *Keep a Changelog*: `Added`/`Changed`/`Fixed`/`Security`/`Removed`), ringkas per versi dan menautkan ke `docs/changelogs/`.
+- **Prosedur rilis**: Pada commit terakhir branch siap merge, agent membuat `chore(release): vX.Y.Z` (memperbarui `VERSION`, `CHANGELOG.md` beserta catatan migrasi/rollback, dan `docs/COMPATIBILITY.md` bila relevan), lalu melaporkan perintah `git tag -a vX.Y.Z -m "..."` untuk dijalankan pemilik proyek setelah merge.
+- **Kompatibilitas**: Pasangan versi frontend–backend dan versi protokol proxy (`CIBATU-PROXY-V2`) dicatat terpisah di `docs/COMPATIBILITY.md`.
 
 ---
 
@@ -77,6 +86,7 @@ Jika perubahan memengaruhi variabel lingkungan, rute endpoint baru, struktur tab
 - [ ] Build aset frontend berhasil dijalankan (`npm run build` sukses).
 - [ ] Build Docker berhasil (`docker build -f Dockerfile.prod .`) bila perubahan menyentuh Dockerfile, konfigurasi server, atau dependensi paket.
 - [ ] Entri changelog harian telah dicatat di `docs/changelogs/`.
+- [ ] Bila siap merge ke `main`: commit `chore(release): vX.Y.Z` (`VERSION` & `CHANGELOG.md`) sudah disiapkan beserta perintah `git tag` untuk pemilik proyek.
 - [ ] Dokumentasi di `docs/` telah diperbarui jika ada perubahan skema/env/endpoint/arsitektur.
 - [ ] `git diff` telah diperiksa bersih dari data PII warga, password, atau API key.
 - [ ] Terdapat catatan prosedur *rollback* untuk perubahan berisiko.

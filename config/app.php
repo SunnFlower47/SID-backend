@@ -17,6 +17,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Application Version
+    |--------------------------------------------------------------------------
+    |
+    | Single source of truth loaded from the root VERSION file (SemVer).
+    | Must only be exposed to authenticated admin layouts, never public routes.
+    |
+    */
+
+    'version' => trim((string) (@file_get_contents(base_path('VERSION')) ?: '0.0.0')),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |
