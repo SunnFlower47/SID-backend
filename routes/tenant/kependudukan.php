@@ -24,7 +24,7 @@ Route::middleware([])->group(function () {
                 'rwList' => Rw::orderBy('kode')->get(),
                 'dusunList' => Dusun::orderBy('nama')->get(),
             ]);
-        })->name('export-dinamis.index');
+        })->middleware('can:penduduk.export')->name('export-dinamis.index');
         Route::get('/check-nik', 'checkNIKExists')->name('check-nik');
         Route::get('/search', 'search')->name('search');
         Route::get('/family/{nkk}/address', 'showFamilyAddressForm')->name('family.address.form');
@@ -35,10 +35,12 @@ Route::middleware([])->group(function () {
 
     // Mutasi routes
     Route::prefix('mutasi')->name('mutasi.')->controller(MutasiController::class)->group(function () {
-        Route::get('/search-kk', 'searchKK')->name('search-kk');
-        Route::get('/search-penduduk', 'searchPenduduk')->name('search-penduduk');
-        Route::get('/get-anggota-keluarga', 'getAnggotaKeluarga')->name('get-anggota-keluarga');
-        Route::get('/check-nkk', 'checkNKKExists')->name('check-nkk');
+        Route::middleware('throttle:60,1')->group(function () {
+            Route::get('/search-kk', 'searchKK')->name('search-kk');
+            Route::get('/search-penduduk', 'searchPenduduk')->name('search-penduduk');
+            Route::get('/get-anggota-keluarga', 'getAnggotaKeluarga')->name('get-anggota-keluarga');
+            Route::get('/check-nkk', 'checkNKKExists')->name('check-nkk');
+        });
         Route::post('/undo/{mutasi}', 'undo')->name('undo');
         Route::delete('/cancel/{mutasi}', 'cancel')->name('cancel');
         Route::get('/{mutasi}/print-kematian', 'printSuratKematian')->name('print-kematian');

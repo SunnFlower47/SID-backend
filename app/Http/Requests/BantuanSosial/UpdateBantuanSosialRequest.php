@@ -8,7 +8,7 @@ class UpdateBantuanSosialRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('pelayanan_informasi');
+        return $this->user()?->can('bantuan_sosial.edit') ?? false;
     }
 
     public function rules(): array

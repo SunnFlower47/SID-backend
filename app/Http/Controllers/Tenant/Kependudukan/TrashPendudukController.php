@@ -16,7 +16,9 @@ class TrashPendudukController extends Controller
      */
     public function index(Request $request)
     {
-        Gate::authorize('settings.view');
+        if (! Gate::any(['penduduk.restore', 'penduduk.force_delete'])) {
+            abort(403, 'Anda tidak memiliki izin mengakses tempat sampah penduduk.');
+        }
 
         $query = Penduduk::onlyTrashed()
             ->doesntHave('mutasis')
@@ -44,7 +46,7 @@ class TrashPendudukController extends Controller
      */
     public function restore($id)
     {
-        Gate::authorize('settings.view');
+        Gate::authorize('penduduk.restore');
 
         $penduduk = Penduduk::onlyTrashed()->findOrFail($id);
         $penduduk->restore();
@@ -57,7 +59,7 @@ class TrashPendudukController extends Controller
      */
     public function forceDelete($id)
     {
-        Gate::authorize('settings.view');
+        Gate::authorize('penduduk.force_delete');
 
         $penduduk = Penduduk::onlyTrashed()->findOrFail($id);
         $nama = $penduduk->nama;

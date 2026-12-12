@@ -25,7 +25,7 @@ class PendudukControllerTest extends TestCase
 
         // Create user and assign role
         $this->user = User::factory()->create();
-        $role = Role::create(['name' => 'Super Admin', 'guard_name' => 'web']);
+        $role = Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
         $this->user->assignRole($role);
 
         // Mocking can:kependudukan middleware

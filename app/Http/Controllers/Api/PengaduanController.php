@@ -5,12 +5,30 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Pengaduan;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 class PengaduanController extends Controller
 {
+    /**
+     * Explicit whitelist of fields that public citizens are permitted to submit.
+     * Excludes admin-only fields: tanggapan, tanggal_tanggapan, user_id, and status.
+     */
+    private const PUBLIC_ALLOWED_FIELDS = [
+        'nama_pelapor',
+        'nik_pelapor',
+        'telepon',
+        'email',
+        'alamat',
+        'kategori',
+        'judul',
+        'deskripsi',
+        'lokasi',
+        'prioritas',
+    ];
+
     /**
      * Get list of pengaduan (public)
      */
@@ -59,15 +77,15 @@ class PengaduanController extends Controller
         try {
             DB::beginTransaction();
 
-            $data = $request->all();
+            $data = Arr::only($validator->validated(), self::PUBLIC_ALLOWED_FIELDS);
             $data['status'] = 'baru';
 
-            // Handle photo uploads
+            // Handle photo uploads (stored on explicit private disk with UUID + MIME-derived extension)
             if ($request->hasFile('foto')) {
                 $photos = [];
                 $files = is_array($request->file('foto')) ? $request->file('foto') : [$request->file('foto')];
                 foreach ($files as $photo) {
-                    $ext = $photo->getClientOriginalExtension() ?: 'jpg';
+                    $ext = $photo->extension() ?: 'jpg';
                     $filename = (string) Str::uuid().'.'.$ext;
                     $path = $photo->storeAs('pengaduan', $filename, 'local');
                     $photos[] = $path;

@@ -95,10 +95,10 @@ export default function Navbar({ toggleMobileSidebar, toggleDesktopSidebar, side
         };
     }, []);
 
-    const markAsRead = async (id) => {
+    const markAsRead = async (id, type) => {
         try {
-            await axios.post(route('notifications.mark-read'), { id });
-            setNotifications(prev => prev.map(n => n.id === id ? { ...n, read_at: new Date() } : n));
+            await axios.post(route('notifications.mark-read'), { id, type });
+            setNotifications(prev => prev.map(n => (n.id === id && n.type === type) ? { ...n, read_at: new Date().toISOString() } : n));
             setUnreadCount(prev => Math.max(0, prev - 1));
         } catch (error) {
             console.error('Failed to mark notification as read');
@@ -201,7 +201,7 @@ export default function Navbar({ toggleMobileSidebar, toggleDesktopSidebar, side
                                             {notifications.map((notif, i) => (
                                                 <div
                                                     key={i}
-                                                    onClick={() => markAsRead(notif.id)}
+                                                    onClick={() => markAsRead(notif.id, notif.type)}
                                                     className={cn(
                                                         "p-4 hover:bg-gray-50 transition-colors cursor-pointer flex gap-4 items-start group",
                                                         !notif.read_at ? "bg-green-50/20" : ""

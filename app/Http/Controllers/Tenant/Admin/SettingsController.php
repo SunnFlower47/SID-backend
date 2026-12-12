@@ -7,6 +7,7 @@ use App\Models\DesaSetting;
 use App\Models\Mutasi;
 use App\Models\Penduduk;
 use App\Models\User;
+use App\Services\Security\RoleHierarchyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -17,6 +18,8 @@ use Spatie\Permission\Models\Role;
 
 class SettingsController extends Controller
 {
+    public function __construct(protected RoleHierarchyService $roleHierarchy) {}
+
     public function index()
     {
         Gate::authorize('settings.view');
@@ -44,87 +47,131 @@ class SettingsController extends Controller
         ]);
     }
 
+    public function users()
+    {
+        Gate::authorize('users.manage');
+
+        return redirect()->route('settings.index', ['tab' => 'users']);
+    }
+
     public function updateUser(Request $request, User $user)
     {
+        Gate::authorize('users.edit');
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email,'.$user->id,
+            'password' => 'nullable|min:8',
+            'password_confirmation' => 'nullable|same:password',
+            'role' => 'required|exists:roles,id',
+            'permissions' => 'nullable|array',
+            'permissions.*' => 'exists:permissions,id',
+        ]);
+
+        /** @var User $actor */
+        $actor = Auth::user();
+        $targetRole = Role::findOrFail($validated['role']);
+        $requestedPermissions = $request->has('permissions') ? ($validated['permissions'] ?? []) : null;
+
+        // Enforce strict hierarchy & anti-escalation BEFORE try/catch so 403/422 is deterministic
+        $this->roleHierarchy->assertCanManageTargetUser($actor, $user, allowSelfNonRoleEdit: true);
+        $this->roleHierarchy->assertCanAssignRole($actor, $targetRole, $user);
+        $this->roleHierarchy->assertCanManageDirectPermissions($actor, $requestedPermissions, $user);
+        $this->roleHierarchy->assertNotRemovingLastSuperAdmin($user, $targetRole->name);
+
+        $oldRoles = $user->getRoleNames()->values()->all();
+        $oldDirectPermissions = $user->permissions()->pluck('name')->sort()->values()->all();
+
         try {
-            Gate::authorize('users.edit');
+            $user->name = $validated['name'];
+            $user->email = $validated['email'];
 
-            $request->validate([
-                'name' => 'required|string|max:255',
-                'email' => 'required|email|unique:users,email,'.$user->id,
-                'password' => 'nullable|min:8',
-                'password_confirmation' => 'nullable|same:password',
-                'role' => 'required|exists:roles,id',
-                'permissions' => 'nullable|array',
-                'permissions.*' => 'exists:permissions,id',
-            ]);
-
-            $user->name = $request->name;
-            $user->email = $request->email;
-
-            if ($request->password) {
-                $user->password = Hash::make($request->password);
+            if (! empty($validated['password'])) {
+                $user->password = Hash::make($validated['password']);
             }
 
             $user->save();
+            $user->syncRoles([$targetRole->name]);
 
-            $role = Role::find($request->role);
-            if ($role) {
-                $user->syncRoles([$role->name]);
-            } else {
-                throw new \Exception('Role tidak ditemukan');
+            if ($requestedPermissions !== null && $this->roleHierarchy->isSuperAdmin($actor)) {
+                $permissionNames = Permission::whereIn('id', $requestedPermissions)->pluck('name')->all();
+                $user->syncPermissions($permissionNames);
             }
 
-            if ($request->has('permissions')) {
-                if (is_array($request->permissions)) {
-                    $permissionNames = Permission::whereIn('id', $request->permissions)->pluck('name')->toArray();
-                    $user->syncPermissions($permissionNames);
-                } else {
-                    $user->syncPermissions([]);
-                }
-            }
+            $newRoles = $user->fresh()->getRoleNames()->values()->all();
+            $newDirectPermissions = $user->fresh()->permissions()->pluck('name')->sort()->values()->all();
+
+            activity('rbac')
+                ->causedBy($actor)
+                ->performedOn($user)
+                ->withProperties([
+                    'action' => 'user.updated',
+                    'target_user_id' => $user->id,
+                    'old_roles' => $oldRoles,
+                    'new_roles' => $newRoles,
+                    'old_direct_permissions' => $oldDirectPermissions,
+                    'new_direct_permissions' => $newDirectPermissions,
+                    'password_changed' => ! empty($validated['password']),
+                ])
+                ->log('Memperbarui akun pengguna dan penetapan role');
 
             return redirect()->back()->with('success', 'User berhasil diperbarui!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Terjadi kesalahan saat memperbarui user: '.$e->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat memperbarui user.');
         }
     }
 
     public function createUser(Request $request)
     {
+        Gate::authorize('users.create');
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users',
+            'password' => 'required|min:8|confirmed',
+            'role' => 'required|exists:roles,id',
+            'permissions' => 'nullable|array',
+            'permissions.*' => 'exists:permissions,id',
+        ]);
+
+        /** @var User $actor */
+        $actor = Auth::user();
+        $targetRole = Role::findOrFail($validated['role']);
+        $requestedPermissions = $request->has('permissions') ? ($validated['permissions'] ?? []) : null;
+
+        // Enforce strict hierarchy & anti-escalation BEFORE try/catch so 403 is deterministic
+        $this->roleHierarchy->assertCanAssignRole($actor, $targetRole);
+        $this->roleHierarchy->assertCanManageDirectPermissions($actor, $requestedPermissions);
+
         try {
-            Gate::authorize('users.create');
-
-            $request->validate([
-                'name' => 'required|string|max:255',
-                'email' => 'required|email|unique:users',
-                'password' => 'required|min:8|confirmed',
-                'role' => 'required|exists:roles,id',
-                'permissions' => 'nullable|array',
-                'permissions.*' => 'exists:permissions,id',
-            ]);
-
             $user = User::create([
-                'name' => $request->name,
-                'email' => $request->email,
-                'password' => Hash::make($request->password),
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => Hash::make($validated['password']),
             ]);
 
-            $role = Role::find($request->role);
-            if ($role) {
-                $user->assignRole($role->name);
-            } else {
-                throw new \Exception('Role tidak ditemukan');
+            $user->assignRole($targetRole->name);
+
+            $assignedDirectPermissions = [];
+            if (! empty($requestedPermissions) && $this->roleHierarchy->isSuperAdmin($actor)) {
+                $assignedDirectPermissions = Permission::whereIn('id', $requestedPermissions)->pluck('name')->sort()->values()->all();
+                $user->syncPermissions($assignedDirectPermissions);
             }
 
-            if ($request->has('permissions') && is_array($request->permissions)) {
-                $permissionNames = Permission::whereIn('id', $request->permissions)->pluck('name')->toArray();
-                $user->syncPermissions($permissionNames);
-            }
+            activity('rbac')
+                ->causedBy($actor)
+                ->performedOn($user)
+                ->withProperties([
+                    'action' => 'user.created',
+                    'target_user_id' => $user->id,
+                    'new_roles' => [$targetRole->name],
+                    'new_direct_permissions' => $assignedDirectPermissions,
+                ])
+                ->log('Membuat akun pengguna baru dengan role '.$targetRole->name);
 
             return redirect()->back()->with('success', 'User berhasil dibuat!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Terjadi kesalahan saat membuat user: '.$e->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat membuat user.');
         }
     }
 
@@ -132,61 +179,113 @@ class SettingsController extends Controller
     {
         Gate::authorize('users.delete');
 
-        if ($user->id === Auth::id()) {
-            return redirect()->back()->with('error', 'Tidak dapat menghapus akun sendiri!');
-        }
+        /** @var User $actor */
+        $actor = Auth::user();
+
+        $this->roleHierarchy->assertCanManageTargetUser($actor, $user, allowSelfNonRoleEdit: false);
+        $this->roleHierarchy->assertNotRemovingLastSuperAdmin($user);
+
+        $deletedRoles = $user->getRoleNames()->values()->all();
+        $deletedUserId = $user->id;
 
         $user->delete();
+
+        activity('rbac')
+            ->causedBy($actor)
+            ->withProperties([
+                'action' => 'user.deleted',
+                'target_user_id' => $deletedUserId,
+                'old_roles' => $deletedRoles,
+            ])
+            ->log('Menghapus akun pengguna #'.$deletedUserId);
 
         return redirect()->back()->with('success', 'User berhasil dihapus!');
     }
 
     public function updateRole(Request $request, Role $role)
     {
+        Gate::authorize('roles.edit');
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255|unique:roles,name,'.$role->id,
+            'permissions' => 'nullable|array',
+            'permissions.*' => 'exists:permissions,id',
+        ]);
+
+        /** @var User $actor */
+        $actor = Auth::user();
+        $requestedPermissions = $validated['permissions'] ?? [];
+
+        $this->roleHierarchy->assertCanManageRole($actor, $role, $validated['name'], $requestedPermissions);
+
+        $oldName = $role->name;
+        $oldPermissions = $role->permissions()->pluck('name')->sort()->values()->all();
+
         try {
-            Gate::authorize('roles.edit');
-
-            $request->validate([
-                'name' => 'required|string|max:255',
-                'permissions' => 'array',
-            ]);
-
-            $role->name = $request->name;
+            $role->name = $validated['name'];
             $role->save();
 
-            if ($request->permissions && is_array($request->permissions)) {
-                $permissionNames = Permission::whereIn('id', $request->permissions)->pluck('name')->toArray();
-                $role->syncPermissions($permissionNames);
-            } else {
-                $role->syncPermissions([]);
-            }
+            $permissionNames = ! empty($requestedPermissions)
+                ? Permission::whereIn('id', $requestedPermissions)->pluck('name')->sort()->values()->all()
+                : [];
+            $role->syncPermissions($permissionNames);
+
+            activity('rbac')
+                ->causedBy($actor)
+                ->performedOn($role)
+                ->withProperties([
+                    'action' => 'role.updated',
+                    'old_name' => $oldName,
+                    'new_name' => $role->name,
+                    'old_permissions_count' => count($oldPermissions),
+                    'new_permissions_count' => count($permissionNames),
+                ])
+                ->log('Memperbarui role '.$role->name);
 
             return redirect()->back()->with('success', 'Role berhasil diperbarui!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Terjadi kesalahan saat memperbarui role: '.$e->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat memperbarui role.');
         }
     }
 
     public function createRole(Request $request)
     {
+        Gate::authorize('roles.create');
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255|unique:roles',
+            'permissions' => 'nullable|array',
+            'permissions.*' => 'exists:permissions,id',
+        ]);
+
+        /** @var User $actor */
+        $actor = Auth::user();
+        $requestedPermissions = $validated['permissions'] ?? [];
+
+        $this->roleHierarchy->assertCanManageRole($actor, null, $validated['name'], $requestedPermissions);
+
         try {
-            Gate::authorize('roles.create');
+            $role = Role::create(['name' => $validated['name'], 'guard_name' => 'web']);
 
-            $request->validate([
-                'name' => 'required|string|max:255|unique:roles',
-                'permissions' => 'array',
-            ]);
-
-            $role = Role::create(['name' => $request->name]);
-
-            if ($request->permissions && is_array($request->permissions)) {
-                $permissionNames = Permission::whereIn('id', $request->permissions)->pluck('name')->toArray();
+            $permissionNames = [];
+            if (! empty($requestedPermissions)) {
+                $permissionNames = Permission::whereIn('id', $requestedPermissions)->pluck('name')->sort()->values()->all();
                 $role->givePermissionTo($permissionNames);
             }
 
+            activity('rbac')
+                ->causedBy($actor)
+                ->performedOn($role)
+                ->withProperties([
+                    'action' => 'role.created',
+                    'role_name' => $role->name,
+                    'permissions_count' => count($permissionNames),
+                ])
+                ->log('Membuat role baru '.$role->name);
+
             return redirect()->back()->with('success', 'Role berhasil dibuat!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Terjadi kesalahan saat membuat role: '.$e->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat membuat role.');
         }
     }
 
@@ -194,11 +293,25 @@ class SettingsController extends Controller
     {
         Gate::authorize('roles.delete');
 
+        /** @var User $actor */
+        $actor = Auth::user();
+
+        $this->roleHierarchy->assertCanManageRole($actor, $role, isDelete: true);
+
         if ($role->users()->count() > 0) {
             return redirect()->back()->with('error', 'Role tidak dapat dihapus karena masih digunakan oleh user!');
         }
 
+        $deletedRoleName = $role->name;
         $role->delete();
+
+        activity('rbac')
+            ->causedBy($actor)
+            ->withProperties([
+                'action' => 'role.deleted',
+                'role_name' => $deletedRoleName,
+            ])
+            ->log('Menghapus role '.$deletedRoleName);
 
         return redirect()->back()->with('success', 'Role berhasil dihapus!');
     }

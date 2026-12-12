@@ -297,8 +297,17 @@ class MutasiController extends Controller
     // Search helper methods
     public function searchKK(Request $request)
     {
-        $search = $request->get('query');
+        if (! Gate::any(['mutasi.view', 'kartu_keluarga.view', 'pisah-kk.view'])) {
+            abort(403, 'Anda tidak memiliki izin mencari data Kartu Keluarga.');
+        }
+
+        $search = trim((string) $request->get('query', ''));
+        if (mb_strlen($search) < 3) {
+            return response()->json([]);
+        }
+
         $kks = KartuKeluarga::withWilayah()
+            ->select('id', 'nkk', 'nama_kepala_keluarga', 'alamat', 'rt_id', 'rw_id', 'dusun_id')
             ->where(function ($q) use ($search) {
                 $q->where('nkk', 'like', "%{$search}%")
                     ->orWhere('nama_kepala_keluarga', 'like', "%{$search}%");
@@ -317,7 +326,6 @@ class MutasiController extends Controller
                 'rt_id' => $kk->rt_id,
                 'rw_id' => $kk->rw_id,
                 'dusun_id' => $kk->dusun_id,
-
                 'jumlah_anggota' => $kk->anggota_aktif,
             ];
         })->values();
@@ -327,37 +335,57 @@ class MutasiController extends Controller
 
     public function searchPenduduk(Request $request)
     {
-        $search = $request->get('query');
+        if (! Gate::any(['mutasi.view', 'penduduk.view', 'struktur-desa.create', 'struktur-desa.edit'])) {
+            abort(403, 'Anda tidak memiliki izin mencari data penduduk.');
+        }
+
+        $search = trim((string) $request->get('query', ''));
+        if (mb_strlen($search) < 3) {
+            return response()->json([]);
+        }
+
         $penduduks = Penduduk::withWilayah()
-            ->select('id', 'nik', 'nama', 'kartu_keluarga_id', 'agama', 'jenis_kelamin', 'tanggal_lahir')
+            ->select('id', 'nik', 'nama', 'kartu_keluarga_id', 'alamat', 'rt_id', 'rw_id', 'dusun_id')
             ->where(function ($q) use ($search) {
                 $q->where('nik', 'like', "%{$search}%")
                     ->orWhere('nama', 'like', "%{$search}%");
             })
             ->limit(10)->get()
             ->map(function ($p) {
-                $p->rt_label = optional($p->rtMaster)->kode;
-                $p->rw_label = optional($p->rwMaster)->kode;
-                $p->dusun_label = optional($p->dusunMaster)->nama;
-                // Ensure address is also from source of truth
-                $p->alamat = $p->alamat;
-
-                return $p;
-            });
+                return [
+                    'id' => $p->id,
+                    'nik' => $p->nik,
+                    'nama' => $p->nama,
+                    'alamat' => $p->alamat,
+                    'rt_id' => $p->rt_id,
+                    'rw_id' => $p->rw_id,
+                    'dusun_id' => $p->dusun_id,
+                    'rt_label' => optional($p->rtMaster)->kode,
+                    'rw_label' => optional($p->rwMaster)->kode,
+                    'dusun_label' => optional($p->dusunMaster)->nama,
+                ];
+            })->values();
 
         return response()->json($penduduks);
     }
 
     public function checkNKKExists(Request $request)
     {
-        $nkk = $request->get('nkk');
+        if (! Gate::any(['mutasi.view', 'kartu_keluarga.create', 'penduduk.create', 'pisah-kk.create'])) {
+            abort(403, 'Anda tidak memiliki izin memeriksa NKK.');
+        }
 
-        if (! $nkk) {
+        $nkk = trim((string) $request->get('nkk', ''));
+
+        if (mb_strlen($nkk) < 3) {
             return response()->json(['exists' => false, 'data' => null]);
         }
 
         // 1. Search in Source of Truth (kartu_keluargas table)
-        $kk = KartuKeluarga::where('nkk', $nkk)->first();
+        $kk = KartuKeluarga::withWilayah()
+            ->select('id', 'nkk', 'nama_kepala_keluarga', 'alamat', 'rt_id', 'rw_id', 'dusun_id')
+            ->where('nkk', $nkk)
+            ->first();
 
         if ($kk) {
             return response()->json([
@@ -378,6 +406,7 @@ class MutasiController extends Controller
 
         // 2. Fallback to Penduduk table (Legacy/Search mode)
         $pendudukKK = Penduduk::withWilayah()
+            ->select('id', 'nama', 'kartu_keluarga_id', 'alamat', 'rt_id', 'rw_id', 'dusun_id')
             ->whereHas('kartuKeluarga', function ($q) use ($nkk) {
                 $q->where('nkk', $nkk);
             })
@@ -391,7 +420,7 @@ class MutasiController extends Controller
         return response()->json([
             'exists' => true,
             'data' => [
-                'nkk' => $pendudukKK->kartuKeluarga->nkk ?? $pendudukKK->nkk,
+                'nkk' => $pendudukKK->kartuKeluarga->nkk ?? $nkk,
                 'kepala_keluarga' => $pendudukKK->nama,
                 'alamat' => $pendudukKK->kartuKeluarga->alamat ?? $pendudukKK->alamat,
                 'rt_id' => $pendudukKK->kartuKeluarga->rt_id ?? $pendudukKK->rt_id,
@@ -460,14 +489,18 @@ class MutasiController extends Controller
 
     public function getAnggotaKeluarga(Request $request)
     {
-        $nkk = $request->query('nkk');
+        if (! Gate::any(['mutasi.view', 'pisah-kk.view', 'kartu_keluarga.view'])) {
+            abort(403, 'Anda tidak memiliki izin melihat anggota keluarga.');
+        }
+
+        $nkk = trim((string) $request->query('nkk', ''));
         $excludeId = $request->query('exclude_id');
 
-        if (! $nkk) {
+        if (mb_strlen($nkk) < 3) {
             return response()->json([]);
         }
 
-        $kk = KartuKeluarga::where('nkk', $nkk)->first();
+        $kk = KartuKeluarga::select('id')->where('nkk', $nkk)->first();
         if (! $kk) {
             return response()->json([]);
         }
@@ -477,6 +510,7 @@ class MutasiController extends Controller
                 return $query->where('id', '!=', $excludeId);
             })
             ->select('id', 'nik', 'nama', 'kedudukan_keluarga', 'kartu_keluarga_id')
+            ->limit(25)
             ->get();
 
         return response()->json($anggota);

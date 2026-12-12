@@ -118,7 +118,6 @@ Route::middleware([])->group(function () {
         Route::get('/desa', 'index')->name('desa');
         Route::put('/desa', 'update')->name('desa.update');
         Route::put('/desa/{key}', 'updateSetting')->name('desa.update-setting');
-        Route::post('/desa/reset', 'reset')->name('desa.reset');
         Route::get('/desa/export', 'export')->name('desa.export');
         Route::post('/desa/import', 'import')->name('desa.import');
     });
