@@ -10,6 +10,7 @@ use App\Services\DocxToPdfService;
 use App\Services\Pelayanan\SuratPengajuanService;
 use App\Services\Pelayanan\SuratService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -66,6 +67,8 @@ class TteController extends Controller
      */
     public function sign(Request $request, SuratPengajuan $suratPengajuan)
     {
+        Gate::authorize('surat.tte');
+
         $request->validate([
             'passphrase' => ['required', 'string', 'min:4'],
             'nik' => ['required', 'string', 'size:16'],

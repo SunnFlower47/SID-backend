@@ -62,7 +62,7 @@ Route::middleware([])->group(function () {
         // TTE (Tanda Tangan Elektronik BSrE) Routes
         Route::prefix('tte')->name('tte.')->controller(TteController::class)->group(function () {
             Route::get('/{suratPengajuan}/status', 'checkStatus')->name('status');   // Cek status sertifikat
-            Route::post('/{suratPengajuan}/sign', 'sign')->name('sign');           // Proses TTE
+            Route::post('/{suratPengajuan}/sign', 'sign')->middleware('can:surat.tte')->name('sign');           // Proses TTE
             Route::get('/{suratPengajuan}/download', 'download')->name('download');   // Download PDF TTE
             Route::post('/{suratPengajuan}/verify', 'verify')->name('verify');       // Verifikasi TTE
         });

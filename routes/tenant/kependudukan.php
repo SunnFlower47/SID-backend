@@ -24,7 +24,7 @@ Route::middleware([])->group(function () {
                 'rwList' => Rw::orderBy('kode')->get(),
                 'dusunList' => Dusun::orderBy('nama')->get(),
             ]);
-        })->name('export-dinamis.index');
+        })->middleware('can:penduduk.export')->name('export-dinamis.index');
         Route::get('/check-nik', 'checkNIKExists')->name('check-nik');
         Route::get('/search', 'search')->name('search');
         Route::get('/family/{nkk}/address', 'showFamilyAddressForm')->name('family.address.form');

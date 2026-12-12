@@ -33,11 +33,47 @@ use App\Models\Rw;
 use App\Services\Administrasi\BukuAdministrasiService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Maatwebsite\Excel\Facades\Excel;
 
 class BukuAdministrasiController extends Controller
 {
+    private const ALLOWED_BUKU = [
+        'peraturan-desa',
+        'keputusan-kades',
+        'inventaris-kekayaan',
+        'tanah-kas-desa',
+        'aparat-pemerintah',
+        'buku-agenda',
+        'tanah-di-desa',
+        'buku-ekspedisi',
+        'kader-pemberdayaan',
+        'buku-induk-penduduk',
+        'buku-mutasi-penduduk',
+        'buku-rekapitulasi-penduduk',
+        'buku-penduduk-sementara',
+        'buku-ktp-kk',
+        'buku-apb-desa',
+        'buku-rab',
+        'buku-kas-pembantu-kegiatan',
+        'buku-kas-umum',
+        'buku-kas-pembantu-pajak',
+        'buku-bank-desa',
+        'rkp-desa',
+        'buku-kegiatan-pembangunan',
+        'buku-inventaris-pembangunan',
+    ];
+
+    private const KEPENDUDUKAN_PII_BUKU = [
+        'buku-induk-penduduk',
+        'buku-mutasi-penduduk',
+        'buku-rekapitulasi-penduduk',
+        'buku-penduduk-sementara',
+        'buku-ktp-kk',
+    ];
+
     protected $bukuService;
 
     public function __construct(BukuAdministrasiService $bukuService)
@@ -45,11 +81,50 @@ class BukuAdministrasiController extends Controller
         $this->bukuService = $bukuService;
     }
 
+    private function assertValidBuku(string $jenisBuku): void
+    {
+        if (! in_array($jenisBuku, self::ALLOWED_BUKU, true)) {
+            abort(404, 'Jenis buku administrasi tidak ditemukan.');
+        }
+    }
+
+    private function authorizeBukuView(string $jenisBuku): void
+    {
+        Gate::authorize('buku_administrasi.view');
+
+        if (in_array($jenisBuku, self::KEPENDUDUKAN_PII_BUKU, true)) {
+            Gate::authorize('penduduk.view');
+        }
+    }
+
+    private function authorizeBukuExport(string $jenisBuku): void
+    {
+        Gate::authorize('buku_administrasi.export');
+
+        if (in_array($jenisBuku, self::KEPENDUDUKAN_PII_BUKU, true)) {
+            Gate::authorize('penduduk.export');
+        }
+    }
+
+    private function logBukuExport(string $jenisBuku, string $format, int $rowCount): void
+    {
+        activity('export')
+            ->causedBy(Auth::user())
+            ->withProperties([
+                'export_type' => 'buku_administrasi:'.$jenisBuku,
+                'format' => $format,
+                'row_count' => $rowCount,
+            ])
+            ->log("Mengekspor buku administrasi {$jenisBuku} ({$format})");
+    }
+
     /**
      * Menampilkan dashboard utama Buku Administrasi Desa.
      */
     public function index()
     {
+        Gate::authorize('buku_administrasi.view');
+
         return Inertia::render('Tenant/Administrasi/Buku/Index');
     }
 
@@ -58,6 +133,8 @@ class BukuAdministrasiController extends Controller
      */
     public function show($jenis_buku, Request $request)
     {
+        $this->assertValidBuku((string) $jenis_buku);
+        $this->authorizeBukuView((string) $jenis_buku);
         // Inventaris kekayaan: gunakan data per-tahun yang sudah dikalkulasi
         if ($jenis_buku === 'inventaris-kekayaan') {
             $tahun = (int) $request->get('tahun', date('Y'));
@@ -179,6 +256,9 @@ class BukuAdministrasiController extends Controller
 
     public function exportExcel($jenis_buku, Request $request)
     {
+        $this->assertValidBuku((string) $jenis_buku);
+        $this->authorizeBukuExport((string) $jenis_buku);
+
         // Inventaris Kekayaan pakai kalkulasi per-tahun
         if ($jenis_buku === 'inventaris-kekayaan') {
             $tahun = (int) $request->get('tahun', date('Y'));
@@ -189,6 +269,8 @@ class BukuAdministrasiController extends Controller
                 'data' => $data,
                 'tahun' => $tahun,
             ];
+
+            $this->logBukuExport((string) $jenis_buku, 'excel', $data->count());
 
             return Excel::download(
                 new InventarisKekayaanExport($viewName, $viewData),
@@ -219,10 +301,14 @@ class BukuAdministrasiController extends Controller
         if (in_array($jenis_buku, ['buku-induk-penduduk', 'buku-mutasi-penduduk', 'buku-rekapitulasi-penduduk', 'buku-penduduk-sementara', 'buku-ktp-kk'])) {
             if ($jenis_buku === 'buku-rekapitulasi-penduduk') {
                 $exportClass = BukuRekapitulasiPendudukExport::class;
+                $rowCount = is_countable($data) ? count($data) : 0;
+                $this->logBukuExport((string) $jenis_buku, 'excel', $rowCount);
 
                 return Excel::download(new $exportClass($request->all()), 'Rekapitulasi_Penduduk.xlsx');
             }
             $query = $this->bukuService->getQuery($jenis_buku, $request->all());
+            $rowCount = (clone $query)->count();
+            $this->logBukuExport((string) $jenis_buku, 'excel', $rowCount);
 
             if ($jenis_buku === 'buku-induk-penduduk') {
                 $exportClass = BukuIndukPendudukExport::class;
@@ -273,6 +359,8 @@ class BukuAdministrasiController extends Controller
 
         // Potong nama agar tidak lebih dari 31 karakter (limit sheet Excel)
         $shortName = substr(str_replace('-', '_', $jenis_buku), 0, 20);
+        $rowCount = is_countable($data) ? count($data) : 0;
+        $this->logBukuExport((string) $jenis_buku, 'excel', $rowCount);
 
         return Excel::download(
             new $exportClass($viewName, $viewData),
@@ -285,6 +373,9 @@ class BukuAdministrasiController extends Controller
      */
     public function exportPdf($jenis_buku, Request $request)
     {
+        $this->assertValidBuku((string) $jenis_buku);
+        $this->authorizeBukuExport((string) $jenis_buku);
+
         // Inventaris Kekayaan pakai kalkulasi per-tahun (Permendagri format lengkap)
         if ($jenis_buku === 'inventaris-kekayaan') {
             $tahun = (int) $request->get('tahun', date('Y'));
@@ -294,6 +385,8 @@ class BukuAdministrasiController extends Controller
             if ($data->count() > 500) {
                 $data = $data->take(500);
             }
+
+            $this->logBukuExport((string) $jenis_buku, 'pdf', $data->count());
 
             $pdf = Pdf::loadView('pdf.buku-administrasi.inventaris-kekayaan', [
                 'data' => $data,
@@ -342,6 +435,8 @@ class BukuAdministrasiController extends Controller
         }
 
         $pdf->setPaper($paper[0], $paper[1]);
+        $rowCount = is_countable($data) ? count($data) : 0;
+        $this->logBukuExport((string) $jenis_buku, 'pdf', $rowCount);
 
         return $pdf->stream("buku-{$jenis_buku}-".date('YmdHis').'.pdf');
     }
