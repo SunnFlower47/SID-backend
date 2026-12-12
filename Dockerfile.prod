@@ -44,9 +44,6 @@ RUN php artisan package:discover --ansi
 ENV PHP_INI_SCAN_DIR=:/usr/local/etc/php/conf.d
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
-# FrankenPHP configuration
-ENV FRANKENPHP_CONFIG="worker ./public/index.php"
-
 # Expose port 80 and 443
 EXPOSE 80
 EXPOSE 443
