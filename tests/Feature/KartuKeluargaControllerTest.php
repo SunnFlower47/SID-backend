@@ -20,7 +20,7 @@ class KartuKeluargaControllerTest extends TestCase
     {
         parent::setUp();
         $this->user = User::factory()->create();
-        $role = Role::create(['name' => 'Super Admin', 'guard_name' => 'web']);
+        $role = Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
         $this->user->assignRole($role);
     }
 
