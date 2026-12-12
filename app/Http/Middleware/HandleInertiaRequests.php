@@ -52,6 +52,8 @@ class HandleInertiaRequests extends Middleware
                 'v3_site_key' => config('services.recaptcha.v3_site_key'),
             ],
             'desa_settings' => DesaSetting::getAllAsArray(),
-        ]);
+        ], $request->user() ? [
+            'app_version' => config('app.version'),
+        ] : []);
     }
 }

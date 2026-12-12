@@ -5,7 +5,7 @@ import { Head, usePage } from '@inertiajs/react';
 import Swal from 'sweetalert2';
 
 export default function AuthenticatedLayout({ children, title }) {
-    const { flash } = usePage().props;
+    const { flash, app_version: appVersion } = usePage().props;
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [isMobileOpen, setIsMobileOpen] = useState(false);
     
@@ -82,10 +82,16 @@ export default function AuthenticatedLayout({ children, title }) {
                     sidebarCollapsed={sidebarCollapsed}
                 />
 
-                <main className="flex-1 overflow-y-scroll p-4 md:p-8">
-                    <div className="mx-auto max-w-[85rem] w-full">
+                <main className="flex-1 overflow-y-scroll p-4 md:p-8 flex flex-col">
+                    <div className="mx-auto max-w-[85rem] w-full flex-1">
                         {children}
                     </div>
+                    {appVersion && (
+                        <footer className="mx-auto max-w-[85rem] w-full mt-8 pt-4 border-t border-gray-200/70 flex items-center justify-between text-xs text-gray-400">
+                            <span>Sistem Informasi Desa Cibatu</span>
+                            <span className="font-mono" data-testid="admin-app-version">v{appVersion}</span>
+                        </footer>
+                    )}
                 </main>
             </div>
 
