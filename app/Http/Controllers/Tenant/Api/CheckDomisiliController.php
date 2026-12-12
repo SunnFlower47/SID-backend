@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tenant\Api;
 use App\Http\Controllers\Controller;
 use App\Models\PendudukDomisili;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class CheckDomisiliController extends Controller
 {
@@ -13,6 +14,10 @@ class CheckDomisiliController extends Controller
      */
     public function __invoke(Request $request)
     {
+        if (! Gate::any(['surat.create', 'surat.edit', 'penduduk_domisili.view'])) {
+            abort(403, 'Anda tidak memiliki izin mengakses verifikasi domisili.');
+        }
+
         $nik = $request->get('nik');
 
         if (! $nik || strlen($nik) < 16) {

@@ -11,6 +11,7 @@ use App\Models\BantuanSosial;
 use App\Models\PenerimaBantuanSosial;
 use App\Services\Pelayanan\BantuanSosialService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
 class BantuanSosialController extends Controller
@@ -23,6 +24,8 @@ class BantuanSosialController extends Controller
 
     public function index(Request $request)
     {
+        Gate::authorize('bantuan_sosial.view');
+
         $filters = $request->only(['search', 'status', 'jenis_bantuan', 'tahun']);
 
         $query = BantuanSosial::withCount('penerima');
@@ -56,11 +59,15 @@ class BantuanSosialController extends Controller
 
     public function create()
     {
+        Gate::authorize('bantuan_sosial.create');
+
         return Inertia::render('Tenant/BantuanSosial/Create');
     }
 
     public function store(StoreBantuanSosialRequest $request)
     {
+        Gate::authorize('bantuan_sosial.create');
+
         BantuanSosial::create($request->validated());
 
         return redirect()->route('bantuan-sosial.index')
@@ -69,6 +76,8 @@ class BantuanSosialController extends Controller
 
     public function show(BantuanSosial $bantuanSosial)
     {
+        Gate::authorize('bantuan_sosial.view');
+
         $bantuanSosial->load(['penerima.penduduk'])->loadCount('penerima');
 
         return Inertia::render('Tenant/BantuanSosial/Show', [
@@ -78,6 +87,8 @@ class BantuanSosialController extends Controller
 
     public function edit(BantuanSosial $bantuanSosial)
     {
+        Gate::authorize('bantuan_sosial.edit');
+
         return Inertia::render('Tenant/BantuanSosial/Edit', [
             'bantuanSosial' => $bantuanSosial,
         ]);
@@ -85,6 +96,8 @@ class BantuanSosialController extends Controller
 
     public function update(UpdateBantuanSosialRequest $request, BantuanSosial $bantuanSosial)
     {
+        Gate::authorize('bantuan_sosial.edit');
+
         $bantuanSosial->update($request->validated());
 
         return redirect()->route('bantuan-sosial.index')
@@ -93,6 +106,8 @@ class BantuanSosialController extends Controller
 
     public function destroy(BantuanSosial $bantuanSosial)
     {
+        Gate::authorize('bantuan_sosial.delete');
+
         $bantuanSosial->delete();
 
         return redirect()->route('bantuan-sosial.index')
@@ -104,6 +119,8 @@ class BantuanSosialController extends Controller
      */
     public function checkByNik(Request $request)
     {
+        Gate::authorize('bantuan_sosial.view');
+
         $request->validate(['nik' => 'required|string|size:16']);
 
         $result = $this->service->getBantuanByNik($request->nik);
@@ -124,6 +141,8 @@ class BantuanSosialController extends Controller
 
     public function penerimaIndex(BantuanSosial $bantuanSosial)
     {
+        Gate::authorize('bantuan_sosial.view');
+
         return Inertia::render('Tenant/BantuanSosial/Penerima/Index', [
             'bantuanSosial' => $bantuanSosial,
             'penerima' => $bantuanSosial->penerima()->with('penduduk')->paginate(15)->withQueryString(),
@@ -132,6 +151,8 @@ class BantuanSosialController extends Controller
 
     public function penerimaCreate(BantuanSosial $bantuanSosial)
     {
+        Gate::authorize('bantuan_sosial.manage_penerima');
+
         if (! $this->service->isEditable($bantuanSosial)) {
             return redirect()->route('bantuan-sosial.penerima.index', $bantuanSosial)
                 ->with('error', 'Program bantuan ini telah selesai/kadaluarsa dan tidak dapat menambah penerima lagi.');
@@ -144,6 +165,8 @@ class BantuanSosialController extends Controller
 
     public function penerimaStore(StorePenerimaRequest $request, BantuanSosial $bantuanSosial)
     {
+        Gate::authorize('bantuan_sosial.manage_penerima');
+
         if (! $this->service->isEditable($bantuanSosial)) {
             return back()->with('error', 'Gagal: Program bantuan ini telah selesai atau kadaluarsa.');
         }
@@ -168,6 +191,9 @@ class BantuanSosialController extends Controller
 
     public function penerimaShow(BantuanSosial $bantuanSosial, PenerimaBantuanSosial $penerima)
     {
+        Gate::authorize('bantuan_sosial.view');
+        abort_if((int) $penerima->bantuan_sosial_id !== (int) $bantuanSosial->id, 404);
+
         return Inertia::render('Tenant/BantuanSosial/Penerima/Show', [
             'bantuanSosial' => $bantuanSosial,
             'penerima' => $penerima->load('penduduk'),
@@ -176,6 +202,9 @@ class BantuanSosialController extends Controller
 
     public function penerimaEdit(BantuanSosial $bantuanSosial, PenerimaBantuanSosial $penerima)
     {
+        Gate::authorize('bantuan_sosial.manage_penerima');
+        abort_if((int) $penerima->bantuan_sosial_id !== (int) $bantuanSosial->id, 404);
+
         if (! $this->service->isEditable($bantuanSosial)) {
             return redirect()->route('bantuan-sosial.penerima.index', $bantuanSosial)
                 ->with('error', 'Program bantuan ini telah selesai/kadaluarsa. Data tidak dapat diubah.');
@@ -189,6 +218,9 @@ class BantuanSosialController extends Controller
 
     public function penerimaUpdate(UpdatePenerimaRequest $request, BantuanSosial $bantuanSosial, PenerimaBantuanSosial $penerima)
     {
+        Gate::authorize('bantuan_sosial.manage_penerima');
+        abort_if((int) $penerima->bantuan_sosial_id !== (int) $bantuanSosial->id, 404);
+
         if (! $this->service->isEditable($bantuanSosial)) {
             return back()->with('error', 'Gagal: Program bantuan ini telah selesai atau kadaluarsa.');
         }
@@ -205,6 +237,9 @@ class BantuanSosialController extends Controller
 
     public function penerimaDestroy(BantuanSosial $bantuanSosial, PenerimaBantuanSosial $penerima)
     {
+        Gate::authorize('bantuan_sosial.manage_penerima');
+        abort_if((int) $penerima->bantuan_sosial_id !== (int) $bantuanSosial->id, 404);
+
         if (! $this->service->isEditable($bantuanSosial)) {
             return back()->with('error', 'Gagal: Data tidak dapat dihapus karena program telah selesai/kadaluarsa.');
         }

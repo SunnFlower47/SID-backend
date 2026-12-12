@@ -8,7 +8,7 @@ class UpdatePenerimaRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->can('bantuan_sosial.manage_penerima') ?? false;
     }
 
     public function rules(): array

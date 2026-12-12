@@ -24,6 +24,8 @@ class PengaduanController extends Controller
      */
     public function index(Request $request)
     {
+        Gate::authorize('pengaduan.view');
+
         $query = Pengaduan::with('user');
 
         // Filter by status
@@ -75,6 +77,8 @@ class PengaduanController extends Controller
      */
     public function create()
     {
+        Gate::authorize('pengaduan.create');
+
         return Inertia::render('Tenant/Pengaduan/Create');
     }
 
@@ -83,6 +87,8 @@ class PengaduanController extends Controller
      */
     public function store(StorePengaduanRequest $request)
     {
+        Gate::authorize('pengaduan.create');
+
         try {
             DB::beginTransaction();
 
@@ -120,6 +126,8 @@ class PengaduanController extends Controller
      */
     public function show(Pengaduan $pengaduan)
     {
+        Gate::authorize('pengaduan.view');
+
         $pengaduan->load('user');
 
         return Inertia::render('Tenant/Pengaduan/Show', [
@@ -132,6 +140,10 @@ class PengaduanController extends Controller
      */
     public function edit(Pengaduan $pengaduan)
     {
+        if (! Gate::any(['pengaduan.edit', 'pengaduan.manage'])) {
+            abort(403, 'Anda tidak memiliki izin mengubah pengaduan.');
+        }
+
         $pengaduan->load('user');
 
         return Inertia::render('Tenant/Pengaduan/Edit', [
@@ -144,6 +156,10 @@ class PengaduanController extends Controller
      */
     public function update(UpdatePengaduanRequest $request, Pengaduan $pengaduan)
     {
+        if (! Gate::any(['pengaduan.edit', 'pengaduan.manage'])) {
+            abort(403, 'Anda tidak memiliki izin mengubah pengaduan.');
+        }
+
         try {
             // Cek jika sudah selesai/ditolak agar tidak double tanggapan/email
             if (in_array($pengaduan->status, ['selesai', 'ditolak'])) {
@@ -193,6 +209,8 @@ class PengaduanController extends Controller
      */
     public function destroy(Pengaduan $pengaduan)
     {
+        Gate::authorize('pengaduan.delete');
+
         try {
             DB::beginTransaction();
 

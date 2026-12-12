@@ -72,7 +72,7 @@ Route::middleware([])->group(function () {
     Route::controller(BantuanSosialController::class)->group(function () {
         Route::resource('bantuan-sosial', BantuanSosialController::class);
         Route::post('bantuan-sosial/check-nik', 'checkByNik')->name('bantuan-sosial.check-nik');
-        Route::prefix('bantuan-sosial/{bantuanSosial}')->name('bantuan-sosial.penerima.')->group(function () {
+        Route::prefix('bantuan-sosial/{bantuanSosial}')->name('bantuan-sosial.penerima.')->scopeBindings()->group(function () {
             Route::get('/penerima', 'penerimaIndex')->name('index');
             Route::get('/penerima/create', 'penerimaCreate')->name('create');
             Route::post('/penerima', 'penerimaStore')->name('store');

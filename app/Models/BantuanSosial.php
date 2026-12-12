@@ -57,6 +57,16 @@ class BantuanSosial extends Model
     }
 
     /**
+     * Map scoped route binding parameter {penerima} to the Indonesian relationship name penerima().
+     */
+    protected function childRouteBindingRelationshipName($childType): string
+    {
+        return $childType === 'penerima'
+            ? 'penerima'
+            : parent::childRouteBindingRelationshipName($childType);
+    }
+
+    /**
      * Scope untuk bantuan aktif (Berdasarkan status DAN tanggal)
      */
     public function scopeAktif($query)
