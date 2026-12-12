@@ -8,6 +8,7 @@ return [
         'kader_pemberdayaan.view', 'kader_pemberdayaan.create', 'kader_pemberdayaan.edit', 'kader_pemberdayaan.delete',
         'anggota_bpd.view', 'anggota_bpd.create', 'anggota_bpd.edit', 'anggota_bpd.delete',
         'peraturan_desa.view', 'peraturan_desa.create', 'peraturan_desa.edit', 'peraturan_desa.delete',
+        'buku_administrasi.view', 'buku_administrasi.export',
     ],
     'Kependudukan & Wilayah' => [
         'penduduk.view', 'penduduk.create', 'penduduk.edit', 'penduduk.delete', 'penduduk.export', 'penduduk.import', 'penduduk.restore', 'penduduk.force_delete',
@@ -18,7 +19,7 @@ return [
         'wilayah.view', 'wilayah.manage', 'wilayah.import_conflict.manage',
     ],
     'Pelayanan Masyarakat' => [
-        'surat.view', 'surat.create', 'surat.edit', 'surat.delete', 'surat.export',
+        'surat.view', 'surat.create', 'surat.edit', 'surat.delete', 'surat.export', 'surat.tte',
         'surat_type.view', 'surat_type.create', 'surat_type.edit', 'surat_type.delete',
         'pengaduan.view', 'pengaduan.create', 'pengaduan.edit', 'pengaduan.delete', 'pengaduan.manage', 'pengaduan.export',
         'bantuan_sosial.view', 'bantuan_sosial.create', 'bantuan_sosial.edit', 'bantuan_sosial.delete', 'bantuan_sosial.manage_penerima', 'bantuan_sosial.export', 'bantuan_sosial.import',
@@ -36,7 +37,7 @@ return [
     ],
     'Aset & Keuangan' => [
         'aset_barang.view', 'aset_barang.create', 'aset_barang.edit', 'aset_barang.delete',
-        'aset_inventaris.view', 'aset_inventaris.create', 'aset_inventaris.edit', 'aset_inventaris.delete',
+        'aset_inventaris.view', 'aset_inventaris.create', 'aset_inventaris.edit', 'aset_inventaris.delete', 'aset_inventaris.export',
         'aset_mutasi.view', 'aset_mutasi.create', 'aset_mutasi.edit', 'aset_mutasi.delete',
         'anggaran.view', 'anggaran.create', 'anggaran.edit', 'anggaran.delete',
         'laporan_keuangan.view', 'laporan_keuangan.export',

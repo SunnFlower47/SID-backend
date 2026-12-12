@@ -31,35 +31,40 @@ class RolesAndPermissionsSeeder extends Seeder
         }
 
         // Create standard roles
-        $superAdminRole = Role::firstOrCreate(['name' => 'Super Admin']);
-        $adminRole = Role::firstOrCreate(['name' => 'Admin Desa']);
-        $stafRole = Role::firstOrCreate(['name' => 'Staf Desa']);
-        $viewerRole = Role::firstOrCreate(['name' => 'Viewer']);
+        $superAdminRole = Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
+        $adminRole = Role::firstOrCreate(['name' => 'Admin Desa', 'guard_name' => 'web']);
+        $stafRole = Role::firstOrCreate(['name' => 'Staf Desa', 'guard_name' => 'web']);
+        $viewerRole = Role::firstOrCreate(['name' => 'Viewer', 'guard_name' => 'web']);
+        $kadesRole = Role::firstOrCreate(['name' => 'Kepala Desa', 'guard_name' => 'web']);
 
         // Assign permissions to roles
-        $superAdminRole->givePermissionTo($allPermissions);
+        $superAdminRole->syncPermissions($allPermissions);
 
-        // Define Admin Desa permissions (mostly everything except sensitive settings, backup download/restore/delete, audit manage, and surat delete)
-        $adminPermissions = array_filter($allPermissions, function ($p) {
-            return ! in_array($p, [
-                'settings.roles.manage', 'settings.roles.create', 'settings.roles.edit', 'settings.roles.delete',
-                'backup.download', 'backup.delete', 'backup.restore', 'audit.manage', 'surat.delete',
-            ]);
-        });
+        // Define Admin Desa permissions (excluding role management, sensitive backup/audit actions, permanent delete, surat delete, and TTE signing)
+        $adminExcluded = [
+            'roles.manage', 'roles.create', 'roles.edit', 'roles.delete',
+            'backup.download', 'backup.delete', 'backup.restore',
+            'audit.manage', 'surat.delete', 'surat.tte', 'penduduk.force_delete',
+        ];
+        $adminPermissions = array_values(array_filter($allPermissions, fn ($p) => ! in_array($p, $adminExcluded, true)));
         $adminRole->syncPermissions($adminPermissions);
 
-        // Define Staf Desa permissions (Pelayanan & Laporan, excluding destructive permissions)
-        $stafPermissions = array_filter($allPermissions, function ($p) {
+        // Define Staf Desa permissions (Pelayanan & Laporan, excluding destructive & TTE permissions)
+        $stafPermissions = array_values(array_filter($allPermissions, function ($p) {
             return (str_starts_with($p, 'surat.') || str_starts_with($p, 'pengaduan.') || str_starts_with($p, 'bantuan_sosial.') || str_starts_with($p, 'laporan.'))
-                && $p !== 'surat.delete';
-        });
+                && ! in_array($p, ['surat.delete', 'surat.tte'], true);
+        }));
         $stafRole->syncPermissions($stafPermissions);
 
-        // Define Viewer permissions (Only view)
-        $viewerPermissions = array_filter($allPermissions, function ($p) {
+        // Define Viewer permissions (Read-only *.view)
+        $viewerPermissions = array_values(array_filter($allPermissions, function ($p) {
             return str_ends_with($p, '.view') || str_ends_with($p, '.index') || str_ends_with($p, '.show');
-        });
+        }));
         $viewerRole->syncPermissions($viewerPermissions);
+
+        // Define Kepala Desa permissions (All Viewer *.view permissions + surat.tte)
+        $kadesPermissions = array_values(array_unique(array_merge($viewerPermissions, ['surat.tte'])));
+        $kadesRole->syncPermissions($kadesPermissions);
 
         // Create or update default users
         $users = [
@@ -91,7 +96,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'name' => 'Kepala Desa',
                 'email' => 'kepaladesa@desacibatu.com',
                 'password' => Hash::make('password'),
-                'role' => 'Viewer',
+                'role' => 'Kepala Desa',
             ],
             [
                 'name' => 'Viewer',
