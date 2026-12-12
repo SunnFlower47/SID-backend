@@ -74,7 +74,7 @@ export default function NotificationIndex({ notifications, unreadCount, totalCou
                                     onClick={() => handleMarkAsRead(notif.id, notif.type, notif.url)}
                                     className={cn(
                                         "w-full flex items-start gap-4 p-5 text-left transition-all hover:bg-gray-50 group",
-                                        notif.status !== 'selesai' && notif.status !== 'diproses' ? "bg-indigo-50/30" : ""
+                                        !notif.read_at ? "bg-indigo-50/30" : ""
                                     )}
                                 >
                                     <div className={cn("w-12 h-12 rounded-2xl flex items-center justify-center border shrink-0", getBgColor(notif.type))}>

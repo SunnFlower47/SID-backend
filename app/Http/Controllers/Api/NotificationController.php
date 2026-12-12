@@ -5,61 +5,81 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Pengaduan;
 use App\Models\SuratPengajuan;
+use App\Models\UserNotificationRead;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
 class NotificationController extends Controller
 {
     /**
-     * Get notifications for admin dashboard
+     * Get notifications scoped to the authenticated user's module permissions and personal read state.
      */
     public function index(Request $request)
     {
+        $user = $request->user();
+        $since = Carbon::now()->subDays(7);
+
         try {
-            // Get recent surat pengajuan (last 7 days)
-            $recentSurat = SuratPengajuan::where('created_at', '>=', Carbon::now()->subDays(7))
-                ->with(['penduduk'])
-                ->orderBy('created_at', 'desc')
-                ->limit(10)
-                ->get()
-                ->map(function ($surat) {
-                    return [
-                        'id' => $surat->id,
-                        'type' => 'surat',
-                        'title' => 'Pengajuan Surat Baru',
-                        'message' => ($surat->penduduk?->nama ?? 'Penduduk Tidak Ditemukan').' mengajukan '.($surat->surat_type_name),
-                        'time' => $surat->created_at->diffForHumans(),
-                        'status' => $surat->status,
-                        'url' => route('admin.surat-pengajuan.show', $surat->id),
-                        'icon' => 'fas fa-file-alt',
-                        'color' => $this->getStatusColor($surat->status),
-                        'timestamp' => $surat->created_at->timestamp,
-                    ];
-                });
+            $readMap = UserNotificationRead::where('user_id', $user->id)
+                ->get(['notifiable_type', 'notifiable_id', 'read_at'])
+                ->mapWithKeys(fn (UserNotificationRead $r) => [
+                    "{$r->notifiable_type}:{$r->notifiable_id}" => $r->read_at?->toIso8601String(),
+                ]);
 
-            // Get recent pengaduan (last 7 days)
-            $recentPengaduan = Pengaduan::where('created_at', '>=', Carbon::now()->subDays(7))
-                ->orderBy('created_at', 'desc')
-                ->limit(10)
-                ->get()
-                ->map(function ($pengaduan) {
-                    return [
-                        'id' => $pengaduan->id,
-                        'type' => 'pengaduan',
-                        'title' => 'Pengaduan Warga',
-                        'message' => "{$pengaduan->nama_pelapor} melaporkan: {$pengaduan->judul}",
-                        'time' => $pengaduan->created_at->diffForHumans(),
-                        'status' => $pengaduan->status,
-                        'url' => route('pengaduan.show', $pengaduan->id),
-                        'icon' => 'fas fa-exclamation-triangle',
-                        'color' => $this->getPengaduanStatusColor($pengaduan->status),
-                        'timestamp' => $pengaduan->created_at->timestamp,
-                    ];
-                });
+            $recentSurat = collect();
+            if ($user->can('surat.view')) {
+                $recentSurat = SuratPengajuan::where('created_at', '>=', $since)
+                    ->with(['penduduk:id,nama'])
+                    ->orderBy('created_at', 'desc')
+                    ->limit(10)
+                    ->get()
+                    ->map(function ($surat) use ($readMap) {
+                        $readAt = $readMap->get("surat:{$surat->id}");
 
-            // Combine and sort by timestamp
+                        return [
+                            'id' => $surat->id,
+                            'type' => 'surat',
+                            'title' => 'Pengajuan Surat Baru',
+                            'message' => ($surat->penduduk?->nama ?? 'Penduduk Tidak Ditemukan').' mengajukan '.($surat->surat_type_name),
+                            'time' => $surat->created_at->diffForHumans(),
+                            'status' => $surat->status,
+                            'read_at' => $readAt,
+                            'url' => route('admin.surat-pengajuan.show', $surat->id),
+                            'icon' => 'fas fa-file-alt',
+                            'color' => $this->getStatusColor($surat->status),
+                            'timestamp' => $surat->created_at->timestamp,
+                        ];
+                    });
+            }
+
+            $recentPengaduan = collect();
+            if ($user->can('pengaduan.view')) {
+                $recentPengaduan = Pengaduan::where('created_at', '>=', $since)
+                    ->orderBy('created_at', 'desc')
+                    ->limit(10)
+                    ->get()
+                    ->map(function ($pengaduan) use ($readMap) {
+                        $readAt = $readMap->get("pengaduan:{$pengaduan->id}");
+
+                        return [
+                            'id' => $pengaduan->id,
+                            'type' => 'pengaduan',
+                            'title' => 'Pengaduan Warga',
+                            'message' => "{$pengaduan->nama_pelapor} melaporkan: {$pengaduan->judul}",
+                            'time' => $pengaduan->created_at->diffForHumans(),
+                            'status' => $pengaduan->status,
+                            'read_at' => $readAt,
+                            'url' => route('pengaduan.show', $pengaduan->id),
+                            'icon' => 'fas fa-exclamation-triangle',
+                            'color' => $this->getPengaduanStatusColor($pengaduan->status),
+                            'timestamp' => $pengaduan->created_at->timestamp,
+                        ];
+                    });
+            }
+
             $notifications = $recentSurat->concat($recentPengaduan)
                 ->sortByDesc('timestamp')
                 ->values()
@@ -69,10 +89,8 @@ class NotificationController extends Controller
                     return $item;
                 });
 
-            // Count unread notifications
-            $unreadCount = $notifications->where('status', '!=', 'selesai')->count();
+            $unreadCount = $notifications->whereNull('read_at')->count();
 
-            // If it's an Inertia page visit (like clicking "Lihat Semua"), return the Inertia page
             if (! $request->wantsJson() || $request->header('X-Inertia')) {
                 return Inertia::render('Tenant/Notification/Index', [
                     'notifications' => $notifications,
@@ -89,86 +107,114 @@ class NotificationController extends Controller
                     'total_count' => $notifications->count(),
                 ],
             ]);
-
         } catch (\Exception $e) {
             Log::error('Notification Error: '.$e->getMessage());
 
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal memuat notifikasi',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
 
     /**
-     * Mark notification as read
+     * Mark a notification as read ONLY for the authenticated user without mutating business status.
      */
     public function markAsRead(Request $request)
     {
-        try {
-            $type = $request->input('type');
-            $id = $request->input('id');
+        $user = $request->user();
 
-            if ($type === 'surat') {
-                $surat = SuratPengajuan::findOrFail($id);
-                $surat->update(['status' => 'diproses']);
-            } elseif ($type === 'pengaduan') {
-                $pengaduan = Pengaduan::findOrFail($id);
-                $pengaduan->update(['status' => 'diproses']);
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Notifikasi ditandai sebagai dibaca',
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal menandai notifikasi',
-                'error' => $e->getMessage(),
-            ], 500);
+        // Reject attempts to act on another user's notification state
+        if ($request->filled('user_id') && (int) $request->input('user_id') !== (int) $user->id) {
+            abort(403, 'Tidak diizinkan mengubah status notifikasi pengguna lain.');
         }
+
+        if ($request->filled('notification_read_id')) {
+            $existingRead = UserNotificationRead::find($request->input('notification_read_id'));
+            if ($existingRead && (int) $existingRead->user_id !== (int) $user->id) {
+                abort(403, 'Tidak diizinkan mengakses notifikasi pengguna lain.');
+            }
+        }
+
+        $validated = $request->validate([
+            'type' => ['required', 'string', 'in:surat,pengaduan'],
+            'id' => ['required', 'integer', 'min:1'],
+        ]);
+
+        if ($validated['type'] === 'surat') {
+            Gate::authorize('surat.view');
+            SuratPengajuan::findOrFail($validated['id']);
+        } else {
+            Gate::authorize('pengaduan.view');
+            Pengaduan::findOrFail($validated['id']);
+        }
+
+        UserNotificationRead::updateOrCreate(
+            [
+                'user_id' => $user->id,
+                'notifiable_type' => $validated['type'],
+                'notifiable_id' => $validated['id'],
+            ],
+            [
+                'read_at' => now(),
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Notifikasi ditandai sebagai dibaca',
+        ]);
     }
 
     /**
-     * Get notification counts
+     * Get unread notification counts scoped to user permissions and personal read state.
      */
-    public function counts()
+    public function counts(Request $request)
     {
+        $user = $request->user();
+        $since = Carbon::now()->subDays(7);
+
         try {
-            $suratCount = SuratPengajuan::where('created_at', '>=', Carbon::now()->subDays(7))
-                ->where('status', '!=', 'selesai')
-                ->count();
+            $suratCount = 0;
+            if ($user->can('surat.view')) {
+                $readSuratIds = UserNotificationRead::where('user_id', $user->id)
+                    ->where('notifiable_type', 'surat')
+                    ->pluck('notifiable_id');
 
-            $pengaduanCount = Pengaduan::where('created_at', '>=', Carbon::now()->subDays(7))
-                ->where('status', '!=', 'selesai')
-                ->count();
+                $suratCount = SuratPengajuan::where('created_at', '>=', $since)
+                    ->whereNotIn('id', $readSuratIds)
+                    ->count();
+            }
 
-            $totalCount = $suratCount + $pengaduanCount;
+            $pengaduanCount = 0;
+            if ($user->can('pengaduan.view')) {
+                $readPengaduanIds = UserNotificationRead::where('user_id', $user->id)
+                    ->where('notifiable_type', 'pengaduan')
+                    ->pluck('notifiable_id');
+
+                $pengaduanCount = Pengaduan::where('created_at', '>=', $since)
+                    ->whereNotIn('id', $readPengaduanIds)
+                    ->count();
+            }
 
             return response()->json([
                 'success' => true,
                 'data' => [
                     'surat_count' => $suratCount,
                     'pengaduan_count' => $pengaduanCount,
-                    'total_count' => $totalCount,
+                    'total_count' => $suratCount + $pengaduanCount,
                 ],
             ]);
-
         } catch (\Exception $e) {
+            Log::error('Notification Counts Error: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal memuat jumlah notifikasi',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
 
-    /**
-     * Get status color for surat
-     */
     private function getStatusColor($status)
     {
         return match ($status) {
@@ -176,13 +222,10 @@ class NotificationController extends Controller
             'diproses' => 'text-blue-600',
             'selesai' => 'text-green-600',
             'ditolak' => 'text-red-600',
-            default => 'text-gray-600'
+            default => 'text-gray-600',
         };
     }
 
-    /**
-     * Get status color for pengaduan
-     */
     private function getPengaduanStatusColor($status)
     {
         return match ($status) {
@@ -190,7 +233,7 @@ class NotificationController extends Controller
             'diproses' => 'text-blue-600',
             'selesai' => 'text-green-600',
             'ditolak' => 'text-red-600',
-            default => 'text-gray-600'
+            default => 'text-gray-600',
         };
     }
 }
