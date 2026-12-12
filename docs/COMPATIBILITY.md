@@ -19,7 +19,8 @@ Versi protokol proxy (`PROTOCOL_VERSION`) tidak mengikuti nomor versi aplikasi d
 
 | Backend (`sistem-desa-cibatu`) | Frontend (`cibatu-vibe-ai`) | Protokol Proxy | Status | Catatan |
 | :--- | :--- | :--- | :--- | :--- |
-| `2.1.x` (saat ini: `2.1.0`) | `2.0.x` (saat ini: `2.0.1`) | `CIBATU-PROXY-V2` | **Kompatibel (Direkomendasikan)** | Baseline manajemen versi SemVer, seluruh hardening keamanan fase 1–2, pemisahan storage S3/private, upgrade dependensi Composer, dan verifikasi keamanan. |
+| `2.2.x` (saat ini: `2.2.0`) | `2.0.x` (saat ini: `2.0.1`) | `CIBATU-PROXY-V2` | **Kompatibel (Direkomendasikan)** | Hardening otorisasi/RBAC menyeluruh, role `Kepala Desa` (`surat.tte`), anti-eskalasi, isolasi notifikasi per pengguna, whitelist pengaduan publik, dan validasi upload pengaturan desa. |
+| `2.1.x` (`2.1.0`) | `2.0.x` (`2.0.1`) | `CIBATU-PROXY-V2` | **Kompatibel** | Baseline manajemen versi SemVer, tampilan versi khusus footer admin, dan seluruh hardening fase 1–2. |
 | `2.0.x` (`2.0.0` – `2.0.3`) | `2.0.x` (`2.0.0` – `2.0.1`) | `CIBATU-PROXY-V2` | **Kompatibel** | Seluruh seri `2.x` berbagi kontrak `CIBATU-PROXY-V2` dan endpoint `POST /api/v1/surat-pengajuan/status`. |
 | `1.14.x` – `1.16.x` | `1.0.x` – `1.2.x` | Legacy Proxy | **Tidak Didukung / Tidak Kompatibel dengan `2.x`** | Jangan mencampur backend `2.x` dengan frontend `1.x` (atau sebaliknya); permintaan proxy akan ditolak `401`/`403`. |
 

@@ -6,6 +6,38 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan p
 
 ---
 
+## [2.2.0] - 2026-12-12
+
+> **Authorization & RBAC Hardening** — Detail harian: [2026-12-12_authz_hardening.md](docs/changelogs/2026-12-12_authz_hardening.md)
+
+### Added
+- Role baru **`Kepala Desa`** (izin seluruh `*.view` milik `Viewer` + `surat.tte`, level hierarki setara `Viewer`, tanpa manajemen pengguna/ekspor) beserta 4 permission baru: `buku_administrasi.view`, `buku_administrasi.export`, `surat.tte`, dan `aset_inventaris.export` via migrasi idempotent `2026_12_12_000001_harden_rbac_permissions_and_roles.php` (tanpa mengubah role akun pengguna yang sudah ada).
+- Service hierarki role (`RoleHierarchyService`) untuk anti-eskalasi ketat dan audit log kategori `rbac` pada `SettingsController`.
+- Audit log kategori `export` pada seluruh aksi `ExportController` dan ekspor `BukuAdministrasiController` (mencatat pelaku, jenis ekspor, format, dan jumlah baris tanpa isi data/PII).
+- Tabel `user_notification_reads` (`2026_12_12_000002_create_user_notification_reads_table.php`) untuk isolasi status baca notifikasi per pengguna.
+- Suite pengujian baru: `RbacParityTest`, `SettingsPrivilegeEscalationTest`, `ModuleAuthorizationHardeningTest`, `PelayananAndMutasiAuthzTest`, `DesaSettingsSecurityTest`, dan `NotificationAndPublicPengaduanSecurityTest`.
+
+### Changed
+- **Perubahan Perilaku Notifikasi**: Membuka atau menandai notifikasi sebagai dibaca (`POST /notifications/mark-read`) **tidak lagi mengubah kolom `status`** pada `SuratPengajuan` maupun `Pengaduan` ke `diproses`; status baca kini dicatat per pengguna di `user_notification_reads`, sedangkan perubahan status bisnis surat/pengaduan wajib melalui aksi eksplisit di halaman detail/edit masing-masing modul.
+- `TteController::sign` kini mensyaratkan `surat.tte` (khusus `Super Admin` & `Kepala Desa`, bukan `Admin Desa`/`Staf Desa`/`Viewer`); `checkStatus`/`download`/`verify` tetap `surat.view`.
+- `ExportController` dan `TrashPendudukController` tidak lagi memakai `settings.view` generik, melainkan permission granular per modul (`*.export`, `penduduk.restore`, `penduduk.force_delete`) sehingga `Staf Desa` dapat mengekspor modul pelayanan dan `Viewer` terblokir dari ekspor/hapus permanen.
+- Memperbaiki bug FormRequest `StoreBantuanSosialRequest` & `UpdateBantuanSosialRequest` yang sebelumnya mengecek permission `'pelayanan_informasi'` tidak terdaftar sehingga memulihkan akses `Admin Desa` dan `Staf Desa`.
+
+### Security
+- Menutup eskalasi hak di `SettingsController` (target akun & role yang ditetapkan wajib *strictly lower*, direct permission hanya untuk `Super Admin`, larangan ubah role/permission diri sendiri, proteksi `Super Admin` terakhir, proteksi rename/delete role `Super Admin`, serta pemindahan `Gate::authorize` keluar `try/catch` agar HTTP `403` deterministik).
+- Menambahkan permission granular + allowlist slug pada `BukuAdministrasiController`, permission + `scopeBindings()` parent-child pada `BantuanSosialController`, permission CRUD penuh pada `PengaduanController`, permission pada `CheckDomisiliController`, serta permission + `throttle:60,1` + panjang kata kunci minimal 3 + kolom minimal + batas hasil pada 4 endpoint AJAX `MutasiController`.
+- Memperketat validasi unggahan `DesaSettingsController` berdasarkan isi/MIME (menolak SVG & polyglot `.php`, batas ukuran, nama UUID, disk publik eksplisit) dan memisahkan izin `settings.edit`/`settings.export`/`settings.import`.
+- Mengganti `$request->all()` di `Api/PengaduanController::submit` dengan whitelist eksplisit 11 field publik (mengabaikan `tanggapan`, `tanggal_tanggapan`, `user_id`, dan memaksa `status = 'baru'`).
+
+### Removed
+- Menghapus permanen `DesaSettingsController::reset()` dan rute `POST /settings/desa/reset` yang sebelumnya menjalankan `truncate` dan `migrate:refresh`.
+
+### Migration & Rollback
+- **Migrasi**: Jalankan `php artisan migrate && php artisan permission:cache-reset && npm run build`.
+- **Rollback**: `php artisan migrate:rollback --step=2 && php artisan permission:cache-reset` lalu `git revert <range_commit>`.
+
+---
+
 ## [2.1.0] - 2026-12-12
 
 > **Baseline Manajemen Versi** — Detail harian: [2026-12-12_versioning.md](docs/changelogs/2026-12-12_versioning.md)
