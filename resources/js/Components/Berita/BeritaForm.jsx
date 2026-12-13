@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useMemo, useCallback } from 'react';
 import { useForm } from '@inertiajs/react';
+import axios from 'axios';
 import { 
     Newspaper, Save, X, Image as ImageIcon, 
     FileText, CheckCircle, Info, Star,
@@ -25,6 +26,85 @@ export default function BeritaForm({ berita = null, isEdit = false }) {
     });
 
     const [preview, setPreview] = useState(null);
+    const [uploadingInlineImage, setUploadingInlineImage] = useState(false);
+    const quillRef = useRef(null);
+
+    const handleQuillImageUpload = useCallback(() => {
+        const input = document.createElement('input');
+        input.setAttribute('type', 'file');
+        input.setAttribute('accept', 'image/png,image/jpeg,image/webp');
+        input.click();
+
+        input.onchange = async () => {
+            const file = input.files?.[0];
+            if (!file) return;
+
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'FORMAT TIDAK DIDUKUNG',
+                    text: 'Gambar konten hanya mendukung format PNG, JPG, atau WebP.',
+                    customClass: { popup: 'rounded-3xl' }
+                });
+                return;
+            }
+
+            if (file.size > 2 * 1024 * 1024) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'FILE TERLALU BESAR',
+                    text: 'Ukuran maksimal gambar konten adalah 2MB.',
+                    customClass: { popup: 'rounded-3xl' }
+                });
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('image', file);
+
+            try {
+                setUploadingInlineImage(true);
+                const res = await axios.post(route('berita.upload-image'), formData, {
+                    headers: { 'Content-Type': 'multipart/form-data' },
+                });
+
+                const imageUrl = res.data?.url;
+                const editor = quillRef.current?.getEditor?.();
+                if (imageUrl && editor) {
+                    const range = editor.getSelection(true) || { index: editor.getLength() };
+                    editor.insertEmbed(range.index, 'image', imageUrl, 'user');
+                    editor.setSelection(range.index + 1);
+                }
+            } catch (err) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'UNGGAH GAGAL',
+                    text: err.response?.data?.message || 'Gagal mengunggah gambar konten berita.',
+                    customClass: { popup: 'rounded-3xl' }
+                });
+            } finally {
+                setUploadingInlineImage(false);
+            }
+        };
+    }, []);
+
+    const quillModules = useMemo(() => ({
+        toolbar: {
+            container: [
+                [{ 'font': [] }, { 'size': ['small', false, 'large', 'huge'] }],
+                ['bold', 'italic', 'underline', 'strike'],
+                [{ 'color': [] }, { 'background': [] }],
+                [{ 'script': 'sub' }, { 'script': 'super' }],
+                [{ 'header': 2 }, { 'header': 3 }, 'blockquote'],
+                [{ 'list': 'ordered' }, { 'list': 'bullet' }],
+                ['link', 'image'],
+                ['clean']
+            ],
+            handlers: {
+                image: handleQuillImageUpload,
+            },
+        },
+    }), [handleQuillImageUpload]);
 
     const handleImageChange = (e) => {
         const file = e.target.files[0];
@@ -86,24 +166,18 @@ export default function BeritaForm({ berita = null, isEdit = false }) {
                             <div className="space-y-2 text-left">
                                 <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1 text-left">Isi Konten / Berita</label>
                                 <div className="relative group text-left rounded-[2rem] overflow-hidden bg-gray-50 p-2 min-h-[600px]">
+                                    {uploadingInlineImage && (
+                                        <div className="px-4 py-2 mb-2 text-xs font-bold text-green-700 bg-green-50 border border-green-200 rounded-xl">
+                                            Mengunggah gambar konten...
+                                        </div>
+                                    )}
                                     <ReactQuill 
+                                        ref={quillRef}
                                         theme="snow"
                                         value={data.konten}
                                         onChange={(content) => setData('konten', content)}
                                         className="h-[500px] mb-14 border-none bg-white rounded-xl shadow-inner"
-                                        modules={{
-                                            toolbar: [
-                                                [{ 'font': [] }, { 'size': ['small', false, 'large', 'huge'] }],
-                                                ['bold', 'italic', 'underline', 'strike'],
-                                                [{ 'color': [] }, { 'background': [] }],
-                                                [{ 'script': 'sub' }, { 'script': 'super' }],
-                                                [{ 'header': 1 }, { 'header': 2 }, 'blockquote', 'code-block'],
-                                                [{ 'list': 'ordered' }, { 'list': 'bullet' }, { 'indent': '-1' }, { 'indent': '+1' }],
-                                                [{ 'direction': 'rtl' }, { 'align': [] }],
-                                                ['link', 'image', 'video'],
-                                                ['clean']
-                                            ],
-                                        }}
+                                        modules={quillModules}
                                         placeholder="Tulis detail informasi desa yang menarik di sini..."
                                     />
                                 </div>

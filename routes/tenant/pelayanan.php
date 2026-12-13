@@ -104,6 +104,9 @@ Route::middleware([])->group(function () {
     });
 
     // Berita & Testimoni
+    Route::post('berita/upload-image', [BeritaController::class, 'uploadImage'])
+        ->middleware('throttle:30,1')
+        ->name('berita.upload-image');
     Route::resource('berita', BeritaController::class)->parameters(['berita' => 'berita']);
     Route::prefix('testimoni')->name('testimoni.')->controller(TestimoniController::class)->group(function () {
         Route::get('/', 'index')->name('index');

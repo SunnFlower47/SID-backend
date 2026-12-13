@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Konten\StoreBeritaRequest;
 use App\Http\Requests\Konten\UpdateBeritaRequest;
 use App\Models\Berita;
+use App\Services\Konten\BeritaImageService;
 use App\Services\Security\HtmlSanitizerService;
 use App\Services\System\FileUploadService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -22,11 +24,39 @@ class BeritaController extends Controller
 
     protected HtmlSanitizerService $htmlSanitizer;
 
-    public function __construct(FileUploadService $fileUploadService, HtmlSanitizerService $htmlSanitizer)
-    {
-        $this->middleware(['auth', 'can:surat.view']);
+    protected BeritaImageService $beritaImageService;
+
+    public function __construct(
+        FileUploadService $fileUploadService,
+        HtmlSanitizerService $htmlSanitizer,
+        BeritaImageService $beritaImageService
+    ) {
+        $this->middleware(['auth', 'can:surat.view'])->except(['uploadImage']);
+        $this->middleware('auth')->only(['uploadImage']);
         $this->fileUploadService = $fileUploadService;
         $this->htmlSanitizer = $htmlSanitizer;
+        $this->beritaImageService = $beritaImageService;
+    }
+
+    /**
+     * Upload an inline content image for the Quill editor (strictly validated, UUID, public disk).
+     */
+    public function uploadImage(Request $request)
+    {
+        if (! Gate::any(['berita.create', 'berita.edit'])) {
+            abort(403, 'Anda tidak memiliki izin mengunggah gambar berita.');
+        }
+
+        $request->validate([
+            'image' => ['required', 'file'],
+        ]);
+
+        $url = $this->beritaImageService->storeUploadedImage($request->file('image'), 'image');
+
+        return response()->json([
+            'success' => true,
+            'url' => $url,
+        ]);
     }
 
     /**
