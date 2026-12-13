@@ -13,12 +13,14 @@ import {
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { cn } from '@/lib/utils';
+import SafeHtml from '@/Components/Shared/SafeHtml';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 
 export default function Index({ auth, berita, stats, filters }) {
     const handleDelete = (slug, judul) => {
         Swal.fire({
             title: 'KONFIRMASI HAPUS',
-            html: `Apakah Anda yakin ingin menghapus konten <b class="text-red-600">${judul}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tindakan ini tidak dapat dibatalkan</small>`,
+            html: buildSwalDeleteNode('Apakah Anda yakin ingin menghapus konten ', judul),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',
@@ -139,9 +141,10 @@ export default function Index({ auth, berita, stats, filters }) {
                                                 </div>
 
                                                 <h4 className="text-lg font-black text-gray-900 leading-tight mb-3 line-clamp-2 uppercase italic tracking-tighter group-hover:text-green-700 transition-colors text-left">{item.judul}</h4>
-                                                <p 
-                                                     className="text-gray-500 text-xs font-bold leading-relaxed line-clamp-2 mb-6 text-left"
-                                                     dangerouslySetInnerHTML={{ __html: item.excerpt || "Tidak ada ringkasan tersedia untuk konten ini." }}
+                                                <SafeHtml
+                                                    as="p"
+                                                    className="text-gray-500 text-xs font-bold leading-relaxed line-clamp-2 mb-6 text-left"
+                                                    html={item.excerpt || "Tidak ada ringkasan tersedia untuk konten ini."}
                                                 />
                                             </div>
 

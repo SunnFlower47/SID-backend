@@ -8,12 +8,13 @@ import SkeletonStats from '@/Components/Shared/Skeleton/SkeletonStats';
 import SkeletonTable from '@/Components/Shared/Skeleton/SkeletonTable';
 import { Store, Plus, Edit2, Trash2, Eye, MapPin, CheckCircle, XCircle, Star, ShieldCheck, User } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 
 export default function Index({ auth, umkm, stats, filters, jenisOptions }) {
     const handleDelete = (id, nama) => {
         Swal.fire({
             title: 'KONFIRMASI HAPUS',
-            html: `Apakah Anda yakin ingin menghapus UMKM <b class="text-red-600">${nama}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tindakan ini tidak dapat dibatalkan</small>`,
+            html: buildSwalDeleteNode('Apakah Anda yakin ingin menghapus UMKM ', nama),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',

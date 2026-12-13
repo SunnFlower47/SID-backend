@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { PageHeader, FormCard, FormField } from '@/Components/Shared';
 import { Package, Save, Info, TrendingUp, TrendingDown, FileText, Gavel, Trash2, Edit2 } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 
 const fmt = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(n ?? 0);
 const fmtQty = (n) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(n ?? 0);
@@ -48,7 +49,7 @@ export default function Edit({ auth, inventaris, kategoris }) {
     const handleDeleteMutasi = (mutasi) => {
         Swal.fire({
             title: 'Hapus Mutasi?',
-            html: `Hapus mutasi tanggal <b>${mutasi.tanggal ? new Date(mutasi.tanggal).toLocaleDateString('id-ID') : '-'}</b>?<br><small class="text-red-500">Jika mutasi ini berkurang, Berita Acara & SK terkait juga akan dihapus!</small>`,
+            html: buildSwalNode(['Hapus mutasi tanggal ', { tag: 'b', text: mutasi.tanggal ? new Date(mutasi.tanggal).toLocaleDateString('id-ID') : '-' }, '?'], 'Jika mutasi ini berkurang, Berita Acara & SK terkait juga akan dihapus!', 'text-red-500'),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',

@@ -3,6 +3,7 @@ import { Link, router } from '@inertiajs/react';
 import { Building2, Edit2, Trash2, TrendingUp, MapPin, Calendar, User, ChevronRight, Clock, CheckCircle2, AlertCircle, XCircle, PauseCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 
 const formatRupiah = (v) => {
     if (!v && v !== 0) return 'Rp 0';
@@ -41,7 +42,7 @@ export default function ProyekCard({ proyek, onUpdateRealisasi }) {
     const handleDelete = () => {
         Swal.fire({
             title: 'HAPUS PROYEK?',
-            html: `Hapus proyek <b class="text-red-600">${proyek.nama_proyek}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Anggaran APBDes terkait akan dikembalikan</small>`,
+            html: buildSwalDeleteNode('Hapus proyek ', proyek.nama_proyek, '?', 'Anggaran APBDes terkait akan dikembalikan'),
             icon: 'warning', showCancelButton: true,
             confirmButtonColor: '#ef4444', cancelButtonColor: '#f3f4f6',
             confirmButtonText: 'YA, HAPUS!', cancelButtonText: 'BATAL',

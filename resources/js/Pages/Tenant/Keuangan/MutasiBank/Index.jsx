@@ -4,13 +4,14 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { PageHeader, TableCard, FormField, ActionButtons, Modal, EmptyState, Pagination, StatCard } from '@/Components/Shared';
 import { Landmark, Calendar, FileText, ArrowDownRight, ArrowUpRight, Search, FileDown, Trash2, Plus } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 import { cn } from '@/lib/utils';
 
 export default function MutasiBankIndex({ auth, data, filters, summary }) {
     const handleDelete = (id, uraian) => {
         Swal.fire({
             title: 'Hapus Transaksi?',
-            html: `Apakah Anda yakin ingin menghapus transaksi <b>${uraian}</b>? Ini akan mempengaruhi saldo bank desa.`,
+            html: buildSwalNode(['Apakah Anda yakin ingin menghapus transaksi ', { tag: 'b', text: uraian }, '? Ini akan mempengaruhi saldo bank desa.']),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',

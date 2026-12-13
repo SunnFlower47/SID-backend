@@ -3,6 +3,7 @@ import { Head, Link, router, Deferred } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Home, Search, Filter, ChevronLeft, ChevronRight as ChevronRightIcon, X, MapPin, Users, Hash } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatPaginationLabel } from '@/lib/paginationLabel';
 import SkeletonTable from '@/Components/Shared/Skeleton/SkeletonTable';
 import { PageHeader, FilterContainer } from '@/Components/Shared';
 
@@ -134,10 +135,13 @@ export default function KKIndex({ auth, kks, totalKK, filters, dusunOptions, rtO
                                                     "w-8 h-8 flex items-center justify-center rounded-lg text-[10px] font-black transition-all",
                                                     link.active ? "bg-blue-600 text-white shadow-lg shadow-blue-200" : "bg-white text-gray-400 hover:bg-blue-50 hover:text-blue-600 border border-gray-100"
                                                 )}
-                                                dangerouslySetInnerHTML={{ __html: link.label }}
-                                            />
+                                            >
+                                                {formatPaginationLabel(link.label)}
+                                            </Link>
                                         ) : (
-                                            <span key={i} className="w-8 h-8 flex items-center justify-center rounded-lg text-[10px] font-black text-gray-200 border border-gray-50 bg-white" dangerouslySetInnerHTML={{ __html: link.label }} />
+                                            <span key={i} className="w-8 h-8 flex items-center justify-center rounded-lg text-[10px] font-black text-gray-200 border border-gray-50 bg-white">
+                                                {formatPaginationLabel(link.label)}
+                                            </span>
                                         )
                                     ))}
                                 </div>

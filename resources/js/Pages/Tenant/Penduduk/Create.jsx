@@ -3,6 +3,7 @@ import { Head, Link, useForm, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Users, Save, X, Plus, Trash2, Search, CheckCircle, AlertTriangle, Home, UserPlus, Info } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalErrorList } from '@/lib/swalHtml';
 
 // Shared Components
 import { PageHeader, FormCard, FormField } from '@/Components/Shared';
@@ -201,7 +202,7 @@ export default function Create({ auth, existingNKKs, masterRwOptions }) {
                 if (Object.keys(errs).length > 0) {
                     Swal.fire({
                         title: 'Terjadi Kesalahan Validasi!',
-                        html: `<ul class="text-left text-sm text-red-600">${Object.values(errs).map(e => `<li>${e}</li>`).join('')}</ul>`,
+                        html: buildSwalErrorList(errs),
                         icon: 'error'
                     });
                 }

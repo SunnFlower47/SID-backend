@@ -5,6 +5,7 @@ import { PageHeader, TableCard, EmptyState, Badge, Modal, FormField } from '@/Co
 import SkeletonTable from '@/Components/Shared/Skeleton/SkeletonTable';
 import { Search, Plus, Edit2, Trash2, Save, Package } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 
 export default function Index({ auth, barangs, kategoris, filters }) {
     const [search, setSearch]       = useState(filters.search || '');
@@ -39,7 +40,7 @@ export default function Index({ auth, barangs, kategoris, filters }) {
     const handleDelete = (b) => {
         Swal.fire({
             title: 'Hapus Kode Barang?',
-            html: `<b>${b.kode_barang}</b> — ${b.nama_barang}<br><small class="text-red-500">Tidak bisa dihapus jika sudah dipakai di inventaris.</small>`,
+            html: buildSwalNode([{ tag: 'b', text: b.kode_barang }, ` — ${b.nama_barang ?? ''}`], 'Tidak bisa dihapus jika sudah dipakai di inventaris.', 'text-red-500'),
             icon: 'warning', showCancelButton: true,
             confirmButtonColor: '#ef4444', cancelButtonColor: '#f3f4f6',
             confirmButtonText: 'YA, HAPUS', cancelButtonText: 'BATAL',

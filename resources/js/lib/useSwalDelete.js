@@ -1,4 +1,5 @@
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode, buildSwalNode } from './swalHtml';
 
 /**
  * useSwalDelete — Custom hook untuk menghilangkan ~20 baris konfigurasi SweetAlert
@@ -40,8 +41,8 @@ export function useSwalDelete() {
             title: title ?? 'KONFIRMASI HAPUS',
             html: customHtml ?? (
                 name
-                    ? `Hapus <b class="text-red-600">${name}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tindakan ini tidak dapat dibatalkan</small>`
-                    : 'Yakin ingin menghapus data ini?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tindakan ini tidak dapat dibatalkan</small>'
+                    ? buildSwalDeleteNode('Hapus ', name)
+                    : buildSwalNode(['Yakin ingin menghapus data ini?'], 'Tindakan ini tidak dapat dibatalkan')
             ),
             icon: 'warning',
             showCancelButton: true,

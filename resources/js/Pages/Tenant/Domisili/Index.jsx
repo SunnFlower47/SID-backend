@@ -8,6 +8,7 @@ import DomisiliStats from '@/Components/Domisili/DomisiliStats';
 import DomisiliFilters from '@/Components/Domisili/DomisiliFilters';
 import { MapPin, Plus, CheckCircle, Clock, AlertTriangle, XCircle, Edit, Trash2, RefreshCw, Ban, Filter, Search, UserCheck, Eye, User, Home, Info, Calendar, Briefcase, Heart, X, ClipboardList, FileText } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 import { cn } from '@/lib/utils';
 import Lottie from 'lottie-react';
 import noDataAnimation from '@/assets/lottie/no-data-animation.json';
@@ -40,7 +41,7 @@ export default function Index({ auth, domisilis, stats, filters, rtList, rwList,
     const handleDelete = (id, nama) => {
         Swal.fire({
             title: 'HAPUS DATA DOMISILI',
-            html: `Data domisili atas nama <b class="text-red-600">${nama}</b> akan dihapus secara permanen.`,
+            html: buildSwalNode(['Data domisili atas nama ', { tag: 'b', className: 'text-red-600', text: nama }, ' akan dihapus secara permanen.']),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',
@@ -64,7 +65,7 @@ export default function Index({ auth, domisilis, stats, filters, rtList, rwList,
     const handlePerpanjang = (id, nama) => {
         Swal.fire({
             title: 'PERPANJANG DOMISILI',
-            html: `Domisili atas nama <b class="text-emerald-600">${nama}</b> akan diperpanjang melalui pembuatan surat baru agar memiliki history yang jelas.`,
+            html: buildSwalNode(['Domisili atas nama ', { tag: 'b', className: 'text-emerald-600', text: nama }, ' akan diperpanjang melalui pembuatan surat baru agar memiliki history yang jelas.']),
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#10b981',

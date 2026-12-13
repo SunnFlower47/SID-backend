@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { PageHeader, FormCard, FormField } from '@/Components/Shared';
 import { Users, Save, ArrowLeft, Layers, MapPin, GraduationCap, Search, Loader2, Phone, CreditCard, CheckCircle, XCircle, AlertCircle, Calendar, FileText } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 import axios from 'axios';
 
 export default function Form({ auth, anggota, is_edit }) {
@@ -74,7 +75,7 @@ export default function Form({ auth, anggota, is_edit }) {
                     Swal.fire({
                         icon: 'warning',
                         title: 'NIK Sudah Terdaftar',
-                        html: `Penduduk dengan NIK ini sudah terdaftar sebagai anggota BPD dengan jabatan <b>${res.data.anggota?.jabatan}</b>.`,
+                        html: buildSwalNode(['Penduduk dengan NIK ini sudah terdaftar sebagai anggota BPD dengan jabatan ', { tag: 'b', text: res.data.anggota?.jabatan }, '.']),
                         confirmButtonText: 'Mengerti'
                     });
                 }

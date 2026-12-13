@@ -8,12 +8,13 @@ import SkeletonStats from '@/Components/Shared/Skeleton/SkeletonStats';
 import SkeletonTable from '@/Components/Shared/Skeleton/SkeletonTable';
 import { Building2, Plus, Edit2, Trash2, Eye, MapPin, CheckCircle, XCircle, Clock, Phone } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 
 export default function Index({ auth, fasilitas, stats, filters, jenisOptions }) {
     const handleDelete = (id, nama) => {
         Swal.fire({
             title: 'KONFIRMASI HAPUS',
-            html: `Apakah Anda yakin ingin menghapus fasilitas <b class="text-red-600">${nama}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tindakan ini tidak dapat dibatalkan</small>`,
+            html: buildSwalDeleteNode('Apakah Anda yakin ingin menghapus fasilitas ', nama),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',

@@ -7,6 +7,7 @@ import SkeletonStats from '@/Components/Shared/Skeleton/SkeletonStats';
 import SkeletonTable from '@/Components/Shared/Skeleton/SkeletonTable';
 import { Mailbox, Eye, Trash2, MailWarning, MailCheck, MailOpen, Archive } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 
@@ -33,7 +34,7 @@ export default function Index({ auth, messages, stats, filters }) {
     const handleDelete = (id, subjek) => {
         Swal.fire({
             title: 'KONFIRMASI HAPUS',
-            html: `Hapus pesan <b class="text-red-600">${subjek}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tindakan ini tidak dapat dibatalkan</small>`,
+            html: buildSwalDeleteNode('Hapus pesan ', subjek),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',

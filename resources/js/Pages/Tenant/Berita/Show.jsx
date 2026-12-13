@@ -9,6 +9,7 @@ import {
     Star, LayoutGrid, Quote
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import SafeHtml from '@/Components/Shared/SafeHtml';
 
 export default function Show({ auth, berita }) {
     const getCategoryBadge = (category) => {
@@ -120,15 +121,17 @@ export default function Show({ auth, berita }) {
                                      {berita.excerpt && (
                                          <div className="bg-gray-50 rounded-[2rem] p-8 mb-10 border-l-8 border-green-500 relative text-left">
                                              <Quote className="absolute top-4 right-6 w-12 h-12 text-gray-100 -z-0" />
-                                             <p 
+                                             <SafeHtml
+                                                 as="p"
                                                  className="text-gray-600 font-bold italic leading-relaxed relative z-10 text-lg text-left"
-                                                 dangerouslySetInnerHTML={{ __html: berita.excerpt }}
+                                                 html={berita.excerpt}
                                              />
                                          </div>
                                      )}
-                                     <div 
+                                     <SafeHtml
+                                         as="div"
                                          className="text-gray-700 font-medium leading-[2] text-lg text-left prose max-w-none"
-                                         dangerouslySetInnerHTML={{ __html: berita.konten }}
+                                         html={berita.konten}
                                      />
                                 </div>
                             </div>

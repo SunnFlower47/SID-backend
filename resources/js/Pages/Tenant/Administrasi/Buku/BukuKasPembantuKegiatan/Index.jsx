@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { usePage, router } from '@inertiajs/react';
 import BukuLayout from '@/Components/Administrasi/BukuLayout';
+import { formatPaginationLabel } from '@/lib/paginationLabel';
 
 export default function Index({ auth, jenis_buku, data, filters, apbdes_list }) {
     // Component is essentially a table wrapped in BukuLayout
@@ -146,13 +147,14 @@ export default function Index({ auth, jenis_buku, data, filters, apbdes_list }) 
                                 key={idx}
                                 onClick={() => link.url && router.get(link.url, {}, { preserveState: true })}
                                 disabled={!link.url}
-                                dangerouslySetInnerHTML={{ __html: link.label }}
                                 className={`px-3 py-1 text-sm border rounded-lg transition-colors ${
                                     link.active 
                                         ? 'bg-blue-600 text-white border-blue-600' 
                                         : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
                                 } ${!link.url ? 'opacity-50 cursor-not-allowed' : ''}`}
-                            />
+                            >
+                                {formatPaginationLabel(link.label)}
+                            </button>
                         ))}
                     </div>
                 </div>

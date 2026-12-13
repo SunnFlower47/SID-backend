@@ -7,6 +7,7 @@ import SkeletonStats from '@/Components/Shared/Skeleton/SkeletonStats';
 import SkeletonTable from '@/Components/Shared/Skeleton/SkeletonTable';
 import { Users, Plus, Edit2, Trash2, Eye, Phone, Mail, MapPin, CheckCircle, XCircle, Settings } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 
 // Shared Components
 import { PageHeader, TableCard, Badge, EmptyState } from '@/Components/Shared';
@@ -15,7 +16,7 @@ export default function Index({ auth, struktur, stats, filters, kategoriOptions 
     const handleDelete = (id, nama) => {
         Swal.fire({
             title: 'KONFIRMASI HAPUS',
-            html: `Apakah Anda yakin ingin menghapus data <b class="text-red-600">${nama}</b> dari struktur desa?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tindakan ini tidak dapat dibatalkan</small>`,
+            html: buildSwalDeleteNode('Apakah Anda yakin ingin menghapus data ', nama, ' dari struktur desa?'),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',

@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { HandHeart, Edit, Trash2, Users, ArrowLeft, Calendar, DollarSign, Building2, CheckCircle, Clock, XCircle } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 
 // Shared Components
 import { PageHeader, Badge, InfoRow } from '@/Components/Shared';
@@ -29,7 +30,7 @@ export default function Show({ auth, bantuanSosial }) {
     const handleDelete = () => {
         Swal.fire({
             title: 'KONFIRMASI HAPUS',
-            html: `Hapus program <b class="text-red-600">${bantuanSosial.nama_program}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tindakan ini tidak dapat dibatalkan</small>`,
+            html: buildSwalDeleteNode('Hapus program ', bantuanSosial.nama_program),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',
