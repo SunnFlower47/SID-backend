@@ -414,6 +414,13 @@ done
 
 ---
 
+## 🗄️ KEAMANAN BACKUP & ENKRIPSI ARSIP (`config/backup.php`)
+
+- **Pengecualian Wajib**: Backup tipe `files`/`full` secara eksplisit mengecualikan `.env`, `.env.*`, `.git`, `storage/logs`, `storage/framework`, `storage/app/backup-temp`, `vendor`, `node_modules`, `.phpunit.cache`, `public/hot`, dan berkas sementara (`*.log`, `*.tmp`, `*.bak`).
+- **Enkripsi AES-256**: Set variabel lingkungan `BACKUP_ARCHIVE_PASSWORD` di server produksi (`openssl rand -base64 32`) agar seluruh arsip ZIP terenkripsi otomatis dengan `ZipArchive::EM_AES_256` (`encryption => 'default'`). Simpan password di *password manager* / *secret manager* terpisah (dilarang commit ke repositori).
+
+---
+
 ## 📝 CHANGELOG
 
 ### **v1.0.0** - Initial Security Implementation

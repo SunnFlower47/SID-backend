@@ -37,6 +37,17 @@ return [
                 'exclude' => [
                     base_path('vendor'),
                     base_path('node_modules'),
+                    base_path('.git'),
+                    base_path('.env'),
+                    base_path('.env.*'),
+                    base_path('.phpunit.cache'),
+                    base_path('public/hot'),
+                    base_path('*.log'),
+                    base_path('*.tmp'),
+                    base_path('*.bak'),
+                    storage_path('logs'),
+                    storage_path('framework'),
+                    storage_path('app/backup-temp'),
                 ],
 
                 /*
@@ -54,7 +65,7 @@ return [
                  * Set to `null` to include complete absolute path
                  * Example: base_path()
                  */
-                'relative_path' => null,
+                'relative_path' => base_path(),
             ],
 
             /*
