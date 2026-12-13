@@ -6,6 +6,28 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan p
 
 ---
 
+## [2.3.0] - 2026-12-13
+
+> **XSS, SSRF, CSP & TLS Hardening + Quill Image Upload** — Detail harian: [2026-12-13_xss_ssrf_hardening.md](docs/changelogs/2026-12-13_xss_ssrf_hardening.md)
+
+### Added
+- Endpoint unggah gambar editor Quill (`POST /berita/upload-image`) dengan permission `berita.create`/`berita.edit`, `throttle:30,1`, validasi magic-byte PNG/JPG/WebP (maks 2 MB), dan nama UUID pada disk publik eksplisit (`BeritaImageService`).
+- Perintah Artisan idempoten `berita:sanitize-html` dan `berita:migrate-base64-images` (default `--dry-run`, opsi `--apply`) untuk mensterilkan konten dan gambar inline base64 pada berita lama.
+- Korpus uji XSS lintas repo [docs/xss-test-corpus.json](docs/xss-test-corpus.json) (21 skenario) beserta komponen shared React `SafeHtml.jsx` (`DOMPurify`), `swalHtml.js` (builder DOM node bebas string HTML), `paginationLabel.js`, dan aturan ESLint `react/no-danger: error`.
+
+### Security
+- Sanitasi HTML berita sisi server saat `store`/`update` menggunakan `symfony/html-sanitizer` (`HtmlSanitizerService`) dengan allowlist tag/atribut ketat, larangan `data:` URL / `javascript:` / `style` / `svg` / `iframe` / `form`, serta pemaksaan `rel="noopener noreferrer"`.
+- Menghapus seluruh penggunaan `dangerouslySetInnerHTML` ad-hoc dan interpolasi HTML pada `Swal.fire({ html })` di aplikasi React Tenant.
+- Memperketat `CspNonceMiddleware` pada `APP_ENV=production` agar menghapus `'unsafe-inline'`, `'unsafe-eval'`, `script-src-attr 'unsafe-inline'`, dan host dev Vite (`5173–5175`), membatasi `frame-ancestors 'self'`, serta memasang `nonce` pada print template `tidak-mampu-anak.blade.php`.
+- Menghapus `Http::get($storedUrl)` dan `file_get_contents()` pada `DesaInfoApiController::getGeoJson()` untuk menutup SSRF & path traversal (`..`, skema non-http, host/IP non-otoritas storage, dan pengecekan `realpath` di root disk lokal).
+- Menghapus `withoutVerifying()` permanen pada `SyncPbbMapagbumiJob`, menambahkan konfigurasi `PBB_SYNC_VERIFY_TLS` (hanya boleh `false` di `local`) dan `PBB_SYNC_CA_BUNDLE`, serta merahasiakan parameter NOP dari log.
+
+### Migration & Rollback
+- **Migrasi**: Jalankan `composer install --no-dev` dan `npm run build` di produksi; jalankan `php artisan berita:migrate-base64-images` (`--dry-run` lalu `--apply`) dan `php artisan berita:sanitize-html` (`--dry-run` lalu `--apply`) bila ada data berita lama; siapkan `PBB_SYNC_CA_BUNDLE` di `.env` produksi bila server Mapagbumi daerah masih memakai sertifikat tanpa intermediate CA terpercaya.
+- **Rollback**: `git revert <range_commit>` dan jalankan ulang `php artisan config:clear && npm run build`.
+
+---
+
 ## [2.2.1] - 2026-12-13
 
 > **Quick Security Hardening (Backup, Gemini API, MinIO Cleanup)** — Detail harian: [2026-12-13_hardening_quick.md](docs/changelogs/2026-12-13_hardening_quick.md)
