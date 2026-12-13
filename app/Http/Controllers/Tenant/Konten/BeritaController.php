@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Konten\StoreBeritaRequest;
 use App\Http\Requests\Konten\UpdateBeritaRequest;
 use App\Models\Berita;
+use App\Services\Security\HtmlSanitizerService;
 use App\Services\System\FileUploadService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -19,10 +20,13 @@ class BeritaController extends Controller
 {
     protected $fileUploadService;
 
-    public function __construct(FileUploadService $fileUploadService)
+    protected HtmlSanitizerService $htmlSanitizer;
+
+    public function __construct(FileUploadService $fileUploadService, HtmlSanitizerService $htmlSanitizer)
     {
         $this->middleware(['auth', 'can:surat.view']);
         $this->fileUploadService = $fileUploadService;
+        $this->htmlSanitizer = $htmlSanitizer;
     }
 
     /**
@@ -71,6 +75,10 @@ class BeritaController extends Controller
     {
         try {
             $data = $request->validated();
+            $data['konten'] = $this->htmlSanitizer->sanitizeBeritaHtml($data['konten']);
+            if (array_key_exists('excerpt', $data) && $data['excerpt'] !== null) {
+                $data['excerpt'] = $this->htmlSanitizer->sanitizePlainText($data['excerpt']);
+            }
 
             // Generate unique slug
             $baseSlug = Str::slug($request->judul);
@@ -169,6 +177,10 @@ class BeritaController extends Controller
     public function update(UpdateBeritaRequest $request, Berita $berita)
     {
         $data = $request->validated();
+        $data['konten'] = $this->htmlSanitizer->sanitizeBeritaHtml($data['konten']);
+        if (array_key_exists('excerpt', $data) && $data['excerpt'] !== null) {
+            $data['excerpt'] = $this->htmlSanitizer->sanitizePlainText($data['excerpt']);
+        }
         $data['slug'] = Str::slug($request->judul);
         $data['featured'] = $request->has('featured');
 
