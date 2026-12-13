@@ -11,7 +11,7 @@ class StorageHelper
      */
     public static function getFileUrl($path, $disk = null)
     {
-        // Gunakan Storage::url() agar otomatis menggunakan disk default (MinIO/S3)
+        // Gunakan Storage::url() agar otomatis menggunakan disk default (SeaweedFS/R2/S3)
         return Storage::url($path);
     }
 
