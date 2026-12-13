@@ -152,7 +152,7 @@ export default function Sidebar({ collapsed, isMobile = false, closeMobile, togg
         return typeof val === 'string' ? val : fallback;
     };
 
-    // Resolve logo URL: support full http URLs (MinIO) and /storage paths
+    // Resolve logo URL: support full http URLs (S3/SeaweedFS) and /storage paths
     const logoSrc = (() => {
         const logo = str('logo_desa');
         if (!logo) return '/assets/images/logo-desa-cibatu.png';

@@ -173,7 +173,8 @@ EOD;
                 try {
                     $response = Http::timeout(10)->withHeaders([
                         'Content-Type' => 'application/json',
-                    ])->post("https://generativelanguage.googleapis.com/v1beta/models/{$currentModel}:generateContent?key={$apiKey}", $payload);
+                        'x-goog-api-key' => $apiKey,
+                    ])->post("https://generativelanguage.googleapis.com/v1beta/models/{$currentModel}:generateContent", $payload);
 
                     if ($response->successful()) {
                         break;
@@ -187,11 +188,14 @@ EOD;
                         continue;
                     }
 
-                    // Jika error lain (misal 404/400), coba model berikutnya
+                    // Jika error lain (misal 404/400), coba model berikutnya tanpa mencatat payload/URL sensitif
                     Log::warning("Gemini model {$currentModel} gagal (Status: {$response->status()}). Mencoba model cadangan...");
                 } catch (ConnectionException $connEx) {
-                    // Tangani timeout (cURL error 28) agar tidak langsung fatal error
-                    Log::warning("Gemini model {$currentModel} timeout (10s). Mencoba model alternatif...");
+                    // Tangani timeout (cURL error 28) tanpa mencatat pesan exception/URL mentah
+                    Log::warning("Gemini model {$currentModel} timeout atau gagal koneksi.", [
+                        'exception' => get_class($connEx),
+                        'code' => $connEx->getCode(),
+                    ]);
 
                     continue;
                 }
@@ -220,8 +224,11 @@ EOD;
 
         } catch (ValidationException $ve) {
             throw $ve;
-        } catch (\Exception $e) {
-            Log::error('[AiController] AI Chat encountered unexpected exception: '.get_class($e));
+        } catch (\Throwable $e) {
+            Log::error('[AiController] AI Chat encountered unexpected exception', [
+                'exception' => get_class($e),
+                'code' => $e->getCode(),
+            ]);
 
             return response()->json([
                 'success' => false,

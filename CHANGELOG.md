@@ -6,6 +6,23 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan p
 
 ---
 
+## [2.2.1] - 2026-12-13
+
+> **Quick Security Hardening (Backup, Gemini API, MinIO Cleanup)** — Detail harian: [2026-12-13_hardening_quick.md](docs/changelogs/2026-12-13_hardening_quick.md)
+
+### Security
+- Mengecualikan `.env`, `.env.*`, `.git`, `storage/logs`, `storage/framework`, `storage/app/backup-temp`, `vendor`, `node_modules`, dan berkas sementara (`*.log`, `*.tmp`, `*.bak`) dari arsip backup `config/backup.php` serta mendokumentasikan enkripsi arsip ZIP AES-256 (`BACKUP_ARCHIVE_PASSWORD`) di `.env.example` dan `docs/SECURITY_DOCUMENTATION.md` beserta pengujian `BackupArchiveExclusionTest`.
+- Memindahkan pengiriman Gemini API key di `AiController` dari query string (`?key=`) ke HTTP header `x-goog-api-key` dan mensterilkan log error dari pesan exception/URL berparameter (`AiControllerSecurityTest`).
+
+### Removed
+- Menghapus `docker-compose.minio.yml` (kredensial bawaan lemah) beserta seluruh referensi MinIO aktif di konfigurasi, CSP (`localhost:9000`/`127.0.0.1:9000`), helper, dan komentar UI karena storage lokal telah digantikan SeaweedFS.
+
+### Migration & Rollback
+- **Migrasi**: Tidak ada migrasi DB. Set `BACKUP_ARCHIVE_PASSWORD` (`openssl rand -base64 32`) pada `.env` produksi dan jalankan `php artisan config:clear`.
+- **Rollback**: `git revert <range_commit>` dan `php artisan config:clear`.
+
+---
+
 ## [2.2.0] - 2026-12-12
 
 > **Authorization & RBAC Hardening** — Detail harian: [2026-12-12_authz_hardening.md](docs/changelogs/2026-12-12_authz_hardening.md)

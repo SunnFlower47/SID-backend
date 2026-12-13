@@ -151,7 +151,7 @@ class StrukturDesa extends Model
     }
 
     /**
-     * Get fully resolved photo URL (handles MinIO/S3)
+     * Get fully resolved photo URL (handles SeaweedFS/R2/S3)
      */
     public function getFotoUrlAttribute()
     {
