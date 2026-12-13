@@ -35,9 +35,22 @@ class SyncPbbMapagbumiJob implements ShouldQueue
     public function handle(): void
     {
         try {
-            $nop = str_replace(['.', '-'], '', $this->pbbObjek->nop);
+            $nop = preg_replace('/\D/', '', (string) ($this->pbbObjek->nop ?? ''));
 
-            $response = Http::timeout(30)->withoutVerifying()->get('https://mapagbumi.purwakartakab.go.id/nop?nop='.$nop);
+            if ($nop === '') {
+                Log::warning('PBB sync dilewati karena NOP kosong.', [
+                    'pbb_objek_id' => $this->pbbObjek->id,
+                ]);
+
+                return;
+            }
+
+            $baseUrl = rtrim((string) config('services.mapagbumi.url', 'https://mapagbumi.purwakartakab.go.id'), '/');
+            $verifyOption = $this->resolveTlsVerifyOption();
+
+            $response = Http::timeout(30)
+                ->withOptions(['verify' => $verifyOption])
+                ->get($baseUrl.'/nop', ['nop' => $nop]);
 
             if ($response->successful()) {
                 $html = $response->body();
@@ -100,15 +113,41 @@ class SyncPbbMapagbumiJob implements ShouldQueue
                     }
                 }
             } else {
-                Log::warning("Gagal fetch data NOP: {$nop}, status HTTP: ".$response->status());
+                Log::warning('Gagal fetch data PBB Mapagbumi.', [
+                    'pbb_objek_id' => $this->pbbObjek->id,
+                    'status' => $response->status(),
+                ]);
             }
         } catch (\Exception $e) {
-            Log::error("Error saat scraping NOP {$this->pbbObjek->nop}: ".$e->getMessage());
+            $redactedMessage = preg_replace('/nop=[^&\s]+/i', 'nop=[REDACTED]', $e->getMessage());
+            Log::error('Error saat sinkronisasi data PBB Mapagbumi.', [
+                'pbb_objek_id' => $this->pbbObjek->id,
+                'exception' => get_class($e),
+                'message' => $redactedMessage,
+            ]);
         }
 
         // Delay to prevent rate limiting
         if ($this->delaySeconds > 0) {
             sleep($this->delaySeconds);
         }
+    }
+
+    /**
+     * Tentukan opsi verifikasi TLS Guzzle secara fail-safe.
+     * Produksi selalu memaksa verify = true (atau CA bundle eksplisit bila dikonfigurasi).
+     */
+    public function resolveTlsVerifyOption(): bool|string
+    {
+        $caBundle = config('services.mapagbumi.ca_bundle');
+        if (is_string($caBundle) && trim($caBundle) !== '' && is_file($caBundle)) {
+            return $caBundle;
+        }
+
+        if (app()->environment('local') && config('services.mapagbumi.verify_tls') === false) {
+            return false;
+        }
+
+        return true;
     }
 }
