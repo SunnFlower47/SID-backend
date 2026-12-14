@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -28,13 +29,13 @@ class SessionRevocationAndResetTest extends TestCase
         Auth::forgetGuards();
     }
 
-    private function loginFreshSession(User $user, string $password): string
+    private function loginFreshSession(User $user, string $credential): string
     {
         $this->resetClientContext();
 
         $this->withCookies([])->post('https://localhost/login', [
             'email' => $user->email,
-            'password' => $password,
+            'password' => $credential,
         ])->assertRedirect(route('dashboard', absolute: false));
 
         return session()->getId();
@@ -76,12 +77,13 @@ class SessionRevocationAndResetTest extends TestCase
     {
         Config::set('session.driver', 'database');
 
-        $initialPass = 'kata-sandi-awal-2026';
-        $newPass = 'kata-sandi-baru-2026';
+        $initialPass = Str::random(16);
+        $newPass = Str::random(16);
         $user = User::factory()->create([
             'password' => Hash::make($initialPass),
-            'remember_token' => 'old-remember-token',
+            'remember_token' => Str::random(24),
         ]);
+        $oldRemember = $user->remember_token;
 
         // Sesi A (perangkat lain) dan Sesi B (perangkat aktif saat ini)
         $sessionA = $this->loginFreshSession($user, $initialPass);
@@ -99,7 +101,7 @@ class SessionRevocationAndResetTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertTrue(Hash::check($newPass, $user->fresh()->password));
-        $this->assertNotSame('old-remember-token', $user->fresh()->remember_token);
+        $this->assertNotSame($oldRemember, $user->fresh()->remember_token);
 
         // Baris sessions Sesi A terhapus, Sesi B tetap ada dan masih dapat mengakses dashboard
         $this->assertDatabaseMissing('sessions', ['id' => $sessionA]);
@@ -112,8 +114,8 @@ class SessionRevocationAndResetTest extends TestCase
     {
         Config::set('session.driver', 'file');
 
-        $initialPass = 'passphrase-awal-file';
-        $newPass = 'passphrase-baru-file';
+        $initialPass = Str::random(16);
+        $newPass = Str::random(16);
         $user = User::factory()->create(['password' => Hash::make($initialPass)]);
 
         $sessionA = $this->loginFreshSession($user, $initialPass);
@@ -136,12 +138,13 @@ class SessionRevocationAndResetTest extends TestCase
         Notification::fake();
         Config::set('session.driver', 'database');
 
-        $initialPass = 'passphrase-sebelum-reset';
-        $newPass = 'passphrase-sesudah-reset';
+        $initialPass = Str::random(16);
+        $newPass = Str::random(16);
         $user = User::factory()->create([
             'password' => Hash::make($initialPass),
-            'remember_token' => 'token-lama',
+            'remember_token' => Str::random(24),
         ]);
+        $oldRemember = $user->remember_token;
 
         $sessionId = $this->loginFreshSession($user, $initialPass);
         $this->assertDatabaseHas('sessions', ['id' => $sessionId, 'user_id' => $user->id]);
@@ -162,7 +165,7 @@ class SessionRevocationAndResetTest extends TestCase
 
         $this->assertDatabaseMissing('sessions', ['id' => $sessionId]);
         $this->assertSame(0, DB::table('sessions')->where('user_id', $user->id)->count());
-        $this->assertNotSame('token-lama', $user->fresh()->remember_token);
+        $this->assertNotSame($oldRemember, $user->fresh()->remember_token);
         $this->getWithSessionCookie('https://localhost/dashboard', $sessionId)->assertRedirect('/login');
     }
 
@@ -175,14 +178,16 @@ class SessionRevocationAndResetTest extends TestCase
         $superRole->givePermissionTo('users.edit');
         $staffRole = Role::firstOrCreate(['name' => 'Staf Desa', 'guard_name' => 'web']);
 
-        $admin = User::factory()->create(['password' => Hash::make('admin-pass-valid-123')]);
+        $admin = User::factory()->create(['password' => Hash::make(Str::random(16))]);
         $admin->assignRole($superRole);
 
-        $targetPass = 'target-pass-valid-123';
+        $targetPass = Str::random(16);
+        $targetNextPass = Str::random(16);
         $target = User::factory()->create([
             'password' => Hash::make($targetPass),
-            'remember_token' => 'target-remember-lama',
+            'remember_token' => Str::random(24),
         ]);
+        $oldRemember = $target->remember_token;
         $target->assignRole($staffRole);
 
         $targetSession = $this->loginFreshSession($target, $targetPass);
@@ -193,14 +198,14 @@ class SessionRevocationAndResetTest extends TestCase
             ->put(route('settings.users.update', $target), [
                 'name' => $target->name,
                 'email' => $target->email,
-                'password' => 'target-pass-diganti-123',
-                'password_confirmation' => 'target-pass-diganti-123',
+                'password' => $targetNextPass,
+                'password_confirmation' => $targetNextPass,
                 'role' => $staffRole->id,
             ])
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseMissing('sessions', ['id' => $targetSession]);
-        $this->assertNotSame('target-remember-lama', $target->fresh()->remember_token);
+        $this->assertNotSame($oldRemember, $target->fresh()->remember_token);
         $this->getWithSessionCookie('https://localhost/dashboard', $targetSession)->assertRedirect('/login');
     }
 
@@ -231,11 +236,12 @@ class SessionRevocationAndResetTest extends TestCase
         $this->assertSame($knownStatus, session('status'));
 
         // 2. Reset-password mengembalikan pesan error seragam untuk email tidak terdaftar vs token salah
+        $candidateReset = Str::random(16);
         $unknownReset = $this->post('/reset-password', [
             'token' => 'token-ngasal-123',
             'email' => 'tidak.ada@example.test',
-            'password' => 'passphrase-aman-123',
-            'password_confirmation' => 'passphrase-aman-123',
+            'password' => $candidateReset,
+            'password_confirmation' => $candidateReset,
         ]);
         $unknownReset->assertSessionHasErrors('email');
         $unknownResetErr = session('errors')->first('email');
@@ -243,8 +249,8 @@ class SessionRevocationAndResetTest extends TestCase
         $badTokenReset = $this->post('/reset-password', [
             'token' => 'token-ngasal-123',
             'email' => $user->email,
-            'password' => 'passphrase-aman-123',
-            'password_confirmation' => 'passphrase-aman-123',
+            'password' => $candidateReset,
+            'password_confirmation' => $candidateReset,
         ]);
         $badTokenReset->assertSessionHasErrors('email');
         $badTokenErr = session('errors')->first('email');
@@ -254,12 +260,13 @@ class SessionRevocationAndResetTest extends TestCase
         // 3. Token valid kedaluwarsa setelah > 15 menit
         Notification::assertSentTo($user, CustomPasswordResetNotification::class, function ($notification) use ($user) {
             $this->travel(16)->minutes();
+            $expiredAttempt = Str::random(16);
 
             $expiredResp = $this->post('/reset-password', [
                 'token' => $notification->token,
                 'email' => $user->email,
-                'password' => 'passphrase-aman-baru-123',
-                'password_confirmation' => 'passphrase-aman-baru-123',
+                'password' => $expiredAttempt,
+                'password_confirmation' => $expiredAttempt,
             ]);
             $expiredResp->assertSessionHasErrors('email');
 
@@ -271,6 +278,7 @@ class SessionRevocationAndResetTest extends TestCase
     {
         Notification::fake();
         $clientServer = ['REMOTE_ADDR' => '198.51.100.66'];
+        $dummyResetInput = Str::random(16);
 
         for ($i = 1; $i <= 5; $i++) {
             $this->withServerVariables($clientServer)
@@ -286,8 +294,8 @@ class SessionRevocationAndResetTest extends TestCase
                 ->post('/reset-password', [
                     'token' => 'invalid',
                     'email' => "anon{$i}@example.test",
-                    'password' => 'passphrase-aman-123',
-                    'password_confirmation' => 'passphrase-aman-123',
+                    'password' => $dummyResetInput,
+                    'password_confirmation' => $dummyResetInput,
                 ])
                 ->assertRedirect();
         }
@@ -295,8 +303,8 @@ class SessionRevocationAndResetTest extends TestCase
             ->post('/reset-password', [
                 'token' => 'invalid',
                 'email' => 'anon6@example.test',
-                'password' => 'passphrase-aman-123',
-                'password_confirmation' => 'passphrase-aman-123',
+                'password' => $dummyResetInput,
+                'password_confirmation' => $dummyResetInput,
             ])
             ->assertStatus(429);
     }

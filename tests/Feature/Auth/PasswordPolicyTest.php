@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -32,7 +33,7 @@ class PasswordPolicyTest extends TestCase
         $staffRole = Role::firstOrCreate(['name' => 'Staf Desa', 'guard_name' => 'web']);
 
         $admin = User::factory()->create([
-            'password' => Hash::make('super-admin-pass-123'),
+            'password' => Hash::make(Str::random(16)),
         ]);
         $admin->assignRole($superRole);
 
@@ -42,7 +43,8 @@ class PasswordPolicyTest extends TestCase
     public function test_passwords_shorter_than_12_characters_are_rejected_across_all_paths(): void
     {
         [$admin, $staffRole] = $this->createSuperAdmin();
-        $shortPass = 'kurang11chr'; // 11 chars
+        $shortPass = Str::random(11);
+        $targetCurrent = Str::random(16);
 
         // 1. SettingsController::createUser
         $this->actingAs($admin)
@@ -57,7 +59,7 @@ class PasswordPolicyTest extends TestCase
         $this->assertNull(User::where('email', 'operator.baru@example.test')->first());
 
         // 2. SettingsController::updateUser
-        $target = User::factory()->create(['password' => Hash::make('target-valid-pass-123')]);
+        $target = User::factory()->create(['password' => Hash::make($targetCurrent)]);
         $target->assignRole($staffRole);
 
         $this->actingAs($admin)
@@ -69,13 +71,13 @@ class PasswordPolicyTest extends TestCase
                 'role' => $staffRole->id,
             ])
             ->assertSessionHasErrors('password');
-        $this->assertTrue(Hash::check('target-valid-pass-123', $target->fresh()->password));
+        $this->assertTrue(Hash::check($targetCurrent, $target->fresh()->password));
 
         // 3. ProfileController::updatePassword (sesi pengguna berbeda)
         session()->flush();
         $this->actingAs($target)
             ->patch(route('profile.password.update'), [
-                'current_password' => 'target-valid-pass-123',
+                'current_password' => $targetCurrent,
                 'password' => $shortPass,
                 'password_confirmation' => $shortPass,
             ])
@@ -85,7 +87,7 @@ class PasswordPolicyTest extends TestCase
         app()->setLocale('id');
         $this->actingAs($target)
             ->put(route('password.update'), [
-                'current_password' => 'target-valid-pass-123',
+                'current_password' => $targetCurrent,
                 'password' => $shortPass,
                 'password_confirmation' => $shortPass,
             ])
@@ -100,30 +102,33 @@ class PasswordPolicyTest extends TestCase
     {
         Notification::fake();
 
-        $user = User::factory()->create(['password' => Hash::make('initial-valid-password')]);
+        $user = User::factory()->create(['password' => Hash::make(Str::random(16))]);
         $this->post('/forgot-password', ['email' => $user->email]);
 
-        Notification::assertSentTo($user, CustomPasswordResetNotification::class, function ($notification) use ($user) {
+        $shortPass = Str::random(11);
+        $validLowerPass = Str::lower(Str::random(15));
+
+        Notification::assertSentTo($user, CustomPasswordResetNotification::class, function ($notification) use ($user, $shortPass, $validLowerPass) {
             // Tolak 11 karakter
             $this->post('/reset-password', [
                 'token' => $notification->token,
                 'email' => $user->email,
-                'password' => 'pendek11chr',
-                'password_confirmation' => 'pendek11chr',
+                'password' => $shortPass,
+                'password_confirmation' => $shortPass,
             ])->assertSessionHasErrors('password');
 
             // Terima passphrase 12+ karakter huruf kecil saja (tanpa kompleksitas wajib)
             $this->post('/reset-password', [
                 'token' => $notification->token,
                 'email' => $user->email,
-                'password' => 'desacibatujuara',
-                'password_confirmation' => 'desacibatujuara',
+                'password' => $validLowerPass,
+                'password_confirmation' => $validLowerPass,
             ])->assertSessionHasNoErrors()->assertRedirect(route('login'));
 
             return true;
         });
 
-        $this->assertTrue(Hash::check('desacibatujuara', $user->fresh()->password));
+        $this->assertTrue(Hash::check($validLowerPass, $user->fresh()->password));
     }
 
     public function test_uncompromised_defaults_false_in_testing_and_true_in_production(): void
@@ -146,7 +151,7 @@ class PasswordPolicyTest extends TestCase
         app()->setLocale('id');
         Config::set('auth.password_policy.uncompromised', true);
 
-        $leakedCandidate = 'desacibatu-leaked-sample';
+        $leakedCandidate = Str::random(18);
         $sha1 = strtoupper(sha1($leakedCandidate));
         $suffix = substr($sha1, 5);
 
@@ -173,7 +178,7 @@ class PasswordPolicyTest extends TestCase
     {
         Config::set('auth.password_policy.uncompromised', true);
 
-        $candidate = 'aman-luring-desa-2026';
+        $candidate = Str::random(18);
         $sha1 = strtoupper(sha1($candidate));
         $prefix = substr($sha1, 0, 5);
         $targetEmail = 'operator.luring@example.test';
@@ -227,21 +232,22 @@ class PasswordPolicyTest extends TestCase
             }
         });
 
-        $user = User::factory()->create(['password' => Hash::make('old-password-123')]);
-        $newPassword = 'passphrase-baru-desa-cibatu';
+        $oldPass = Str::random(14);
+        $newPass = Str::random(20);
+        $user = User::factory()->create(['password' => Hash::make($oldPass)]);
 
         $this->actingAs($user)
             ->patch(route('profile.password.update'), [
-                'current_password' => 'old-password-123',
-                'password' => $newPassword,
-                'password_confirmation' => $newPassword,
+                'current_password' => $oldPass,
+                'password' => $newPass,
+                'password_confirmation' => $newPass,
             ])
             ->assertSessionHasNoErrors();
 
-        $this->assertTrue(Hash::check($newPassword, $user->fresh()->password));
+        $this->assertTrue(Hash::check($newPass, $user->fresh()->password));
         $this->assertNotEmpty($warnings);
         $joined = implode("\n", $warnings);
         $this->assertStringContainsString('503', $joined);
-        $this->assertStringNotContainsString($newPassword, $joined);
+        $this->assertStringNotContainsString($newPass, $joined);
     }
 }
