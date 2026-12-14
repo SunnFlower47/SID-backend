@@ -3,6 +3,7 @@ import { Head, Link, useForm, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Mailbox, ArrowLeft, Send, MailWarning, MailCheck, MailOpen, Archive, User, Phone, Mail, Globe, CheckCircle } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 
@@ -29,7 +30,7 @@ export default function Show({ auth, contactMessage }) {
         
         Swal.fire({
             title: 'KIRIM BALASAN?',
-            html: `Email balasan resmi akan dikirim secara otomatis ke <b>${contactMessage.email}</b>.<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Pastikan bahasa yang digunakan sudah tepat dan profesional.</small>`,
+            html: buildSwalNode(['Email balasan resmi akan dikirim secara otomatis ke ', { tag: 'b', text: contactMessage.email }, '.'], 'Pastikan bahasa yang digunakan sudah tepat dan profesional.'),
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#10b981',

@@ -7,6 +7,7 @@ import SkeletonStats from '@/Components/Shared/Skeleton/SkeletonStats';
 import SkeletonTable from '@/Components/Shared/Skeleton/SkeletonTable';
 import { Home, Plus, FileSpreadsheet, Search, RefreshCw, AlertTriangle, CheckCircle, Ban } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 import axios from 'axios';
 import { cn } from '@/lib/utils';
 import Lottie from 'lottie-react';
@@ -83,7 +84,7 @@ export default function Index({ auth, kartuKeluarga, stats, dusunList, rwList, r
 
     const handleDelete = (nkk) => {
         confirmDelete({
-            html: `Apakah Anda yakin ingin menghapus KK <b class="text-red-600">${nkk}</b>?<br><small class="text-red-500 font-bold uppercase tracking-widest text-[9px]">Peringatan: Semua anggota keluarga di dalamnya akan ikut terhapus!</small>`,
+            html: buildSwalNode(['Apakah Anda yakin ingin menghapus KK ', { tag: 'b', className: 'text-red-600', text: nkk }, '?'], 'Peringatan: Semua anggota keluarga di dalamnya akan ikut terhapus!', 'text-red-500 font-bold uppercase tracking-widest text-[9px]'),
             onConfirm: () => {
                 router.delete(route('kk.destroy', nkk));
             }

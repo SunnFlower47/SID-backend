@@ -17,6 +17,7 @@ import {
     Edit as EditIcon
 } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalErrorList } from '@/lib/swalHtml';
 import { cn } from '@/lib/utils';
 
 // Shared Components
@@ -187,7 +188,7 @@ export default function Edit(props) {
                 if (Object.keys(errs).length > 0) {
                     Swal.fire({
                         title: 'Terjadi Kesalahan Validasi!',
-                        html: `<ul class="text-left text-sm text-red-600">${Object.values(errs).map(err => `<li>${err}</li>`).join('')}</ul>`,
+                        html: buildSwalErrorList(errs),
                         icon: 'error'
                     });
                 }

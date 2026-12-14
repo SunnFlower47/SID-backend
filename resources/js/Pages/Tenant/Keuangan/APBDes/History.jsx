@@ -5,6 +5,7 @@ import AnggaranProgressBar from '@/Components/Keuangan/AnggaranProgressBar';
 import { History, ArrowLeft, Plus, Edit2, Trash2, Save, X, Calendar, FileText, Upload, Eye, Download, CheckCircle, Clock, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 import { PageHeader, TableCard, FormField, Badge } from '@/Components/Shared';
 
 const formatRupiah = (v) => `Rp ${Number(v || 0).toLocaleString('id-ID')}`;
@@ -29,7 +30,7 @@ export default function HistoryPage({ auth, apbdes, jenisBuktiOptions = {} }) {
     const handleDelete = (id, nama) => {
         Swal.fire({
             title: 'HAPUS PENGELUARAN?',
-            html: `Hapus <b class="text-red-600">${nama}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">File bukti akan ikut dihapus</small>`,
+            html: buildSwalDeleteNode('Hapus ', nama, '?', 'File bukti akan ikut dihapus'),
             icon: 'warning', showCancelButton: true,
             confirmButtonColor: '#ef4444', cancelButtonColor: '#f3f4f6',
             confirmButtonText: 'YA, HAPUS!', cancelButtonText: 'BATAL',

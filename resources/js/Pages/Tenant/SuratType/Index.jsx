@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import * as LucideIcons from 'lucide-react';
 import { FileText, Plus, Edit, Trash2, Search, CheckCircle2, XCircle, Layout, Palette, Type, Info, HelpCircle } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 import Lottie from 'lottie-react';
 import noDataAnimation from '@/assets/lottie/no-data-animation.json';
 
@@ -18,7 +19,7 @@ export default function Index({ auth, suratTypes, storageInfo }) {
     const handleDelete = (id, nama) => {
         Swal.fire({
             title: 'KONFIRMASI HAPUS',
-            html: `Apakah Anda yakin ingin menghapus jenis surat <b class="text-red-600">${nama}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tindakan ini tidak dapat dibatalkan</small>`,
+            html: buildSwalDeleteNode('Apakah Anda yakin ingin menghapus jenis surat ', nama),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',

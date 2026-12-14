@@ -6,10 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Konten\StoreBeritaRequest;
 use App\Http\Requests\Konten\UpdateBeritaRequest;
 use App\Models\Berita;
+use App\Services\Konten\BeritaImageService;
+use App\Services\Security\HtmlSanitizerService;
 use App\Services\System\FileUploadService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -19,10 +22,41 @@ class BeritaController extends Controller
 {
     protected $fileUploadService;
 
-    public function __construct(FileUploadService $fileUploadService)
-    {
-        $this->middleware(['auth', 'can:surat.view']);
+    protected HtmlSanitizerService $htmlSanitizer;
+
+    protected BeritaImageService $beritaImageService;
+
+    public function __construct(
+        FileUploadService $fileUploadService,
+        HtmlSanitizerService $htmlSanitizer,
+        BeritaImageService $beritaImageService
+    ) {
+        $this->middleware(['auth', 'can:surat.view'])->except(['uploadImage']);
+        $this->middleware('auth')->only(['uploadImage']);
         $this->fileUploadService = $fileUploadService;
+        $this->htmlSanitizer = $htmlSanitizer;
+        $this->beritaImageService = $beritaImageService;
+    }
+
+    /**
+     * Upload an inline content image for the Quill editor (strictly validated, UUID, public disk).
+     */
+    public function uploadImage(Request $request)
+    {
+        if (! Gate::any(['berita.create', 'berita.edit'])) {
+            abort(403, 'Anda tidak memiliki izin mengunggah gambar berita.');
+        }
+
+        $request->validate([
+            'image' => ['required', 'file'],
+        ]);
+
+        $url = $this->beritaImageService->storeUploadedImage($request->file('image'), 'image');
+
+        return response()->json([
+            'success' => true,
+            'url' => $url,
+        ]);
     }
 
     /**
@@ -71,6 +105,10 @@ class BeritaController extends Controller
     {
         try {
             $data = $request->validated();
+            $data['konten'] = $this->htmlSanitizer->sanitizeBeritaHtml($data['konten']);
+            if (array_key_exists('excerpt', $data) && $data['excerpt'] !== null) {
+                $data['excerpt'] = $this->htmlSanitizer->sanitizePlainText($data['excerpt']);
+            }
 
             // Generate unique slug
             $baseSlug = Str::slug($request->judul);
@@ -169,6 +207,10 @@ class BeritaController extends Controller
     public function update(UpdateBeritaRequest $request, Berita $berita)
     {
         $data = $request->validated();
+        $data['konten'] = $this->htmlSanitizer->sanitizeBeritaHtml($data['konten']);
+        if (array_key_exists('excerpt', $data) && $data['excerpt'] !== null) {
+            $data['excerpt'] = $this->htmlSanitizer->sanitizePlainText($data['excerpt']);
+        }
         $data['slug'] = Str::slug($request->judul);
         $data['featured'] = $request->has('featured');
 

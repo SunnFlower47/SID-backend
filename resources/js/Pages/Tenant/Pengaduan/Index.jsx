@@ -7,6 +7,7 @@ import SkeletonStats from '@/Components/Shared/Skeleton/SkeletonStats';
 import SkeletonTable from '@/Components/Shared/Skeleton/SkeletonTable';
 import { MessageSquare, Plus, Edit, Eye, Trash2, AlertTriangle, CheckCircle, Clock, XCircle, FileText } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 import Lottie from 'lottie-react';
 import noDataAnimation from '@/assets/lottie/no-data-animation.json';
 
@@ -43,7 +44,7 @@ export default function Index({ auth, pengaduans, stats, filters }) {
     const handleDelete = (id, judul) => {
         Swal.fire({
             title: 'KONFIRMASI HAPUS',
-            html: `Hapus aduan <b class="text-red-600">${judul}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tindakan ini tidak dapat dibatalkan</small>`,
+            html: buildSwalDeleteNode('Hapus aduan ', judul),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',

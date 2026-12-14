@@ -3,6 +3,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router, usePage } from '@inertiajs/react';
 import * as Icons from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 import { PageHeader, TableCard } from '@/Components/Shared';
 
 export default function BackupIndex({ backupFiles, diskSpace, stats }) {
@@ -34,9 +35,18 @@ export default function BackupIndex({ backupFiles, diskSpace, stats }) {
     const handleRestore = (filename) => {
         Swal.fire({
             title: 'PERINGATAN KERAS!',
-            html: `Anda akan me-restore database dari file <b>${filename}</b>.<br/><br/>
-                   <span class="text-red-600 font-bold">Semua data saat ini akan ditimpa (dihapus) dan diganti dengan data dari backup ini!</span><br/>
-                   Tindakan ini TIDAK BISA dibatalkan.`,
+            html: (() => {
+                const wrap = buildSwalNode(['Anda akan me-restore database dari file ', { tag: 'b', text: filename }, '.']);
+                wrap.appendChild(document.createElement('br'));
+                wrap.appendChild(document.createElement('br'));
+                const warn = document.createElement('span');
+                warn.className = 'text-red-600 font-bold';
+                warn.textContent = 'Semua data saat ini akan ditimpa (dihapus) dan diganti dengan data dari backup ini!';
+                wrap.appendChild(warn);
+                wrap.appendChild(document.createElement('br'));
+                wrap.appendChild(document.createTextNode('Tindakan ini TIDAK BISA dibatalkan.'));
+                return wrap;
+            })(),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#dc2626',

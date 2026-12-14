@@ -8,6 +8,7 @@ import {
     FileSpreadsheet, ShieldAlert, Key, UserMinus, Eye, EyeOff, Wallet, Stamp
 } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 
 export default function Index({ auth, users, roles, permissions, permissions_structure = {}, stats, desa_settings = {} }) {
     // Get query params for tab switching
@@ -216,7 +217,7 @@ export default function Index({ auth, users, roles, permissions, permissions_str
     const handleUserDelete = (user) => {
         Swal.fire({
             title: 'HAPUS PENGGUNA?',
-            html: `Apakah Anda yakin ingin menghapus <b class="text-red-600">${user.name}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Akses pengguna ini ke sistem akan dibatalkan</small>`,
+            html: buildSwalDeleteNode('Apakah Anda yakin ingin menghapus ', user.name, '?', 'Akses pengguna ini ke sistem akan dibatalkan'),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',
@@ -365,7 +366,7 @@ export default function Index({ auth, users, roles, permissions, permissions_str
     const handleRoleDelete = (role) => {
         Swal.fire({
             title: 'HAPUS ROLE?',
-            html: `Apakah Anda yakin ingin menghapus role <b class="text-red-600">${role.name}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tindakan ini tidak dapat dibatalkan</small>`,
+            html: buildSwalDeleteNode('Apakah Anda yakin ingin menghapus role ', role.name),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',

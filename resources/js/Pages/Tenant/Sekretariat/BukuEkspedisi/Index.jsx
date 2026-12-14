@@ -6,6 +6,7 @@ import { PageHeader, TableCard, FormField, ActionButtons, Modal, EmptyState, Pag
 import { BookOpen, Calendar, FileText, Send, User, Plus, Filter, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 
 export default function BukuEkspedisiIndex({ auth, data, filters }) {
     const hasActiveFilters = filters?.search;
@@ -24,7 +25,7 @@ export default function BukuEkspedisiIndex({ auth, data, filters }) {
     const handleDelete = (id, nomor) => {
         Swal.fire({
             title: 'Hapus Data?',
-            html: `Apakah Anda yakin ingin menghapus surat nomor <b>${nomor}</b> dari Buku Ekspedisi?`,
+            html: buildSwalNode(['Apakah Anda yakin ingin menghapus surat nomor ', { tag: 'b', text: nomor }, ' dari Buku Ekspedisi?']),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',

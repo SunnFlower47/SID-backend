@@ -20,6 +20,7 @@ import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 
 // Shared Components
 import { PageHeader, TableCard, EmptyState, ActionButtons, Badge } from '@/Components/Shared';
@@ -45,7 +46,7 @@ export default function Index({ auth, mutasis, filters, stats }) {
 
     Swal.fire({
       title: isPembaruanKK ? 'UNDO PEMBARUAN KK' : isSoftDelete ? 'UNDO MUTASI' : 'BATALKAN MUTASI',
-      html: `${confirmMsg}<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tindakan ini akan memproses ulang data kependudukan</small>`,
+      html: buildSwalNode([confirmMsg], 'Tindakan ini akan memproses ulang data kependudukan'),
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: isSoftDelete ? '#10b981' : '#ef4444',

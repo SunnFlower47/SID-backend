@@ -286,7 +286,7 @@
 
   @if(isset($is_print) && $is_print)
   <!-- Auto Print Script -->
-  <script>
+  <script nonce="{{ $csp_nonce ?? '' }}">
     window.onload = function() {
       setTimeout(function() {
         window.print();

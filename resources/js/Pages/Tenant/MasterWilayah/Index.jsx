@@ -18,6 +18,7 @@ import ImpactModal from '@/Components/MasterWilayah/ImpactModal';
 import CrudModal from '@/Components/MasterWilayah/CrudModal';
 import axios from 'axios';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 import { cn } from '@/lib/utils';
 import SkeletonStats from '@/Components/Shared/Skeleton/SkeletonStats';
 import SkeletonActivity from '@/Components/Shared/Skeleton/SkeletonActivity';
@@ -42,7 +43,7 @@ export default function Index({ auth, mapping, summary, recentChangeLogs }) {
     const handleDelete = (type, id) => {
         Swal.fire({
             title: 'KONFIRMASI HAPUS',
-            html: `Apakah Anda yakin ingin menghapus <b>${type.toUpperCase()}</b> ini secara permanen?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Data yang berkaitan harus dipindahkan terlebih dahulu</small>`,
+            html: buildSwalNode(['Apakah Anda yakin ingin menghapus ', { tag: 'b', text: type.toUpperCase() }, ' ini secara permanen?'], 'Data yang berkaitan harus dipindahkan terlebih dahulu'),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',

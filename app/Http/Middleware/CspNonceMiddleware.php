@@ -35,26 +35,31 @@ class CspNonceMiddleware
      */
     private function buildCspHeader(string $nonce): string
     {
-        // Whitelist host lokal (Vite & SeaweedFS) hanya untuk development/testing
-        $localStorageHosts = app()->environment(['local', 'testing'])
-            ? ' http://localhost:8333 http://127.0.0.1:8333'
-            : '';
+        $isDev = app()->environment(['local', 'testing']);
 
-        $hosts = 'http://localhost:5173 http://127.0.0.1:5173 ws://localhost:5173 ws://127.0.0.1:5173 http://localhost:5174 http://127.0.0.1:5174 ws://localhost:5174 ws://127.0.0.1:5174 http://localhost:5175 http://127.0.0.1:5175 ws://localhost:5175 ws://127.0.0.1:5175 https://pub-0a581c22a5f04777b366071e7b30d2ed.r2.dev';
+        // Whitelist host lokal (Vite HMR & SeaweedFS) dan inline/eval dev hanya untuk non-produksi
+        $localStorageHosts = $isDev ? ' http://localhost:8333 http://127.0.0.1:8333' : '';
+        $viteHosts = $isDev
+            ? ' http://localhost:5173 http://127.0.0.1:5173 ws://localhost:5173 ws://127.0.0.1:5173 http://localhost:5174 http://127.0.0.1:5174 ws://localhost:5174 ws://127.0.0.1:5174 http://localhost:5175 http://127.0.0.1:5175 ws://localhost:5175 ws://127.0.0.1:5175'
+            : '';
+        $devScriptExtras = $isDev ? " 'unsafe-inline' 'unsafe-eval'{$viteHosts}" : '';
+        $scriptSrcAttr = $isDev ? "script-src-attr 'unsafe-inline'" : "script-src-attr 'none'";
+
+        $mediaStorageHosts = ' https://pub-0a581c22a5f04777b366071e7b30d2ed.r2.dev https://api-vilage.sunnflower.site';
 
         return implode('; ', [
             "default-src 'self' https://www.google.com https://www.gstatic.com https://www.recaptcha.net",
-            "script-src 'self' 'nonce-{$nonce}' 'unsafe-inline' 'unsafe-eval' {$hosts} https://api-vilage.sunnflower.site https://www.google.com https://www.gstatic.com https://www.recaptcha.net https://unpkg.com https://cdn.jsdelivr.net https://cdn.tailwindcss.com https://static.cloudflareinsights.com",
-            "script-src-attr 'unsafe-inline'",
-            "style-src 'self' 'unsafe-inline' {$hosts} https://api-vilage.sunnflower.site https://fonts.googleapis.com https://fonts.bunny.net https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://cdn.tailwindcss.com",
-            "font-src 'self' https://fonts.gstatic.com https://fonts.bunny.net https://cdnjs.cloudflare.com",
-            "img-src 'self' data: blob: https: {$hosts}{$localStorageHosts} https://api-vilage.sunnflower.site",
-            "connect-src 'self' {$hosts}{$localStorageHosts} https://api-vilage.sunnflower.site http://sistem-desa-cibatu.test https://admin-dscibatu.pemdescibatu2001.online https://pemdescibatu2001.online https://www.google.com https://www.gstatic.com https://www.recaptcha.net https://cdn.jsdelivr.net",
+            "script-src 'self' 'nonce-{$nonce}'{$devScriptExtras} https://www.google.com https://www.gstatic.com https://www.recaptcha.net https://static.cloudflareinsights.com",
+            $scriptSrcAttr,
+            "style-src 'self' 'unsafe-inline'{$viteHosts} https://fonts.googleapis.com https://fonts.bunny.net https://cdnjs.cloudflare.com",
+            "font-src 'self' data: https://fonts.gstatic.com https://fonts.bunny.net https://cdnjs.cloudflare.com",
+            "img-src 'self' data: blob: https:{$viteHosts}{$localStorageHosts}{$mediaStorageHosts}",
+            "connect-src 'self'{$viteHosts}{$localStorageHosts}{$mediaStorageHosts} https://admin-dscibatu.pemdescibatu2001.online https://pemdescibatu2001.online https://www.google.com https://www.gstatic.com https://www.recaptcha.net",
             "frame-src 'self' https://www.google.com https://www.gstatic.com https://www.recaptcha.net https://recaptcha.net",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
-            "frame-ancestors 'self' https://www.google.com https://www.recaptcha.net",
+            "frame-ancestors 'self'",
             "media-src 'self' data:",
         ]);
     }

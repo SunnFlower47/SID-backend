@@ -9,6 +9,7 @@ import {
     BookOpen, Package, ChevronDown, Search, Filter
 } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 
 const fmt = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(n ?? 0);
 const fmtQty = (n) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(n ?? 0);
@@ -35,7 +36,7 @@ export default function Index({ auth, grouped, grandTotal, tahun, semester, tahu
     const handleDelete = (item) => {
         Swal.fire({
             title: 'Hapus Aset?',
-            html: `<b>${item.nama_display}</b><br><small class="text-red-500">Semua riwayat mutasi akan ikut terhapus!</small>`,
+            html: buildSwalNode([{ tag: 'b', text: item.nama_display }], 'Semua riwayat mutasi akan ikut terhapus!', 'text-red-500'),
             icon: 'warning', showCancelButton: true,
             confirmButtonColor: '#ef4444', cancelButtonColor: '#f3f4f6',
             confirmButtonText: 'YA, HAPUS', cancelButtonText: 'BATAL',

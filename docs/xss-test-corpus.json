@@ -1,0 +1,156 @@
+{
+  "description": "Shared XSS attack corpus for verifying server-side and client-side HTML sanitizers across Laravel and Next.js.",
+  "cases": [
+    {
+      "id": "script-basic",
+      "category": "script",
+      "input": "<p>Halo</p><script>alert(1)</script><p>Desa</p>",
+      "forbidden": ["<script", "alert(1)"],
+      "must_contain": ["<p>Halo</p>", "<p>Desa</p>"]
+    },
+    {
+      "id": "script-nested-mutation",
+      "category": "script",
+      "input": "<scr<script>ipt>alert(1)</scr</script>ipt>",
+      "forbidden": ["<script", "alert(1)"]
+    },
+    {
+      "id": "img-onerror-handler",
+      "category": "event-handler",
+      "input": "<p>Berita</p><img src=\"https://cdn.example.com/a.jpg\" onerror=\"alert(1)\" alt=\"Foto\">",
+      "forbidden": ["onerror", "alert(1)"],
+      "must_contain": ["<img", "src=\"https://cdn.example.com/a.jpg\"", "alt=\"Foto\""]
+    },
+    {
+      "id": "img-unquoted-onload",
+      "category": "event-handler",
+      "input": "<img src=https://cdn.example.com/a.jpg onload=alert(document.cookie)>",
+      "forbidden": ["onload", "alert(", "document.cookie"]
+    },
+    {
+      "id": "svg-onload",
+      "category": "svg",
+      "input": "<svg onload=\"alert(1)\"><circle cx=\"10\" cy=\"10\" r=\"5\"></circle></svg><p>Aman</p>",
+      "forbidden": ["<svg", "onload", "alert(1)", "<circle"],
+      "must_contain": ["<p>Aman</p>"]
+    },
+    {
+      "id": "svg-nested-script",
+      "category": "svg",
+      "input": "<svg><script>alert(1)</script></svg>",
+      "forbidden": ["<svg", "<script", "alert(1)"]
+    },
+    {
+      "id": "a-javascript-href",
+      "category": "javascript-url",
+      "input": "<a href=\"javascript:alert(1)\">Klik</a>",
+      "forbidden": ["javascript:", "alert(1)"],
+      "must_contain": ["<a", "Klik"]
+    },
+    {
+      "id": "a-javascript-entity-encoded",
+      "category": "javascript-url",
+      "input": "<a href=\"j&#x61;vascript:alert(1)\">Klik</a>",
+      "forbidden": ["javascript:", "alert(1)"]
+    },
+    {
+      "id": "a-javascript-whitespace-ctrl",
+      "category": "javascript-url",
+      "input": "<a href=\" &#x09;JaVaScRiPt:alert(1)\">Klik</a>",
+      "forbidden": ["javascript:", "alert(1)"]
+    },
+    {
+      "id": "a-mailto-and-https-allowed-rel",
+      "category": "safe-links",
+      "input": "<a href=\"https://desa.example.id\">Web</a> <a href=\"mailto:admin@desa.example.id\">Email</a>",
+      "forbidden": ["javascript:"],
+      "must_contain": ["href=\"https://desa.example.id\"", "href=\"mailto:admin", "desa.example.id", "noopener", "noreferrer"]
+    },
+    {
+      "id": "data-url-img-base64",
+      "category": "data-url",
+      "input": "<p>Gambar:</p><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ\" alt=\"inline\">",
+      "forbidden": ["data:image/"],
+      "must_contain": ["<p>Gambar:</p>"]
+    },
+    {
+      "id": "data-url-img-svg",
+      "category": "data-url",
+      "input": "<img src=\"data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+\">",
+      "forbidden": ["data:", "svg", "onload"]
+    },
+    {
+      "id": "data-url-anchor",
+      "category": "data-url",
+      "input": "<a href=\"data:text/html,<script>alert(1)</script>\">DataLink</a>",
+      "forbidden": ["data:", "<script", "alert(1)"]
+    },
+    {
+      "id": "img-http-and-protocol-relative-blocked",
+      "category": "unsafe-img-scheme",
+      "input": "<img src=\"http://insecure.example.com/a.jpg\"><img src=\"//evil.example.com/b.jpg\"><img src=\"/storage/berita/aman.jpg\" alt=\"Lokal\">",
+      "forbidden": ["http://insecure.example.com", "//evil.example.com"],
+      "must_contain": ["src=\"/storage/berita/aman.jpg\"", "alt=\"Lokal\""]
+    },
+    {
+      "id": "css-expression-and-style-tag",
+      "category": "css-injection",
+      "input": "<style>body { background: url('javascript:alert(1)'); }</style><p style=\"width: expression(alert(1)); color: red;\">Teks</p>",
+      "forbidden": ["<style", "style=", "expression(", "javascript:", "alert(1)"],
+      "must_contain": ["Teks"]
+    },
+    {
+      "id": "iframe-object-embed-form",
+      "category": "dangerous-elements",
+      "input": "<iframe srcdoc=\"<script>alert(1)</script>\"></iframe><object data=\"https://evil.test\"></object><embed src=\"https://evil.test\"><form action=\"https://evil.test\"><input type=\"text\"></form><p>Akhir</p>",
+      "forbidden": ["<iframe", "<object", "<embed", "<form", "<input", "srcdoc"],
+      "must_contain": ["<p>Akhir</p>"]
+    },
+    {
+      "id": "unclosed-nested-malformed-tags",
+      "category": "malformed-html",
+      "input": "<p>Awal <strong onmouseover=\"alert(1)\"><a href=\"javascript:alert(2)\">Tautan<p>Tutup",
+      "forbidden": ["onmouseover", "javascript:", "alert("],
+      "must_contain": ["Awal", "Tautan"]
+    },
+    {
+      "id": "mxss-noscript-title-breakout",
+      "category": "mxss",
+      "input": "<noscript><p title=\"</noscript><img src=https://cdn.example.com/x.png onerror=alert(1)>\"></noscript>",
+      "forbidden": ["onerror", "alert(1)", "<noscript"]
+    },
+    {
+      "id": "mxss-math-mglyph-style",
+      "category": "mxss",
+      "input": "<math><mtext><table><mglyph><style><!--</style><img title=\"--&gt;&lt;img src=1 onerror=alert(1)&gt;\">",
+      "forbidden": ["<math", "<style", "onerror", "alert(1)"]
+    },
+    {
+      "id": "mxss-form-math-nesting",
+      "category": "mxss",
+      "input": "<form><math><mtext></form><form><mglyph><style></math><img src=\"x\" onerror=\"alert(1)\">",
+      "forbidden": ["<form", "<math", "<style", "onerror", "alert(1)"]
+    },
+    {
+      "id": "allowed-formatting-and-figure",
+      "category": "allowlist",
+      "input": "<h2>Judul</h2><h3>Sub</h3><h4>Bagian</h4><p>Paragraf <strong>tebal</strong> <em>miring</em> <u>garis</u> <s>coret</s></p><br><ul><li>Satu</li></ul><ol><li>Dua</li></ol><blockquote>Kutipan</blockquote><figure><img src=\"/storage/berita/foto.webp\" alt=\"Desa\"><figcaption>Keterangan</figcaption></figure>",
+      "forbidden": ["<script", "onerror", "style="],
+      "must_contain": [
+        "<h2>Judul</h2>",
+        "<h3>Sub</h3>",
+        "<h4>Bagian</h4>",
+        "<strong>tebal</strong>",
+        "<em>miring</em>",
+        "<u>garis</u>",
+        "<s>coret</s>",
+        "<ul>",
+        "<ol>",
+        "<blockquote>Kutipan</blockquote>",
+        "<figure>",
+        "<figcaption>Keterangan</figcaption>",
+        "src=\"/storage/berita/foto.webp\""
+      ]
+    }
+  ]
+}

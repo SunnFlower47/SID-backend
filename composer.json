@@ -28,6 +28,7 @@
         "spatie/laravel-backup": "^9.3",
         "spatie/laravel-permission": "^6.21",
         "symfony/dom-crawler": "^7.3",
+        "symfony/html-sanitizer": "7.4.24",
         "tightenco/ziggy": "^2.6"
     },
     "require-dev": {

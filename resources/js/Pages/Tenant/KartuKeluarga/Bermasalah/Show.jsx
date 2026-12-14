@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import Lottie from 'lottie-react';
 import successAnimation from '@/assets/lottie/success-animation.json';
 import Swal from 'sweetalert2';
+import { buildSwalNode } from '@/lib/swalHtml';
 
 const LottieComponent = Lottie?.default || Lottie;
 
@@ -27,7 +28,7 @@ export default function Show({ auth, kkRecord, nkk, anggotaAktif, mutasiPenyebab
         
         Swal.fire({
             title: 'Konfirmasi Penunjukan',
-            html: `<p>Tunjuk <strong>${kandidat.nama}</strong> sebagai Kepala Keluarga sementara?</p>`,
+            html: buildSwalNode(['Tunjuk ', { tag: 'strong', text: kandidat.nama }, ' sebagai Kepala Keluarga sementara?']),
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#f97316',
@@ -49,7 +50,7 @@ export default function Show({ auth, kkRecord, nkk, anggotaAktif, mutasiPenyebab
 
         Swal.fire({
             title: '⚠️ Tindakan Permanen!',
-            html: `<p>Seluruh anggota KK akan dipindahkan ke NKK baru <strong>${data.nkk_baru}</strong>. Tindakan ini tidak dapat dibatalkan.</p>`,
+            html: buildSwalNode(['Seluruh anggota KK akan dipindahkan ke NKK baru ', { tag: 'strong', text: data.nkk_baru }, '. Tindakan ini tidak dapat dibatalkan.']),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#16a34a',

@@ -10,6 +10,7 @@ import { BIDANG_MAP, BIDANG_COLOR } from '@/Constants/keuangan';
 import { BarChart3, Plus, Edit2, Trash2, History, Wallet, ArrowLeft, TrendingUp, ArrowDownCircle, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 import Lottie from 'lottie-react';
 import noDataAnimation from '@/assets/lottie/no-data-animation.json';
 import { PageHeader, TableCard, Badge } from '@/Components/Shared';
@@ -38,7 +39,7 @@ export default function Index({ auth, filters = {}, tahunList = [], apbdes, stat
     const handleDelete = (id, nama) => {
         Swal.fire({
             title: 'KONFIRMASI HAPUS',
-            html: `Hapus rekening <b class="text-red-600">${nama}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Tidak bisa dihapus jika ada histori pengeluaran</small>`,
+            html: buildSwalDeleteNode('Hapus rekening ', nama, '?', 'Tidak bisa dihapus jika ada histori pengeluaran'),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',

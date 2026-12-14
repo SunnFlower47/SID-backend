@@ -65,4 +65,10 @@ return [
         'password' => env('BSRE_PASSWORD'),
     ],
 
+    'mapagbumi' => [
+        'url' => rtrim((string) env('PBB_SYNC_URL', 'https://mapagbumi.purwakartakab.go.id'), '/'),
+        'verify_tls' => filter_var(env('PBB_SYNC_VERIFY_TLS', true), FILTER_VALIDATE_BOOLEAN),
+        'ca_bundle' => env('PBB_SYNC_CA_BUNDLE'),
+    ],
+
 ];

@@ -7,6 +7,7 @@ import {
     Users, Phone, Info
 } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { buildSwalDeleteNode } from '@/lib/swalHtml';
 import { cn } from '@/lib/utils';
 
 // Shared Components
@@ -82,7 +83,7 @@ export default function Index({ auth, jabatans }) {
     const handleDelete = (id, nama) => {
         Swal.fire({
             title: 'HAPUS JABATAN?',
-            html: `Apakah Anda yakin ingin menghapus <b class="text-red-600">${nama}</b>?<br><small class="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Data yang sudah terhubung mungkin akan terdampak</small>`,
+            html: buildSwalDeleteNode('Apakah Anda yakin ingin menghapus ', nama, '?', 'Data yang sudah terhubung mungkin akan terdampak'),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',
