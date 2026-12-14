@@ -70,3 +70,13 @@ Branch kerja: `chore/auth-hardening` (dari `main` @ `2507c8b` / `v2.3.1`)
 - Dampak/risiko: Endpoint legacy `GET /api/v1/csrf-token`, `/clear-cache`, dan `/clear-optimization-cache` mengembalikan 404; hanya pengguna dengan izin `settings.edit` (`Super Admin`, `Admin Desa`) yang dapat membersihkan cache lewat `/settings/clear-cache`.
 - Rollback: `git revert <commit>`
 - Tindakan manual: Tidak ada.
+
+
+## [16:28] fix & chore -- Link verifikasi surat berbasis env (`25c144a`) & persiapan rilis `v2.4.0`
+- Ringkasan: (1) Memperbaiki tautan verifikasi & cache QR surat (`SuratPengajuanService`, `TteController`, `SURAT_VERIFIKASI_URL`/`APP_URL`) di commit `25c144a`; (2) Menyiapkan rilis MINOR `v2.4.0` (`VERSION`, `CHANGELOG.md`, `docs/COMPATIBILITY.md`) untuk seluruh rangkaian hardening autentikasi pra-2FA.
+- File: `VERSION`, `CHANGELOG.md`, `docs/COMPATIBILITY.md`, `docs/changelogs/2026-12-14_auth_hardening.md`, (sebelumnya pada `25c144a`: `config/app.php`, `.env.example`, `app/Services/Pelayanan/SuratPengajuanService.php`, `app/Http/Controllers/Tenant/TteController.php`, `tests/Feature/SuratVerifikasiUrlConfigTest.php`)
+- Commit: 
+- Test: Diverifikasi pada gate rilis penuh (`php artisan test`, `php vendor/bin/pint --test`, `npx eslint resources/js`, `npm run build`, `composer audit`)
+- Dampak/risiko: Perubahan perilaku otentikasi (minimal sandi 12 karakter, `AuthenticateSession`, throttle per-IP & email+IP, nonaktif remember-me, seeder non-produksi tanpa akun).
+- Rollback: `git revert 2507c8b..HEAD` atau revert commit tertentu sesuai kebutuhan.
+- Tindakan manual: Set `.env` produksi (`SESSION_LIFETIME=60`, `SESSION_SAME_SITE=strict`, `SESSION_SECURE_COOKIE=true`, `TRUSTED_PROXIES`), opsional atur `SURAT_VERIFIKASI_URL`, jalankan `php artisan optimize:clear` & `npm run build`, dan gunakan `php artisan user:create-super-admin` bila membuat akun Super Admin baru di produksi.

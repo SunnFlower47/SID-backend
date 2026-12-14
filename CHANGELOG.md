@@ -6,6 +6,37 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan p
 
 ---
 
+## [2.4.0] - 2026-12-14
+
+> **Authentication Hardening (Pre-2FA Gate) & Surat Verification URL Config** — Detail harian: [2026-12-14_auth_hardening.md](docs/changelogs/2026-12-14_auth_hardening.md) | Baseline: [auth-baseline.md](docs/auth-baseline.md)
+
+### Added
+- Perintah Artisan interaktif `php artisan user:create-super-admin {name} {email}` (`CreateSuperAdminCommand`) untuk pembuatan atau pemulihan akun Super Admin di produksi tanpa password CLI flag/env dan tercatat pada `activity('rbac')`.
+- Konfigurasi batas umur sesi absolut opsional `ADMIN_SESSION_ABSOLUTE_MINUTES` (default `720` menit / 12 jam, `0` untuk menonaktifkan) melalui middleware `EnforceAdminSessionLifetime`.
+- Verifier kebocoran kata sandi tangguh `ResilientNotPwnedVerifier` (`AUTH_PASSWORD_UNCOMPROMISED`, aktif otomatis di `production`) yang melewati pemeriksaan bila layanan HIBP tidak terjangkau tanpa data sensitif di log.
+- Konfigurasi env opsional `SURAT_VERIFIKASI_URL` sebagai basis tautan verifikasi dan QR Code surat (`config('app.verifikasi_url')`).
+
+### Fixed
+- Memperbaiki generasi tautan verifikasi surat dan `TteController` agar bersumber dari env `SURAT_VERIFIKASI_URL`/`APP_URL` (bukan nilai `DesaSetting` yang ter-hardcode) dengan nama cache QR berbasis hash SHA-1 link.
+
+### Security
+- Kebijakan kata sandi terpusat `Password::defaults()` minimal 12 karakter tanpa kompleksitas wajib di seluruh jalur akun (profil, ubah sandi, reset sandi, manajemen user admin, dan CLI `user:create-super-admin`).
+- Throttle login ganda per `email|IP` (`AUTH_LOGIN_MAX_ATTEMPTS=5`) dan global per-IP (`AUTH_LOGIN_IP_MAX_ATTEMPTS=30`), pesan gagal & lockout seragam anti-enumerasi, audit `activity('auth')` ber-HMAC untuk email tak dikenal (tanpa email mentah/password), serta penonaktifan total fitur `remember-me`.
+- Penyelarasan sliding idle session `SESSION_LIFETIME=60` dan `SESSION_SAME_SITE=strict`, pengaktifan `AuthenticateSession` pada grup middleware `web`, dan pencabutan sesi perangkat lain / seluruh sesi target (`SessionRevocationService`) saat ganti sandi, reset sandi, atau ubah sandi oleh admin.
+- Pengerasan reset kata sandi: masa berlaku token `15` menit (`AUTH_PASSWORD_RESET_EXPIRE=15`), throttle broker `60` detik + route `throttle:5,1`, dan respons seragam anti-enumerasi akun.
+- Pembatasan pembuatan akun dev default pada `RolesAndPermissionsSeeder` dan data demo pada `DatabaseSeeder` hanya untuk `APP_ENV=local|testing` dengan kata sandi `DEV_DEFAULT_USER_PASSWORD` atau string acak satu kali.
+- Penguncian `POST /settings/clear-cache` dengan permission `can:settings.edit`.
+
+### Removed
+- Menghapus endpoint peninggalan `GET /api/v1/csrf-token`, `POST /clear-cache`, dan `POST /clear-optimization-cache`.
+- Menghapus controller tidak terpakai `RegisteredUserController` dan `Tenant\Admin\UserController`.
+
+### Migration & Rollback
+- **Migrasi**: Jalankan `php artisan optimize:clear` dan `npm run build` di produksi; pastikan `.env` produksi memakai `SESSION_LIFETIME=60`, `SESSION_SAME_SITE=strict`, `SESSION_SECURE_COOKIE=true`, `TRUSTED_PROXIES` menunjuk IP reverse proxy resmi (bukan `*`), serta siapkan akun Super Admin awal via `php artisan user:create-super-admin`.
+- **Rollback**: `git revert <range_commit>` lalu `npm run build` dan `php artisan optimize:clear`.
+
+---
+
 ## [2.3.1] - 2026-12-14
 
 > **Composer Advisory Patch Batch & Evidence Rules** — Detail harian: [2026-12-14_deps_composer_2.md](docs/changelogs/2026-12-14_deps_composer_2.md)
