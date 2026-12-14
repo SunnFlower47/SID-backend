@@ -19,7 +19,7 @@ Versi protokol proxy (`PROTOCOL_VERSION`) tidak mengikuti nomor versi aplikasi d
 
 | Backend (`sistem-desa-cibatu`) | Frontend (`cibatu-vibe-ai`) | Protokol Proxy | Status | Catatan |
 | :--- | :--- | :--- | :--- | :--- |
-| `2.3.x` (saat ini: `2.3.0`) | `2.0.x` (saat ini: `2.0.3`) | `CIBATU-PROXY-V2` | **Kompatibel (Direkomendasikan)** | Hardening XSS berita (sanitasi server Symfony + DOMPurify/sanitize-html, korpus XSS), upload gambar Quill + migrasi base64, CSP produksi tanpa `unsafe-inline`/`unsafe-eval`, mitigasi SSRF GeoJSON, dan TLS PBB terkontrol. |
+| `2.3.x` (saat ini: `2.3.1`) | `2.0.x` (saat ini: `2.0.4`) | `CIBATU-PROXY-V2` | **Kompatibel (Direkomendasikan)** | Patch advisory Composer (`composer audit` = 0) & penjelasan kasus ke-21 korpus XSS; seluruh kontrak hardening XSS/SSRF/CSP/TLS `2.3.0` tetap kompatibel. |
 | `2.2.x` (`2.2.0` – `2.2.1`) | `2.0.x` (`2.0.1` – `2.0.2`) | `CIBATU-PROXY-V2` | **Kompatibel** | Hardening otorisasi/RBAC menyeluruh, role `Kepala Desa`, eksklusi backup terenkripsi, header Gemini API, dan cleanup MinIO. |
 | `2.1.x` (`2.1.0`) | `2.0.x` (`2.0.1`) | `CIBATU-PROXY-V2` | **Kompatibel** | Baseline manajemen versi SemVer, tampilan versi khusus footer admin, dan seluruh hardening fase 1–2. |
 | `2.0.x` (`2.0.0` – `2.0.3`) | `2.0.x` (`2.0.0` – `2.0.1`) | `CIBATU-PROXY-V2` | **Kompatibel** | Seluruh seri `2.x` berbagi kontrak `CIBATU-PROXY-V2` dan endpoint `POST /api/v1/surat-pengajuan/status`. |
