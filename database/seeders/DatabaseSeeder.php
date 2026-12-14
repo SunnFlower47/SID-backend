@@ -29,18 +29,18 @@ class DatabaseSeeder extends Seeder
             WilayahSeeder::class,
         ]);
 
-        // 7. Simulation & Demo Data (HANYA UNTUK NON-PRODUCTION)
-        if (! app()->environment('production')) {
+        // 7. Simulation & Demo Data (HANYA UNTUK LOCAL / TESTING)
+        if (app()->environment(['local', 'testing'])) {
             $this->call([
                 BeritaSeeder::class,
                 TestimoniSeeder::class,
                 PendudukSeeder::class,
             ]);
-            $this->command->info('Dummy data seeded for local development.');
+            $this->command?->info('Dummy data seeded for local/testing development.');
         } else {
-            $this->command->warn('Production environment detected. Dummy data skipped.');
+            $this->command?->warn('Non-local environment detected: simulation users & dummy data skipped.');
         }
 
-        echo "\nDatabase Reset and Seeding Completed Successfully!\n";
+        $this->command?->info('Database Seeding Completed Successfully!');
     }
 }

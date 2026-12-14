@@ -138,4 +138,6 @@ return [
         'decay_seconds' => max(10, (int) env('AUTH_LOGIN_DECAY_SECONDS', 60)),
     ],
 
+    'dev_default_user_password' => env('DEV_DEFAULT_USER_PASSWORD'),
+
 ];

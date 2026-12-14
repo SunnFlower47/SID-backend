@@ -3,10 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
-use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Config;
-use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
@@ -43,26 +40,6 @@ class AuthBaselineCharacterizationTest extends TestCase
         $this->assertNotSame($csrfBeforeLogout, session()->token());
 
         $this->get('/dashboard')->assertRedirect('/login');
-    }
-
-    public function test_seeder_runs_in_production_and_creates_default_users_with_literal_password(): void
-    {
-        $this->app->detectEnvironment(fn () => 'production');
-        Config::set('app.env', 'production');
-
-        ob_start();
-        try {
-            $this->artisan('db:seed', [
-                '--class' => RolesAndPermissionsSeeder::class,
-                '--force' => true,
-            ])->assertExitCode(0);
-        } finally {
-            ob_end_clean();
-        }
-
-        $superAdmin = User::where('email', 'superadmin@desacibatu.com')->first();
-        $this->assertNotNull($superAdmin);
-        $this->assertTrue(Hash::check('password', $superAdmin->password));
     }
 
     public function test_public_api_csrf_token_endpoint_is_accessible_without_auth_or_proxy_signature(): void

@@ -50,3 +50,13 @@ Branch kerja: `chore/auth-hardening` (dari `main` @ `2507c8b` / `v2.3.1`)
 - Dampak/risiko: Setelah pengguna atau admin mengganti/mereset kata sandi, seluruh sesi pada perangkat/browser lain otomatis terputus dan wajib login ulang; token reset kata sandi hanya berlaku 15 menit.
 - Rollback: `git revert <commit>`
 - Tindakan manual: Pastikan `.env` produksi memakai `AUTH_PASSWORD_RESET_EXPIRE=15` dan `AUTH_PASSWORD_RESET_THROTTLE=60` (opsional, sudah menjadi default di `config/auth.php`).
+
+
+## [16:15] security -- Pembatasan seeder produksi & perintah interaktif `user:create-super-admin`
+- Ringkasan: Membatasi pembuatan akun dev default pada `RolesAndPermissionsSeeder` dan data demo pada `DatabaseSeeder` agar hanya berjalan di `APP_ENV=local|testing` (di produksi hanya menjalankan role & permission idempoten); mengganti kata sandi literal dev dengan `DEV_DEFAULT_USER_PASSWORD` atau string acak 16 karakter yang dicetak sekali di CLI; menambahkan perintah Artisan interaktif `user:create-super-admin {name} {email}` (kata sandi hanya lewat prompt `$this->secret()`, validasi `Password::defaults()`, audit `activity('rbac')`, menolak `--no-interaction`).
+- File: `app/Console/Commands/CreateSuperAdminCommand.php`, `database/seeders/RolesAndPermissionsSeeder.php`, `database/seeders/DatabaseSeeder.php`, `config/auth.php`, `.env.example`, `tests/Feature/Auth/SeederAndSuperAdminCommandTest.php`, `tests/Feature/Auth/AuthBaselineCharacterizationTest.php`
+- Commit: 
+- Test: PASS `tests/Feature/Auth/`, `RbacParityTest`, `BackupPermissionTest` (50 passed, 434 assertions), `php vendor/bin/pint --test` passed
+- Dampak/risiko: Menjalankan `db:seed` pada lingkungan `production` tidak akan lagi membuat user default; akun Super Admin baru di produksi dibuat aman lewat `php artisan user:create-super-admin`.
+- Rollback: `git revert <commit>`
+- Tindakan manual: Di server produksi baru, jalankan `php artisan db:seed --class=RolesAndPermissionsSeeder --force` lalu buat akun pertama dengan `php artisan user:create-super-admin "<Nama>" "<email>"`. Jangan isi `DEV_DEFAULT_USER_PASSWORD` di `.env` produksi.
