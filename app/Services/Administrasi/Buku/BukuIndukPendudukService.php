@@ -4,6 +4,7 @@ namespace App\Services\Administrasi\Buku;
 
 use App\Contracts\BukuAdministrasiInterface;
 use App\Models\Penduduk;
+use Carbon\Carbon;
 
 class BukuIndukPendudukService implements BukuAdministrasiInterface
 {
@@ -46,7 +47,7 @@ class BukuIndukPendudukService implements BukuAdministrasiInterface
         }
         if (! empty($filters['filter_umur']) && $filters['filter_umur'] !== 'all') {
             $filterUmur = $filters['filter_umur'];
-            $today = \Carbon\Carbon::now();
+            $today = Carbon::now();
 
             switch ($filterUmur) {
                 case 'bayi':

@@ -6,6 +6,25 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan p
 
 ---
 
+## [2.3.1] - 2026-12-14
+
+> **Composer Advisory Patch Batch & Evidence Rules** — Detail harian: [2026-12-14_deps_composer_2.md](docs/changelogs/2026-12-14_deps_composer_2.md)
+
+### Added
+- Menambahkan standar pelabelan bukti (`ATURAN BUKTI`: `[Terbukti]`/`[Belum terbukti]`/`[Asumsi]` dan tabel Klaim → Bukti) pada [AGENTS.md](AGENTS.md).
+
+### Security
+- Memperbarui `laravel/framework` ke `^12.77.0` (`v12.74.0 => v12.77.0`, sekaligus menutup advisory `league/commonmark` `2.10.8 => 2.10.12` dan `nesbot/carbon` `3.15.1 => 3.15.2` — total 12 advisory *medium*).
+- Memperbarui `guzzlehttp/guzzle` ke `^7.18.0` (`7.17.0 => 7.18.0`, menutup 2 advisory *low*).
+- Memperbarui `masterminds/html5` (`2.10.0 => 2.13.0`, menutup 2 advisory *medium* pada parser HTML yang juga dipakai `symfony/html-sanitizer` dan `dompdf`).
+- Memperbarui `laravel/pint` (dev) ke `^1.32.3` (`v1.29.1 => v1.32.3`, menutup 1 advisory *medium* `PKSA-dsy9-9bhh-pkx6`) dan merapikan 6 berkas PHP sesuai preset terbaru sehingga `composer audit` bersih (0 advisories).
+
+### Migration & Rollback
+- **Migrasi**: Jalankan `composer install --no-dev` dan `php artisan optimize:clear` di produksi.
+- **Rollback**: `git revert <range_commit>` lalu `composer install --no-dev`.
+
+---
+
 ## [2.3.0] - 2026-12-13
 
 > **XSS, SSRF, CSP & TLS Hardening + Quill Image Upload** — Detail harian: [2026-12-13_xss_ssrf_hardening.md](docs/changelogs/2026-12-13_xss_ssrf_hardening.md)
