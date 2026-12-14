@@ -57,4 +57,26 @@ class SuratVerifikasiUrlConfigTest extends TestCase
         $this->assertStringNotContainsString("route('verifikasi-surat'", $source);
         $this->assertStringContainsString("config('app.verifikasi_url')", $source);
     }
+
+    public function test_verifikasi_surat_web_page_renders_valid_and_invalid_token_without_vite_exception(): void
+    {
+        $pengajuan = SuratPengajuan::create([
+            'nik_pengaju' => '3214010101900001',
+            'nama_pengaju' => 'Warga Uji Verifikasi',
+            'jenis_surat' => 'sku',
+            'nomor_surat' => '470/002/DS/XII/2026',
+            'tanggal_surat' => now()->toDateString(),
+            'status' => 'selesai',
+            'qr_token' => 'token-valid-web-123',
+        ]);
+
+        $validResponse = $this->get('/verifikasi/surat/'.$pengajuan->qr_token);
+        $validResponse->assertOk();
+        $validResponse->assertSee('Surat Asli');
+        $validResponse->assertSee('470/002/DS/XII/2026');
+
+        $invalidResponse = $this->get('/verifikasi/surat/token-tidak-ada-999');
+        $invalidResponse->assertOk();
+        $invalidResponse->assertSee('Surat Tidak Valid');
+    }
 }

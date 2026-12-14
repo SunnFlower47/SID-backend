@@ -80,3 +80,13 @@ Branch kerja: `chore/auth-hardening` (dari `main` @ `2507c8b` / `v2.3.1`)
 - Dampak/risiko: Perubahan perilaku otentikasi (minimal sandi 12 karakter, `AuthenticateSession`, throttle per-IP & email+IP, nonaktif remember-me, seeder non-produksi tanpa akun).
 - Rollback: `git revert 2507c8b..HEAD` atau revert commit tertentu sesuai kebutuhan.
 - Tindakan manual: Set `.env` produksi (`SESSION_LIFETIME=60`, `SESSION_SAME_SITE=strict`, `SESSION_SECURE_COOKIE=true`, `TRUSTED_PROXIES`), opsional atur `SURAT_VERIFIKASI_URL`, jalankan `php artisan optimize:clear` & `npm run build`, dan gunakan `php artisan user:create-super-admin` bila membuat akun Super Admin baru di produksi.
+
+
+## [16:05] fix -- Entri Vite pada halaman web verifikasi surat (`/verifikasi/surat/{token}`)
+- Ringkasan: Memperbaiki `ViteException` (`Unable to locate file in Vite manifest: resources/js/app.jsx`) saat membuka halaman `/verifikasi/surat/{token}` dengan mengganti referensi `@vite` pada `resources/views/verifikasi-surat.blade.php` menjadi `resources/js/app.js` agar cocok dengan `vite.config.js` dan `public/build/manifest.json`; menambahkan feature test untuk token valid & tidak valid pada `SuratVerifikasiUrlConfigTest`, serta mencatat perbaikan pada `CHANGELOG.md` (`2.4.0`).
+- File: `resources/views/verifikasi-surat.blade.php`, `tests/Feature/SuratVerifikasiUrlConfigTest.php`, `CHANGELOG.md`, `docs/changelogs/2026-12-14_auth_hardening.md`
+- Commit: 
+- Test: Diverifikasi dengan `php artisan test` penuh, `php vendor/bin/pint --test`, dan `npm run build`
+- Dampak/risiko: Mengatasi error 500 pada seluruh halaman web `/verifikasi/surat/{token}`; tidak mengubah endpoint API atau skema database.
+- Rollback: `git revert <commit>`
+- Tindakan manual: Pastikan aset produksi ter-build (`npm run build`) jika men-deploy kode terbaru ke server.

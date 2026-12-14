@@ -18,6 +18,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan p
 
 ### Fixed
 - Memperbaiki generasi tautan verifikasi surat dan `TteController` agar bersumber dari env `SURAT_VERIFIKASI_URL`/`APP_URL` (bukan nilai `DesaSetting` yang ter-hardcode) dengan nama cache QR berbasis hash SHA-1 link.
+- Memperbaiki entri `@vite` pada view [verifikasi-surat.blade.php](resources/views/verifikasi-surat.blade.php) dari `resources/js/app.jsx` yang tidak ada menjadi `resources/js/app.js` sesuai `vite.config.js` dan manifest build.
 
 ### Security
 - Kebijakan kata sandi terpusat `Password::defaults()` minimal 12 karakter tanpa kompleksitas wajib di seluruh jalur akun (profil, ubah sandi, reset sandi, manajemen user admin, dan CLI `user:create-super-admin`).
