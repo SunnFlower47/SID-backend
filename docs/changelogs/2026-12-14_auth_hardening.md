@@ -90,3 +90,13 @@ Branch kerja: `chore/auth-hardening` (dari `main` @ `2507c8b` / `v2.3.1`)
 - Dampak/risiko: Mengatasi error 500 pada seluruh halaman web `/verifikasi/surat/{token}`; tidak mengubah endpoint API atau skema database.
 - Rollback: `git revert <commit>`
 - Tindakan manual: Pastikan aset produksi ter-build (`npm run build`) jika men-deploy kode terbaru ke server.
+
+
+## [22:35] chore -- Penggantian literal kata sandi statis di test & konfigurasi `.gitguardian.yaml`
+- Ringkasan: Mengganti seluruh string literal uji kata sandi ber-entropi tinggi di `tests/Feature/Auth/`, `SettingsPrivilegeEscalationTest`, dan `ModuleAuthorizationHardeningTest` dengan pembangkitan dinamis `Str::random(...)` saat runtime agar tidak memicu false positive *Generic Password* pada pemindai secret (`GitGuardian` / `ggshield`); menambahkan `.gitguardian.yaml` (`secret.ignored_paths: tests/**/*`) untuk tooling lokal/CI.
+- File: `.gitguardian.yaml`, `tests/Feature/Auth/LoginHardeningTest.php`, `tests/Feature/Auth/PasswordPolicyTest.php`, `tests/Feature/Auth/PasswordResetTest.php`, `tests/Feature/Auth/SeederAndSuperAdminCommandTest.php`, `tests/Feature/Auth/SessionRevocationAndResetTest.php`, `tests/Feature/SettingsPrivilegeEscalationTest.php`, `tests/Feature/ModuleAuthorizationHardeningTest.php`, `docs/changelogs/2026-12-14_auth_hardening.md`
+- Commit: 
+- Test: PASS `php artisan test` penuh & `php vendor/bin/pint --test`
+- Dampak/risiko: Nol perubahan perilaku produksi maupun assertion test; hanya membangkitkan string uji dinamis saat runtime.
+- Rollback: `git revert <commit>`
+- Tindakan manual: Di dashboard GitGuardian SaaS (`dashboard.gitguardian.com` → Settings → Workspace → Secret scanning / Path exclusions), tambahkan `tests/**` agar commit lama yang sudah terlanjur di-push ke `main` tidak lagi memicu email peringatan berulang.

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\Security\RoleHierarchyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -32,12 +33,13 @@ class SettingsPrivilegeEscalationTest extends TestCase
         $target->assignRole('Viewer');
 
         foreach ([$viewer, $kades] as $actor) {
+            $dummyInput = Str::random(14);
             $this->actingAs($actor)
                 ->post(route('settings.users.create'), [
                     'name' => 'Dummy User',
                     'email' => 'dummy-'.uniqid().'@example.test',
-                    'password' => 'Password123!',
-                    'password_confirmation' => 'Password123!',
+                    'password' => $dummyInput,
+                    'password_confirmation' => $dummyInput,
                     'role' => $this->roleId('Viewer'),
                 ])
                 ->assertStatus(403);
@@ -71,23 +73,25 @@ class SettingsPrivilegeEscalationTest extends TestCase
         $staf->assignRole('Staf Desa');
 
         // Cannot create user as Super Admin
+        $escalatedInput = Str::random(14);
         $this->actingAs($admin)
             ->post(route('settings.users.create'), [
                 'name' => 'Escalated SA',
                 'email' => 'sa-escalated@example.test',
-                'password' => 'Password123!',
-                'password_confirmation' => 'Password123!',
+                'password' => $escalatedInput,
+                'password_confirmation' => $escalatedInput,
                 'role' => $this->roleId('Super Admin'),
             ])
             ->assertStatus(403);
 
         // Cannot create user as Admin Desa (must be strictly lower)
+        $peerInput = Str::random(14);
         $this->actingAs($admin)
             ->post(route('settings.users.create'), [
                 'name' => 'Peer Admin',
                 'email' => 'peer-admin@example.test',
-                'password' => 'Password123!',
-                'password_confirmation' => 'Password123!',
+                'password' => $peerInput,
+                'password_confirmation' => $peerInput,
                 'role' => $this->roleId('Admin Desa'),
             ])
             ->assertStatus(403);
@@ -149,12 +153,13 @@ class SettingsPrivilegeEscalationTest extends TestCase
         $perm = Permission::where('name', 'penduduk.view')->firstOrFail();
 
         // Direct permission assignment blocked for non-Super Admin
+        $directPermInput = Str::random(14);
         $this->actingAs($admin)
             ->post(route('settings.users.create'), [
                 'name' => 'Direct Perm User',
                 'email' => 'direct-perm@example.test',
-                'password' => 'Password123!',
-                'password_confirmation' => 'Password123!',
+                'password' => $directPermInput,
+                'password_confirmation' => $directPermInput,
                 'role' => $this->roleId('Viewer'),
                 'permissions' => [$perm->id],
             ])
@@ -184,12 +189,14 @@ class SettingsPrivilegeEscalationTest extends TestCase
         $admin = User::factory()->create();
         $admin->assignRole('Admin Desa');
 
+        $staffSecretInput = Str::random(16);
+
         $response = $this->actingAs($admin)
             ->post(route('settings.users.create'), [
                 'name' => 'Staf Baru Uji',
                 'email' => 'staf-baru@example.test',
-                'password' => 'SecretPass123!',
-                'password_confirmation' => 'SecretPass123!',
+                'password' => $staffSecretInput,
+                'password_confirmation' => $staffSecretInput,
                 'role' => $this->roleId('Staf Desa'),
             ]);
 
@@ -213,7 +220,7 @@ class SettingsPrivilegeEscalationTest extends TestCase
         $this->assertSame('user.updated', $audit->properties['action']);
         $this->assertSame(['Staf Desa'], $audit->properties['old_roles']);
         $this->assertSame(['Kepala Desa'], $audit->properties['new_roles']);
-        $this->assertStringNotContainsString('SecretPass123!', json_encode($audit->properties));
+        $this->assertStringNotContainsString($staffSecretInput, json_encode($audit->properties));
     }
 
     public function test_system_prevents_deleting_or_demoting_last_super_admin_and_protects_super_admin_role(): void

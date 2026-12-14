@@ -8,6 +8,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -55,7 +56,8 @@ class SeederAndSuperAdminCommandTest extends TestCase
 
         // Jika DEV_DEFAULT_USER_PASSWORD diatur, seeder memakai nilai env tersebut untuk akun dev baru
         User::query()->delete();
-        Config::set('auth.dev_default_user_password', 'local-dev-passphrase-123');
+        $configuredDevInput = Str::random(16);
+        Config::set('auth.dev_default_user_password', $configuredDevInput);
 
         $this->artisan('db:seed', [
             '--class' => RolesAndPermissionsSeeder::class,
@@ -63,7 +65,7 @@ class SeederAndSuperAdminCommandTest extends TestCase
         ])->assertExitCode(0);
 
         $seededWithEnv = User::where('email', 'superadmin@desacibatu.com')->firstOrFail();
-        $this->assertTrue(Hash::check('local-dev-passphrase-123', $seededWithEnv->password));
+        $this->assertTrue(Hash::check($configuredDevInput, $seededWithEnv->password));
     }
 
     public function test_create_super_admin_command_refuses_non_interactive_and_has_no_password_option(): void
@@ -83,29 +85,30 @@ class SeederAndSuperAdminCommandTest extends TestCase
     public function test_create_super_admin_command_rejects_short_password_and_creates_super_admin_with_rbac_audit(): void
     {
         // 1. Tolak kata sandi < 12 karakter
+        $shortInput = Str::random(9);
         $this->artisan('user:create-super-admin', [
             'name' => 'Admin Darurat',
             'email' => 'darurat@example.test',
         ])
-            ->expectsQuestion('Masukkan kata sandi Super Admin (minimal 12 karakter)', 'pendek123')
-            ->expectsQuestion('Konfirmasi kata sandi Super Admin', 'pendek123')
+            ->expectsQuestion('Masukkan kata sandi Super Admin (minimal 12 karakter)', $shortInput)
+            ->expectsQuestion('Konfirmasi kata sandi Super Admin', $shortInput)
             ->assertExitCode(1);
 
         $this->assertDatabaseMissing('users', ['email' => 'darurat@example.test']);
 
         // 2. Sukses dengan kata sandi >= 12 karakter, role Super Admin, dan catatan audit RBAC tanpa password
-        $secretPass = 'passphrase-super-admin-desa-2026';
+        $validInput = Str::random(20);
 
         $this->artisan('user:create-super-admin', [
             'name' => 'Admin Darurat',
             'email' => 'darurat@example.test',
         ])
-            ->expectsQuestion('Masukkan kata sandi Super Admin (minimal 12 karakter)', $secretPass)
-            ->expectsQuestion('Konfirmasi kata sandi Super Admin', $secretPass)
+            ->expectsQuestion('Masukkan kata sandi Super Admin (minimal 12 karakter)', $validInput)
+            ->expectsQuestion('Konfirmasi kata sandi Super Admin', $validInput)
             ->assertExitCode(0);
 
         $user = User::where('email', 'darurat@example.test')->firstOrFail();
-        $this->assertTrue(Hash::check($secretPass, $user->password));
+        $this->assertTrue(Hash::check($validInput, $user->password));
         $this->assertTrue($user->hasRole('Super Admin'));
 
         $audit = Activity::where('log_name', 'rbac')
@@ -117,6 +120,6 @@ class SeederAndSuperAdminCommandTest extends TestCase
         $this->assertNotNull($audit);
         $this->assertSame('user.create_super_admin_cli', $audit->getExtraProperty('action'));
         $this->assertSame('Super Admin', $audit->getExtraProperty('role'));
-        $this->assertStringNotContainsString($secretPass, $audit->toJson());
+        $this->assertStringNotContainsString($validInput, $audit->toJson());
     }
 }

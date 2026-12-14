@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
@@ -23,18 +24,19 @@ class LoginHardeningTest extends TestCase
     public function test_login_returns_uniform_failed_message_for_short_password_and_unknown_email(): void
     {
         $user = User::factory()->create(['email' => 'operator@example.test']);
+        $shortInput = Str::random(7);
 
         // Password kurang dari 12 karakter (atau 8 karakter) tidak ditolak rule panjang, melainkan gagal kredensial seragam
         $shortKnown = $this->post('/login', [
             'email' => $user->email,
-            'password' => 'pendek1',
+            'password' => $shortInput,
         ]);
         $shortKnown->assertSessionHasErrors('email');
         $msgKnown = session('errors')->first('email');
 
         $shortUnknown = $this->post('/login', [
             'email' => 'tidakada@example.test',
-            'password' => 'pendek1',
+            'password' => $shortInput,
         ]);
         $shortUnknown->assertSessionHasErrors('email');
         $msgUnknown = session('errors')->first('email');
@@ -52,12 +54,13 @@ class LoginHardeningTest extends TestCase
 
         $existing = User::factory()->create(['email' => 'ada@example.test']);
         $nonExistingEmail = 'belumterdaftar@example.test';
+        $wrongAttempt = Str::random(14);
 
         foreach ([$existing->email, $nonExistingEmail] as $targetEmail) {
             for ($i = 0; $i < 5; $i++) {
                 $this->post('/login', [
                     'email' => $targetEmail,
-                    'password' => 'salah-sekali-123',
+                    'password' => $wrongAttempt,
                 ])->assertSessionHasErrors('email');
                 $this->assertSame(__('auth.failed'), session('errors')->first('email'));
             }
@@ -66,13 +69,13 @@ class LoginHardeningTest extends TestCase
         // Percobaan ke-6 memicu lockout identik untuk keduanya
         $lockedExisting = $this->post('/login', [
             'email' => $existing->email,
-            'password' => 'salah-sekali-123',
+            'password' => $wrongAttempt,
         ]);
         $existingMsg = session('errors')->first('email');
 
         $lockedUnknown = $this->post('/login', [
             'email' => $nonExistingEmail,
-            'password' => 'salah-sekali-123',
+            'password' => $wrongAttempt,
         ]);
         $unknownMsg = session('errors')->first('email');
 
@@ -84,12 +87,13 @@ class LoginHardeningTest extends TestCase
     {
         Config::set('auth.login_throttle.email_ip_max', 5);
         Config::set('auth.login_throttle.ip_max', 30);
+        $sprayInput = Str::random(14);
 
         // 30 percobaan gagal dengan 30 email berbeda dari IP 127.0.0.1
         for ($i = 1; $i <= 30; $i++) {
             $this->post('/login', [
                 'email' => "spray{$i}@example.test",
-                'password' => 'salah-password-123',
+                'password' => $sprayInput,
             ])->assertSessionHasErrors('email');
             $this->assertSame(__('auth.failed'), session('errors')->first('email'));
         }
@@ -97,7 +101,7 @@ class LoginHardeningTest extends TestCase
         // Email baru ke-31 langsung ditolak karena batas per-IP 30/menit tercapai
         $this->post('/login', [
             'email' => 'spray31@example.test',
-            'password' => 'salah-password-123',
+            'password' => $sprayInput,
         ])->assertSessionHasErrors('email');
 
         $blockedMsg = session('errors')->first('email');
@@ -110,13 +114,13 @@ class LoginHardeningTest extends TestCase
 
         $existing = User::factory()->create(['email' => 'terdaftar@example.test']);
         $unknownEmail = 'rahasia.tidak.ada@example.test';
-        $submittedSecret = 'PasswordRahasiaPercobaan123';
+        $submittedInput = Str::random(20);
 
         // 1. Kegagalan + lockout pada akun terdaftar
         for ($i = 0; $i < 3; $i++) {
             $this->post('/login', [
                 'email' => $existing->email,
-                'password' => $submittedSecret,
+                'password' => $submittedInput,
             ]);
         }
 
@@ -124,7 +128,7 @@ class LoginHardeningTest extends TestCase
         for ($i = 0; $i < 3; $i++) {
             $this->post('/login', [
                 'email' => $unknownEmail,
-                'password' => $submittedSecret,
+                'password' => $submittedInput,
             ]);
         }
 
@@ -132,7 +136,7 @@ class LoginHardeningTest extends TestCase
         $this->assertGreaterThanOrEqual(6, $logs->count());
 
         $serializedLogs = $logs->toJson();
-        $this->assertStringNotContainsString($submittedSecret, $serializedLogs);
+        $this->assertStringNotContainsString($submittedInput, $serializedLogs);
         $this->assertStringNotContainsString($unknownEmail, $serializedLogs);
 
         $existingFailed = $logs->first(fn ($item) => $item->getExtraProperty('event') === 'login_failed'
@@ -153,22 +157,23 @@ class LoginHardeningTest extends TestCase
         Config::set('auth.login_throttle.email_ip_max', 2);
         $targetEmail = 'victim@example.test';
         $untrustedRemoteAddr = '198.51.100.77';
+        $spoofTestInput = Str::random(12);
 
         // Penyerang mencoba rotasi header X-Forwarded-For setiap request
         $this->withServerVariables(['REMOTE_ADDR' => $untrustedRemoteAddr])
             ->withHeaders(['X-Forwarded-For' => '203.0.113.1'])
-            ->post('/login', ['email' => $targetEmail, 'password' => 'wrong-123-pass'])
+            ->post('/login', ['email' => $targetEmail, 'password' => $spoofTestInput])
             ->assertSessionHasErrors('email');
 
         $this->withServerVariables(['REMOTE_ADDR' => $untrustedRemoteAddr])
             ->withHeaders(['X-Forwarded-For' => '203.0.113.2'])
-            ->post('/login', ['email' => $targetEmail, 'password' => 'wrong-123-pass'])
+            ->post('/login', ['email' => $targetEmail, 'password' => $spoofTestInput])
             ->assertSessionHasErrors('email');
 
         // Percobaan ke-3 dari REMOTE_ADDR yang sama walau X-Forwarded-For berubah tetap terkena lockout!
         $this->withServerVariables(['REMOTE_ADDR' => $untrustedRemoteAddr])
             ->withHeaders(['X-Forwarded-For' => '203.0.113.3'])
-            ->post('/login', ['email' => $targetEmail, 'password' => 'wrong-123-pass'])
+            ->post('/login', ['email' => $targetEmail, 'password' => $spoofTestInput])
             ->assertSessionHasErrors('email');
 
         $this->assertNotSame(__('auth.failed'), session('errors')->first('email'));

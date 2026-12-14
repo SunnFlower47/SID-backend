@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Notifications\CustomPasswordResetNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PasswordResetTest extends TestCase
@@ -56,11 +57,13 @@ class PasswordResetTest extends TestCase
         $this->post('/forgot-password', ['email' => $user->email]);
 
         Notification::assertSentTo($user, CustomPasswordResetNotification::class, function ($notification) use ($user) {
+            $nextPass = Str::random(16);
+
             $response = $this->post('/reset-password', [
                 'token' => $notification->token,
                 'email' => $user->email,
-                'password' => 'new-secure-password-123',
-                'password_confirmation' => 'new-secure-password-123',
+                'password' => $nextPass,
+                'password_confirmation' => $nextPass,
             ]);
 
             $response

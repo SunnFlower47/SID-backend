@@ -6,6 +6,7 @@ use App\Models\Penduduk;
 use App\Models\SuratPengajuan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
@@ -168,7 +169,7 @@ class ModuleAuthorizationHardeningTest extends TestCase
         config([
             'services.bsre.url' => 'https://bsre.example.test',
             'services.bsre.username' => 'dummy-bsre-user',
-            'services.bsre.password' => 'dummy-bsre-pass',
+            'services.bsre.password' => Str::random(12),
         ]);
 
         $viewer = $this->userWithRole('Viewer');
