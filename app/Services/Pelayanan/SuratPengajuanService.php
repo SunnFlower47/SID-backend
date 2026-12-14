@@ -134,9 +134,12 @@ class SuratPengajuanService
             'tahun_surat' => Carbon::parse($suratPengajuan->tanggal_surat)->format('Y'),
         ];
 
-        // Generate QR Code if token exists
+        // Generate QR Code if token exists (menggunakan env SURAT_VERIFIKASI_URL atau fallback APP_URL)
         if ($suratPengajuan->qr_token) {
-            $baseUrl = DesaSetting::getValue('website', url('/'));
+            $configuredVerifikasiUrl = config('app.verifikasi_url');
+            $baseUrl = is_string($configuredVerifikasiUrl) && trim($configuredVerifikasiUrl) !== ''
+                ? trim($configuredVerifikasiUrl)
+                : (string) config('app.url');
             $linkVerifikasi = rtrim($baseUrl, '/').'/verifikasi/surat/'.$suratPengajuan->qr_token;
             $data['link_verifikasi'] = $linkVerifikasi;
 
@@ -144,7 +147,8 @@ class SuratPengajuanService
             if (! file_exists($qrDir)) {
                 mkdir($qrDir, 0755, true);
             }
-            $qrPath = $qrDir.'/'.$suratPengajuan->qr_token.'.png';
+            $qrHash = substr(sha1($linkVerifikasi), 0, 12);
+            $qrPath = $qrDir.'/'.$suratPengajuan->qr_token.'_'.$qrHash.'.png';
             if (! file_exists($qrPath)) {
                 $options = new QROptions([
                     'version' => 5,
