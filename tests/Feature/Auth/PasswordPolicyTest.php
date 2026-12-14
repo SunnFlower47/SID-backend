@@ -71,7 +71,8 @@ class PasswordPolicyTest extends TestCase
             ->assertSessionHasErrors('password');
         $this->assertTrue(Hash::check('target-valid-pass-123', $target->fresh()->password));
 
-        // 3. ProfileController::updatePassword
+        // 3. ProfileController::updatePassword (sesi pengguna berbeda)
+        session()->flush();
         $this->actingAs($target)
             ->patch(route('profile.password.update'), [
                 'current_password' => 'target-valid-pass-123',

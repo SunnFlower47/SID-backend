@@ -15,6 +15,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -52,6 +53,7 @@ return Application::configure(basePath: dirname(__DIR__))
             CaptureActivityLogData::class,
             CspNonceMiddleware::class,
             AdminSecurityMiddleware::class,
+            AuthenticateSession::class,
             EnforceAdminSessionLifetime::class,
             HandleInertiaRequests::class,
             PreserveIndexFiltersMiddleware::class,

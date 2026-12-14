@@ -40,3 +40,13 @@ Branch kerja: `chore/auth-hardening` (dari `main` @ `2507c8b` / `v2.3.1`)
 - Dampak/risiko: Sesi admin otomatis berakhir bila diam >60 menit atau umur total login mencapai 12 jam (`720` menit); cookie `SameSite=strict` memblokir pengiriman cookie pada navigasi lintas-situs langsung (harus navigasi normal atau login ulang).
 - Rollback: `git revert <commit>`
 - Tindakan manual: Pastikan `.env` produksi memakai `SESSION_LIFETIME=60`, `SESSION_SAME_SITE=strict`, `SESSION_SECURE_COOKIE=true`, dan `ADMIN_SESSION_ABSOLUTE_MINUTES=720` (opsional).
+
+
+## [16:08] security -- AuthenticateSession, pencabutan sesi saat ubah/reset sandi, & anti-enumerasi reset
+- Ringkasan: Mengaktifkan middleware `AuthenticateSession` di grup `web`; membuat `SessionRevocationService` agar ubah kata sandi mandiri mempertahankan sesi aktif saat memutus seluruh sesi lain (serta menghapus baris `sessions` lain dan memutar `remember_token`), sedangkan reset kata sandi dan penggantian kata sandi user lain oleh admin memutus seluruh sesi target; memperpendek kedaluwarsa token reset menjadi 15 menit (`AUTH_PASSWORD_RESET_EXPIRE`), menambah `throttle:5,1` pada route `forgot-password` dan `reset-password`, dan menyeragamkan respons agar tidak membocorkan keberadaan email. Sekaligus menyelaraskan nama berkas cache QR SHA-1 pada `PdfGenerationTest`.
+- File: `app/Services/Auth/SessionRevocationService.php`, `bootstrap/app.php`, `app/Http/Controllers/Auth/PasswordController.php`, `app/Http/Controllers/Tenant/ProfileController.php`, `app/Http/Controllers/Tenant/Admin/SettingsController.php`, `app/Http/Controllers/Auth/NewPasswordController.php`, `app/Http/Controllers/Auth/PasswordResetLinkController.php`, `app/Notifications/CustomPasswordResetNotification.php`, `config/auth.php`, `routes/auth.php`, `.env.example`, `tests/Feature/Auth/SessionRevocationAndResetTest.php`, `tests/Feature/Auth/AuthBaselineCharacterizationTest.php`, `tests/Feature/PdfGenerationTest.php`
+- Commit: 
+- Test: PASS `PdfGenerationTest`, `tests/Feature/Auth/`, & `SettingsPrivilegeEscalationTest` (48 passed, 416 assertions), `php vendor/bin/pint --test` passed
+- Dampak/risiko: Setelah pengguna atau admin mengganti/mereset kata sandi, seluruh sesi pada perangkat/browser lain otomatis terputus dan wajib login ulang; token reset kata sandi hanya berlaku 15 menit.
+- Rollback: `git revert <commit>`
+- Tindakan manual: Pastikan `.env` produksi memakai `AUTH_PASSWORD_RESET_EXPIRE=15` dan `AUTH_PASSWORD_RESET_THROTTLE=60` (opsional, sudah menjadi default di `config/auth.php`).

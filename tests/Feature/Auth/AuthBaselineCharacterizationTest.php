@@ -6,9 +6,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 /**
@@ -45,60 +43,6 @@ class AuthBaselineCharacterizationTest extends TestCase
         $this->assertNotSame($csrfBeforeLogout, session()->token());
 
         $this->get('/dashboard')->assertRedirect('/login');
-    }
-
-    public function test_password_reset_leaks_user_existence(): void
-    {
-        Notification::fake();
-        $user = User::factory()->create(['email' => 'warga.admin@example.test']);
-
-        // Email tidak terdaftar memicu error spesifik INVALID_USER
-        $unknown = $this->post('/forgot-password', ['email' => 'tidakada@example.test']);
-        $unknown->assertSessionHasErrors('email');
-        $this->assertSame(__('passwords.user'), session('errors')->first('email'));
-
-        // Email terdaftar memicu status sukses RESET_LINK_SENT
-        $known = $this->post('/forgot-password', ['email' => $user->email]);
-        $known->assertSessionHasNoErrors()->assertSessionHas('status', __('passwords.sent'));
-
-        // Reset password dengan email tidak terdaftar juga membocorkan pesan "Email tidak ditemukan."
-        $resetUnknown = $this->post('/reset-password', [
-            'token' => 'fake-token-123',
-            'email' => 'tidakada@example.test',
-            'password' => 'new-password-123',
-            'password_confirmation' => 'new-password-123',
-        ]);
-        $resetUnknown->assertSessionHasErrors('email');
-        $this->assertSame('Email tidak ditemukan.', session('errors')->first('email'));
-    }
-
-    public function test_password_update_does_not_invalidate_other_sessions(): void
-    {
-        $user = User::factory()->create(['email' => 'warga.admin2@example.test']);
-
-        // Sesi database lain milik pengguna tetap bertahan (tidak dihapus & AuthenticateSession tidak aktif)
-        Config::set('session.driver', 'database');
-        DB::table('sessions')->insert([
-            'id' => 'other-device-session-id',
-            'user_id' => $user->id,
-            'ip_address' => '10.10.10.2',
-            'user_agent' => 'OtherBrowser',
-            'payload' => base64_encode('dummy'),
-            'last_activity' => time(),
-        ]);
-
-        $this->actingAs($user);
-        $this->patch(route('profile.password.update'), [
-            'current_password' => 'password',
-            'password' => 'new-password-123',
-            'password_confirmation' => 'new-password-123',
-        ])->assertSessionHasNoErrors();
-
-        $this->assertDatabaseHas('sessions', [
-            'id' => 'other-device-session-id',
-            'user_id' => $user->id,
-        ]);
-        $this->get('/dashboard')->assertOk();
     }
 
     public function test_seeder_runs_in_production_and_creates_default_users_with_literal_password(): void

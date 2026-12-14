@@ -7,6 +7,7 @@ use App\Models\DesaSetting;
 use App\Models\Mutasi;
 use App\Models\Penduduk;
 use App\Models\User;
+use App\Services\Auth\SessionRevocationService;
 use App\Services\Security\RoleHierarchyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +20,10 @@ use Spatie\Permission\Models\Role;
 
 class SettingsController extends Controller
 {
-    public function __construct(protected RoleHierarchyService $roleHierarchy) {}
+    public function __construct(
+        protected RoleHierarchyService $roleHierarchy,
+        protected SessionRevocationService $sessionRevocation,
+    ) {}
 
     public function index()
     {
@@ -87,12 +91,21 @@ class SettingsController extends Controller
             $user->name = $validated['name'];
             $user->email = $validated['email'];
 
-            if (! empty($validated['password'])) {
+            $passwordChanged = ! empty($validated['password']);
+            if ($passwordChanged) {
                 $user->password = Hash::make($validated['password']);
             }
 
             $user->save();
             $user->syncRoles([$targetRole->name]);
+
+            if ($passwordChanged) {
+                if ($user->id === $actor->id) {
+                    $this->sessionRevocation->revokeOtherSessionsForCurrentUser($request, $user, $validated['password']);
+                } else {
+                    $this->sessionRevocation->revokeAllSessionsForUser($user);
+                }
+            }
 
             if ($requestedPermissions !== null && $this->roleHierarchy->isSuperAdmin($actor)) {
                 $permissionNames = Permission::whereIn('id', $requestedPermissions)->pluck('name')->all();

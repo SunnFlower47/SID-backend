@@ -17,14 +17,14 @@ Route::middleware('guest')->group(function () {
         ->name('password.request');
 
     Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
-        ->middleware('recaptcha.forgot')
+        ->middleware(['recaptcha.forgot', 'throttle:5,1,forgot-password'])
         ->name('password.email');
 
     Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
         ->name('password.reset');
 
     Route::post('reset-password', [NewPasswordController::class, 'store'])
-        ->middleware('recaptcha.reset')
+        ->middleware(['recaptcha.reset', 'throttle:5,1,reset-password'])
         ->name('password.store');
 });
 
