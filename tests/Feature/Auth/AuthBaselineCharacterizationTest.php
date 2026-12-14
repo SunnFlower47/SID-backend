@@ -11,8 +11,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
@@ -107,37 +105,6 @@ class AuthBaselineCharacterizationTest extends TestCase
         $this->assertFalse(in_array('Illuminate\Session\Middleware\AuthenticateSession', app(Kernel::class)->getMiddlewareGroups()['web'] ?? [], true));
     }
 
-    public function test_weak_8_char_passwords_are_currently_accepted_across_all_active_paths(): void
-    {
-        Permission::firstOrCreate(['name' => 'users.create', 'guard_name' => 'web']);
-        $role = Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
-        $role->givePermissionTo('users.create');
-
-        $admin = User::factory()->create();
-        $admin->assignRole($role);
-
-        // 1. SettingsController::createUser menerima 8 karakter lemah ("12345678")
-        $this->actingAs($admin)->post(route('settings.users.create'), [
-            'name' => 'Operator Uji',
-            'email' => 'operator.uji@example.test',
-            'password' => '12345678',
-            'password_confirmation' => '12345678',
-            'role' => $role->id,
-        ])->assertSessionHasNoErrors();
-
-        $created = User::where('email', 'operator.uji@example.test')->first();
-        $this->assertNotNull($created);
-
-        // 2. ProfileController::updatePassword menerima 8 karakter lemah ("abcdefgh")
-        $this->actingAs($created)->patch(route('profile.password.update'), [
-            'current_password' => '12345678',
-            'password' => 'abcdefgh',
-            'password_confirmation' => 'abcdefgh',
-        ])->assertSessionHasNoErrors();
-
-        $this->assertTrue(Hash::check('abcdefgh', $created->fresh()->password));
-    }
-
     public function test_password_reset_leaks_user_existence(): void
     {
         Notification::fake();
@@ -156,8 +123,8 @@ class AuthBaselineCharacterizationTest extends TestCase
         $resetUnknown = $this->post('/reset-password', [
             'token' => 'fake-token-123',
             'email' => 'tidakada@example.test',
-            'password' => 'newpass12',
-            'password_confirmation' => 'newpass12',
+            'password' => 'new-password-123',
+            'password_confirmation' => 'new-password-123',
         ]);
         $resetUnknown->assertSessionHasErrors('email');
         $this->assertSame('Email tidak ditemukan.', session('errors')->first('email'));
@@ -181,8 +148,8 @@ class AuthBaselineCharacterizationTest extends TestCase
         $this->actingAs($user);
         $this->patch(route('profile.password.update'), [
             'current_password' => 'password',
-            'password' => 'newpass12',
-            'password_confirmation' => 'newpass12',
+            'password' => 'new-password-123',
+            'password_confirmation' => 'new-password-123',
         ])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('sessions', [
