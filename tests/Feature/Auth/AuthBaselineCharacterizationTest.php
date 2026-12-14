@@ -41,12 +41,4 @@ class AuthBaselineCharacterizationTest extends TestCase
 
         $this->get('/dashboard')->assertRedirect('/login');
     }
-
-    public function test_public_api_csrf_token_endpoint_is_accessible_without_auth_or_proxy_signature(): void
-    {
-        $response = $this->getJson('/api/v1/csrf-token');
-
-        $response->assertOk()
-            ->assertJsonStructure(['csrf_token', 'expires_at']);
-    }
 }

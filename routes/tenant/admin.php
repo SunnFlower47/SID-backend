@@ -29,7 +29,7 @@ Route::middleware([])->group(function () {
         Artisan::call('cache:clear');
 
         return redirect()->back()->with('success', 'Cache berhasil dibersihkan!');
-    })->name('settings.clear-cache');
+    })->middleware('can:settings.edit')->name('settings.clear-cache');
 
     // Trash
     Route::prefix('settings/trash')->name('settings.trash.')->controller(TrashPendudukController::class)->group(function () {

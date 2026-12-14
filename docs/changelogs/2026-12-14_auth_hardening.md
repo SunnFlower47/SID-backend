@@ -60,3 +60,13 @@ Branch kerja: `chore/auth-hardening` (dari `main` @ `2507c8b` / `v2.3.1`)
 - Dampak/risiko: Menjalankan `db:seed` pada lingkungan `production` tidak akan lagi membuat user default; akun Super Admin baru di produksi dibuat aman lewat `php artisan user:create-super-admin`.
 - Rollback: `git revert <commit>`
 - Tindakan manual: Di server produksi baru, jalankan `php artisan db:seed --class=RolesAndPermissionsSeeder --force` lalu buat akun pertama dengan `php artisan user:create-super-admin "<Nama>" "<email>"`. Jangan isi `DEV_DEFAULT_USER_PASSWORD` di `.env` produksi.
+
+
+## [16:22] security -- Penutupan endpoint & controller yatim (`csrf-token`, cache global, & settings cache)
+- Ringkasan: Menghapus route publik `GET /api/v1/csrf-token` (terverifikasi 0 konsumen di backend Laravel maupun `cibatu-vibe-ai`), menghapus route yatim `POST /clear-cache` dan `POST /clear-optimization-cache` di `routes/web.php`, melindungi `POST /settings/clear-cache` dengan middleware `can:settings.edit`, serta menghapus controller tidak terpakai `RegisteredUserController` dan `Tenant\Admin\UserController`.
+- File: `routes/api.php`, `routes/web.php`, `routes/tenant/admin.php`, `docs/api-route-audit.md`, `docs/API_WEB_DESA.md`, `tests/Feature/Auth/AuthDoorsClosedTest.php`, `tests/Feature/Auth/AuthBaselineCharacterizationTest.php`, (dihapus: `app/Http/Controllers/Auth/RegisteredUserController.php`, `app/Http/Controllers/Tenant/Admin/UserController.php`)
+- Commit: 
+- Test: PASS `tests/Feature/Auth/` (47 passed, 411 assertions), `php vendor/bin/pint --test` passed
+- Dampak/risiko: Endpoint legacy `GET /api/v1/csrf-token`, `/clear-cache`, dan `/clear-optimization-cache` mengembalikan 404; hanya pengguna dengan izin `settings.edit` (`Super Admin`, `Admin Desa`) yang dapat membersihkan cache lewat `/settings/clear-cache`.
+- Rollback: `git revert <commit>`
+- Tindakan manual: Tidak ada.

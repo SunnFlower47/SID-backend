@@ -258,7 +258,6 @@ X-API-KEY: your_secret_key_here
 
 | Method | Endpoint | Deskripsi |
 |---|---|---|
-| `GET` | `/csrf-token` | Ambil CSRF token untuk keamanan form |
 | `GET` | `/rate-limit-status` | Cek sisa kuota request API |
 | `POST` | `/chat` | Kirim pesan ke AI Chatbot desa |
 
