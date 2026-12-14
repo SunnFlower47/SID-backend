@@ -148,4 +148,6 @@ return [
 
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
 
+    'verifikasi_url' => env('SURAT_VERIFIKASI_URL'),
+
 ];

@@ -32,7 +32,9 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 30), // 30 menit (sebelumnya 120 menit)
+    'lifetime' => (int) env('SESSION_LIFETIME', 60),
+
+    'absolute_lifetime' => max(0, (int) env('ADMIN_SESSION_ABSOLUTE_MINUTES', 720)),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 

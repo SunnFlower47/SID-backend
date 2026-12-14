@@ -96,8 +96,8 @@ return [
         'users' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
-            'expire' => 60,
-            'throttle' => 60,
+            'expire' => (int) env('AUTH_PASSWORD_RESET_EXPIRE', 15),
+            'throttle' => (int) env('AUTH_PASSWORD_RESET_THROTTLE', 60),
         ],
     ],
 
@@ -113,5 +113,31 @@ return [
     */
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 1800), // 30 menit (sebelumnya 3 jam)
+
+    /*
+    |--------------------------------------------------------------------------
+    | Password Policy Settings
+    |--------------------------------------------------------------------------
+    |
+    | Kebijakan kekuatan kata sandi terpusat untuk seluruh jalur autentikasi
+    | dan manajemen pengguna.
+    |
+    */
+
+    'password_policy' => [
+        'min_length' => max(8, (int) env('AUTH_PASSWORD_MIN_LENGTH', 12)),
+        'uncompromised' => env('AUTH_PASSWORD_UNCOMPROMISED') !== null
+            ? filter_var(env('AUTH_PASSWORD_UNCOMPROMISED'), FILTER_VALIDATE_BOOLEAN)
+            : null,
+        'uncompromised_timeout' => max(1, (int) env('AUTH_PASSWORD_UNCOMPROMISED_TIMEOUT', 3)),
+    ],
+
+    'login_throttle' => [
+        'email_ip_max' => max(1, (int) env('AUTH_LOGIN_MAX_ATTEMPTS', 5)),
+        'ip_max' => max(1, (int) env('AUTH_LOGIN_IP_MAX_ATTEMPTS', 30)),
+        'decay_seconds' => max(10, (int) env('AUTH_LOGIN_DECAY_SECONDS', 60)),
+    ],
+
+    'dev_default_user_password' => env('DEV_DEFAULT_USER_PASSWORD'),
 
 ];

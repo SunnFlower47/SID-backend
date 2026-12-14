@@ -99,9 +99,13 @@ class TteController extends Controller
             $pdfDir = Storage::disk('local')->path('surat-pdf');
             $pdfPath = $this->docxToPdfService->convert($docxPath, $pdfDir);
 
-            // Step 3: Buat URL verifikasi publik (menggunakan qr_token yang sudah ada)
+            // Step 3: Buat URL verifikasi publik berbasis env (SURAT_VERIFIKASI_URL / APP_URL)
             $qrToken = $suratPengajuan->qr_token ?? Str::uuid()->toString();
-            $linkQR = route('verifikasi-surat', ['token' => $qrToken]);
+            $configuredVerifikasiUrl = config('app.verifikasi_url');
+            $baseVerifikasiUrl = is_string($configuredVerifikasiUrl) && trim($configuredVerifikasiUrl) !== ''
+                ? trim($configuredVerifikasiUrl)
+                : (string) config('app.url');
+            $linkQR = rtrim($baseVerifikasiUrl, '/').'/verifikasi/surat/'.$qrToken;
 
             // Step 4: Ambil informasi lokasi dari settings desa
             $namaLokasi = DesaSetting::getValue('nama_desa', '');

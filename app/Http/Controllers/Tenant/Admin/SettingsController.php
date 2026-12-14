@@ -7,18 +7,23 @@ use App\Models\DesaSetting;
 use App\Models\Mutasi;
 use App\Models\Penduduk;
 use App\Models\User;
+use App\Services\Auth\SessionRevocationService;
 use App\Services\Security\RoleHierarchyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 class SettingsController extends Controller
 {
-    public function __construct(protected RoleHierarchyService $roleHierarchy) {}
+    public function __construct(
+        protected RoleHierarchyService $roleHierarchy,
+        protected SessionRevocationService $sessionRevocation,
+    ) {}
 
     public function index()
     {
@@ -61,8 +66,8 @@ class SettingsController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email,'.$user->id,
-            'password' => 'nullable|min:8',
-            'password_confirmation' => 'nullable|same:password',
+            'password' => ['nullable', Password::defaults()],
+            'password_confirmation' => 'nullable|required_with:password|same:password',
             'role' => 'required|exists:roles,id',
             'permissions' => 'nullable|array',
             'permissions.*' => 'exists:permissions,id',
@@ -86,12 +91,21 @@ class SettingsController extends Controller
             $user->name = $validated['name'];
             $user->email = $validated['email'];
 
-            if (! empty($validated['password'])) {
+            $passwordChanged = ! empty($validated['password']);
+            if ($passwordChanged) {
                 $user->password = Hash::make($validated['password']);
             }
 
             $user->save();
             $user->syncRoles([$targetRole->name]);
+
+            if ($passwordChanged) {
+                if ($user->id === $actor->id) {
+                    $this->sessionRevocation->revokeOtherSessionsForCurrentUser($request, $user, $validated['password']);
+                } else {
+                    $this->sessionRevocation->revokeAllSessionsForUser($user);
+                }
+            }
 
             if ($requestedPermissions !== null && $this->roleHierarchy->isSuperAdmin($actor)) {
                 $permissionNames = Permission::whereIn('id', $requestedPermissions)->pluck('name')->all();
@@ -128,7 +142,7 @@ class SettingsController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users',
-            'password' => 'required|min:8|confirmed',
+            'password' => ['required', Password::defaults(), 'confirmed'],
             'role' => 'required|exists:roles,id',
             'permissions' => 'nullable|array',
             'permissions.*' => 'exists:permissions,id',

@@ -48,7 +48,6 @@ Dokumen ini merupakan hasil audit komprehensif terhadap seluruh rute API yang te
 | `GET` | `/api/v1/contact-messages/notifications` | `api, throttle:100,1, auth, can:surat.view` | TIDAK | **Session Auth** | Aman |
 | `GET` | `/api/v1/contact/info` | `api, throttle:100,1` | TIDAK | **Publik (Non-PII)** | Aman |
 | `POST` | `/api/v1/contact/submit` | `api, proxy.signature.v2, throttle:100,1, captcha:v2` | TIDAK | **Proxy Signature V2** | Aman |
-| `GET` | `/api/v1/csrf-token` | `api, throttle:60,1` | TIDAK | **Publik (Non-PII)** | Aman |
 | `GET` | `/api/v1/desa-info` | `api, throttle:100,1` | TIDAK | **Publik (Non-PII)** | Aman |
 | `GET` | `/api/v1/fasilitas-desa` | `api, throttle:100,1` | TIDAK | **Publik (Non-PII)** | Aman |
 | `GET` | `/api/v1/fasilitas-desa/jenis/{jenis}` | `api, throttle:100,1` | TIDAK | **Publik (Non-PII)** | Aman |

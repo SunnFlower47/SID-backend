@@ -15,14 +15,17 @@ use App\Observers\ActivityLogObserver;
 use App\Observers\MutasiObserver;
 use App\Observers\PendudukObserver;
 use App\Observers\VillageDataObserver;
+use App\Services\Auth\ResilientNotPwnedVerifier;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Spatie\Activitylog\Models\Activity;
 
 class AppServiceProvider extends ServiceProvider
@@ -31,6 +34,22 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Override deferred ValidationServiceProvider binding dengan verifier HIBP yang tangguh
+        $this->app->extend(UncompromisedVerifier::class, fn () => new ResilientNotPwnedVerifier);
+
+        // Kebijakan Password Terpusat (Minimal 12 karakter, opsional HIBP resilient)
+        PasswordRule::defaults(function () {
+            $minLength = max(8, (int) config('auth.password_policy.min_length', 12));
+            $rule = PasswordRule::min($minLength);
+
+            $configuredUncompromised = config('auth.password_policy.uncompromised');
+            $checkUncompromised = $configuredUncompromised !== null
+                ? (bool) $configuredUncompromised
+                : $this->app->isProduction();
+
+            return $checkUncompromised ? $rule->uncompromised() : $rule;
+        });
+
         // Register Activity Log Observer
         Activity::observe(ActivityLogObserver::class);
 

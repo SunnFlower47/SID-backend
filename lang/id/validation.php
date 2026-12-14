@@ -20,6 +20,7 @@ return [
     ],
     'boolean' => ':attribute harus bernilai true atau false.',
     'confirmed' => 'Konfirmasi :attribute tidak cocok.',
+    'current_password' => 'Kata sandi saat ini tidak sesuai.',
     'date' => ':attribute bukan tanggal yang sah.',
     'date_equals' => ':attribute harus tanggal yang sama dengan :date.',
     'date_format' => ':attribute tidak cocok dengan format :format.',
@@ -83,7 +84,13 @@ return [
     'not_in' => ':attribute yang dipilih tidak sah.',
     'not_regex' => 'Format :attribute tidak sah.',
     'numeric' => ':attribute harus berupa angka.',
-    'password' => 'Kata sandi salah.',
+    'password' => [
+        'letters' => ':attribute harus mengandung minimal satu huruf.',
+        'mixed' => ':attribute harus mengandung minimal satu huruf besar dan satu huruf kecil.',
+        'numbers' => ':attribute harus mengandung minimal satu angka.',
+        'symbols' => ':attribute harus mengandung minimal satu simbol.',
+        'uncompromised' => ':attribute pernah muncul dalam kebocoran data. Silakan gunakan :attribute lain yang lebih aman.',
+    ],
     'present' => ':attribute wajib ada.',
     'regex' => 'Format :attribute tidak sah.',
     'required' => ':attribute wajib diisi.',
@@ -117,6 +124,10 @@ return [
         ],
     ],
 
-    'attributes' => [],
+    'attributes' => [
+        'password' => 'Kata sandi',
+        'current_password' => 'Kata sandi saat ini',
+        'password_confirmation' => 'Konfirmasi kata sandi',
+    ],
 
 ];

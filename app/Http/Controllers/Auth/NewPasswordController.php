@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\SessionRevocationService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,8 @@ use Inertia\Response;
 
 class NewPasswordController extends Controller
 {
+    public function __construct(protected SessionRevocationService $sessionRevocation) {}
+
     /**
      * Display the password reset view.
      */
@@ -53,26 +56,23 @@ class NewPasswordController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
+                $this->sessionRevocation->revokeAllSessionsForUser($user);
+
                 event(new PasswordReset($user));
             }
         );
 
-        // If the password was successfully reset, we will redirect the user back to
-        // the application's home authenticated view. If there is an error we can
-        // redirect them back to where they came from with their error message.
+        // If the password was successfully reset, redirect cleanly.
+        // Errors intentionally avoid disclosing whether an email address exists.
         if ($status == Password::PASSWORD_RESET) {
             return redirect()->route('login')->with('success', 'Password berhasil direset! Silakan login dengan password baru.');
-        } else {
-            // Handle specific error cases
-            $errorMessage = match ($status) {
-                Password::INVALID_TOKEN => 'Token reset password tidak valid atau sudah digunakan.',
-                Password::INVALID_USER => 'Email tidak ditemukan.',
-                Password::THROTTLED => 'Terlalu banyak percobaan. Silakan coba lagi nanti.',
-                default => 'Terjadi kesalahan saat reset password. Silakan coba lagi.'
-            };
-
-            return back()->withInput($request->only('email'))
-                ->withErrors(['email' => $errorMessage]);
         }
+
+        $errorMessage = $status === Password::RESET_THROTTLED
+            ? 'Terlalu banyak percobaan. Silakan coba lagi beberapa saat lagi.'
+            : 'Token atau email reset kata sandi tidak valid atau kedaluwarsa.';
+
+        return back()->withInput($request->only('email'))
+            ->withErrors(['email' => $errorMessage]);
     }
 }

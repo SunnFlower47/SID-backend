@@ -10,7 +10,6 @@ export default function Login() {
     const { data, setData, post, processing, errors, reset, transform } = useForm({
         email: '',
         password: '',
-        remember: false,
         recaptcha_token: '',
     });
 
@@ -197,21 +196,8 @@ export default function Login() {
                             )}
                         </div>
 
-                        {/* Remember Me & Forgot Password */}
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-3 sm:space-y-0">
-                            <div className="flex items-center">
-                                <input
-                                    id="remember"
-                                    type="checkbox"
-                                    checked={data.remember}
-                                    onChange={(e) => setData('remember', e.target.checked)}
-                                    className="h-4 w-4 sm:h-5 sm:w-5 text-green-600 focus:ring-green-500 border-gray-300 rounded-lg transition-colors cursor-pointer"
-                                />
-                                <label htmlFor="remember" className="ml-2 sm:ml-3 block text-sm font-medium text-gray-700 cursor-pointer">
-                                    Ingat saya
-                                </label>
-                            </div>
-
+                        {/* Forgot Password */}
+                        <div className="flex justify-end">
                             <div className="text-sm">
                                 <Link
                                     href={route('password.request')}

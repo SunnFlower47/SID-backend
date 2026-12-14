@@ -32,7 +32,9 @@ class PdfGenerationTest extends TestCase
             'qr_token' => $qrToken,
         ]);
 
-        $qrRelativePath = 'qr_codes/'.$qrToken.'.png';
+        $baseUrl = config('app.verifikasi_url') ?: config('app.url');
+        $expectedLink = rtrim((string) $baseUrl, '/').'/verifikasi/surat/'.$qrToken;
+        $qrRelativePath = 'qr_codes/'.$qrToken.'_'.substr(sha1($expectedLink), 0, 12).'.png';
 
         try {
             $data = app(SuratPengajuanService::class)->buildSuratData($suratPengajuan);

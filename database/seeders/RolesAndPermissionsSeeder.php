@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -66,46 +67,66 @@ class RolesAndPermissionsSeeder extends Seeder
         $kadesPermissions = array_values(array_unique(array_merge($viewerPermissions, ['surat.tte'])));
         $kadesRole->syncPermissions($kadesPermissions);
 
-        // Create or update default users
+        // Akun pengembangan HANYA dibuat pada APP_ENV local atau testing
+        if (! app()->environment(['local', 'testing'])) {
+            $this->command?->warn('Lingkungan non-lokal terdeteksi: pembuatan akun dev dilewati. Gunakan `php artisan user:create-super-admin`.');
+
+            return;
+        }
+
+        $configuredPassword = config('auth.dev_default_user_password');
+        $generatedPassword = null;
+
+        if (is_string($configuredPassword) && trim($configuredPassword) !== '') {
+            $plainPassword = $configuredPassword;
+        } else {
+            $generatedPassword = Str::password(16);
+            $plainPassword = $generatedPassword;
+        }
+
+        $passwordHash = Hash::make($plainPassword);
+
+        // Create or update default dev users
         $users = [
             [
                 'name' => 'Super Administrator',
                 'email' => 'superadmin@desacibatu.com',
-                'password' => Hash::make('password'),
+                'password' => $passwordHash,
                 'role' => 'Super Admin',
             ],
             [
                 'name' => 'Administrator',
                 'email' => 'admin@desacibatu.com',
-                'password' => Hash::make('password'),
+                'password' => $passwordHash,
                 'role' => 'Admin Desa',
             ],
             [
                 'name' => 'Sekretaris Desa',
                 'email' => 'sekretaris@desacibatu.com',
-                'password' => Hash::make('password'),
+                'password' => $passwordHash,
                 'role' => 'Admin Desa',
             ],
             [
                 'name' => 'Staf Pelayanan',
                 'email' => 'staf@desacibatu.com',
-                'password' => Hash::make('password'),
+                'password' => $passwordHash,
                 'role' => 'Staf Desa',
             ],
             [
                 'name' => 'Kepala Desa',
                 'email' => 'kepaladesa@desacibatu.com',
-                'password' => Hash::make('password'),
+                'password' => $passwordHash,
                 'role' => 'Kepala Desa',
             ],
             [
                 'name' => 'Viewer',
                 'email' => 'viewer@desacibatu.com',
-                'password' => Hash::make('password'),
+                'password' => $passwordHash,
                 'role' => 'Viewer',
             ],
         ];
 
+        $anyCreated = false;
         foreach ($users as $userData) {
             $user = User::firstOrCreate(
                 ['email' => $userData['email']],
@@ -115,10 +136,20 @@ class RolesAndPermissionsSeeder extends Seeder
                 ]
             );
 
+            if ($user->wasRecentlyCreated) {
+                $anyCreated = true;
+            }
+
             // Assign the role
             $user->syncRoles([$userData['role']]);
 
-            echo "User {$user->name} assigned role: {$userData['role']}\n";
+            $this->command?->info("User {$user->name} assigned role: {$userData['role']}");
         }
+
+        if ($generatedPassword !== null && $anyCreated) {
+            $this->command?->warn("Kata sandi sementara akun dev (hanya ditampilkan sekali): {$generatedPassword}");
+        }
+
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
     }
 }

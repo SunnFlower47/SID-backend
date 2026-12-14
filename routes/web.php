@@ -8,8 +8,6 @@ use App\Http\Controllers\Tenant\ProfileController;
 use App\Http\Controllers\Tenant\Sekretariat\PeraturanDesaController;
 use App\Http\Controllers\VerifikasiSuratWebController;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -46,22 +44,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/dashboard', 'index')->middleware(['verified'])->name('dashboard');
         Route::post('/dashboard/refresh', 'refresh')->name('dashboard.refresh');
     });
-
-    // Cache Management
-    Route::post('/clear-cache', function () {
-        Artisan::call('cache:clear');
-        Artisan::call('config:clear');
-        Artisan::call('route:clear');
-        Artisan::call('view:clear');
-
-        return redirect()->back()->with('success', 'Cache berhasil dibersihkan!');
-    })->name('clear-cache');
-
-    Route::post('/clear-optimization-cache', function () {
-        Artisan::call('cache:optimization');
-
-        return redirect()->back()->with('success', 'Optimization cache berhasil dibersihkan!');
-    })->name('clear-optimization-cache');
 
     // Profile
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
