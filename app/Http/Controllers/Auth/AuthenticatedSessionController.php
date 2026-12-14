@@ -39,6 +39,7 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate();
 
         $request->session()->regenerate();
+        $request->session()->put('auth.authenticated_at', now()->timestamp);
 
         return redirect()->intended(route('dashboard', absolute: false));
     }

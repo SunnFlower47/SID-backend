@@ -3,6 +3,7 @@
 use App\Http\Middleware\AdminSecurityMiddleware;
 use App\Http\Middleware\CaptureActivityLogData;
 use App\Http\Middleware\CspNonceMiddleware;
+use App\Http\Middleware\EnforceAdminSessionLifetime;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PreserveIndexFiltersMiddleware;
 use App\Http\Middleware\RateLimitPersonalDataMiddleware;
@@ -51,6 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
             CaptureActivityLogData::class,
             CspNonceMiddleware::class,
             AdminSecurityMiddleware::class,
+            EnforceAdminSessionLifetime::class,
             HandleInertiaRequests::class,
             PreserveIndexFiltersMiddleware::class,
         ]);

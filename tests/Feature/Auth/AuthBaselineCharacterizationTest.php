@@ -4,7 +4,6 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
-use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -46,16 +45,6 @@ class AuthBaselineCharacterizationTest extends TestCase
         $this->assertNotSame($csrfBeforeLogout, session()->token());
 
         $this->get('/dashboard')->assertRedirect('/login');
-    }
-
-    public function test_session_cookie_defaults_and_absence_of_idle_timeout_middleware(): void
-    {
-        $this->assertSame(30, config('session.lifetime'));
-        $this->assertTrue((bool) config('session.encrypt'));
-        $this->assertTrue((bool) config('session.http_only'));
-        $this->assertTrue((bool) config('session.secure'));
-        $this->assertSame('strict', config('session.same_site'));
-        $this->assertFalse(in_array('Illuminate\Session\Middleware\AuthenticateSession', app(Kernel::class)->getMiddlewareGroups()['web'] ?? [], true));
     }
 
     public function test_password_reset_leaks_user_existence(): void

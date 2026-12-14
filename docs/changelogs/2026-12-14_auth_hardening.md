@@ -30,3 +30,13 @@ Branch kerja: `chore/auth-hardening` (dari `main` @ `2507c8b` / `v2.3.1`)
 - Dampak/risiko: Pengguna di belakang IP publik bersama (NAT/kantor desa) tunduk pada batas gabungan 30 gagal login/menit; pengguna harus login ulang setelah sesi berakhir karena remember-me dimatikan; `TRUSTED_PROXIES` wajib diisi IP reverse proxy resmi di produksi.
 - Rollback: `git revert <commit>`
 - Tindakan manual: Pastikan `TRUSTED_PROXIES` di `.env` produksi mencantumkan IP reverse proxy resmi (jangan `*`), dan atur `AUTH_LOGIN_MAX_ATTEMPTS` / `AUTH_LOGIN_IP_MAX_ATTEMPTS` bila diperlukan.
+
+
+## [16:02] security -- Penyelarasan batas diam sesi 60 menit, cookie strict, & batas absolut sesi
+- Ringkasan: Membuktikan lewat pengujian lompat waktu bahwa `SESSION_LIFETIME` pada driver sesi Laravel berfungsi sebagai sliding idle timeout (memperbarui `last_activity` saat aktif dan mengakhiri sesi bila diam melewati batas); menyelaraskan `SESSION_LIFETIME=60` dan `SESSION_SAME_SITE=strict` di `config/session.php` serta `.env.example`; menambahkan middleware `EnforceAdminSessionLifetime` dan `ADMIN_SESSION_ABSOLUTE_MINUTES=720` (opsional, `0` untuk menonaktifkan).
+- File: `app/Http/Middleware/EnforceAdminSessionLifetime.php`, `app/Http/Controllers/Auth/AuthenticatedSessionController.php`, `bootstrap/app.php`, `config/session.php`, `.env.example`, `tests/Feature/Auth/SessionLifetimeAndIdleTest.php`, `tests/Feature/Auth/AuthBaselineCharacterizationTest.php`
+- Commit: 
+- Test: PASS `SessionLifetimeAndIdleTest` (4 passed, 55 assertions), `php vendor/bin/pint --test` passed
+- Dampak/risiko: Sesi admin otomatis berakhir bila diam >60 menit atau umur total login mencapai 12 jam (`720` menit); cookie `SameSite=strict` memblokir pengiriman cookie pada navigasi lintas-situs langsung (harus navigasi normal atau login ulang).
+- Rollback: `git revert <commit>`
+- Tindakan manual: Pastikan `.env` produksi memakai `SESSION_LIFETIME=60`, `SESSION_SAME_SITE=strict`, `SESSION_SECURE_COOKIE=true`, dan `ADMIN_SESSION_ABSOLUTE_MINUTES=720` (opsional).
