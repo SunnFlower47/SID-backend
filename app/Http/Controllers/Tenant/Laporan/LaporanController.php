@@ -48,7 +48,7 @@ class LaporanController extends Controller
             )->where('created_at', '>=', now()->subMonths(12))
                 ->groupBy('month')->orderBy('month')->get()),
             'recentMutasi' => Cache::remember('laporan_recent_mutasi', 600, fn () => Mutasi::with('penduduk')
-            ->orderBy('created_at', 'desc')->limit(5)->get()),
+                ->orderBy('created_at', 'desc')->limit(5)->get()),
         ]);
     }
 

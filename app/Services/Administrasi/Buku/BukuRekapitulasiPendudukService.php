@@ -5,6 +5,7 @@ namespace App\Services\Administrasi\Buku;
 use App\Contracts\BukuAdministrasiInterface;
 use App\Models\Dusun;
 use App\Models\Penduduk;
+use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Request;
 
@@ -15,11 +16,11 @@ class BukuRekapitulasiPendudukService implements BukuAdministrasiInterface
      */
     public function getData(array $filters, bool $isExport)
     {
-        $bulan = $filters['bulan'] ?? \Carbon\Carbon::now()->month;
-        $tahun = $filters['tahun'] ?? \Carbon\Carbon::now()->year;
+        $bulan = $filters['bulan'] ?? Carbon::now()->month;
+        $tahun = $filters['tahun'] ?? Carbon::now()->year;
 
-        $startOfMonth = \Carbon\Carbon::create($tahun, $bulan, 1)->startOfMonth();
-        $endOfMonth = \Carbon\Carbon::create($tahun, $bulan, 1)->endOfMonth();
+        $startOfMonth = Carbon::create($tahun, $bulan, 1)->startOfMonth();
+        $endOfMonth = Carbon::create($tahun, $bulan, 1)->endOfMonth();
 
         $dusuns = Dusun::orderBy('nama')->get();
         $rekap = [];
@@ -62,17 +63,17 @@ class BukuRekapitulasiPendudukService implements BukuAdministrasiInterface
                 $isWni = false;
             }
 
-            $entryDate = $p->created_at ? clone $p->created_at : \Carbon\Carbon::now();
+            $entryDate = $p->created_at ? clone $p->created_at : Carbon::now();
             $entryMutasi = $p->mutasis->whereIn('jenis_mutasi', ['kelahiran', 'pindah_masuk'])->sortBy('tanggal_mutasi')->first();
-            if ($entryMutasi && \Carbon\Carbon::parse($entryMutasi->tanggal_mutasi)->lt($entryDate)) {
-                $entryDate = \Carbon\Carbon::parse($entryMutasi->tanggal_mutasi);
+            if ($entryMutasi && Carbon::parse($entryMutasi->tanggal_mutasi)->lt($entryDate)) {
+                $entryDate = Carbon::parse($entryMutasi->tanggal_mutasi);
             }
 
             $exitMutasi = $p->mutasis->whereIn('jenis_mutasi', ['kematian', 'pindah_keluar'])->sortByDesc('tanggal_mutasi')->first();
 
             $activeAtEnd = false;
             if ($entryDate->lte($endOfMonth)) {
-                if (! $exitMutasi || \Carbon\Carbon::parse($exitMutasi->tanggal_mutasi)->gt($endOfMonth)) {
+                if (! $exitMutasi || Carbon::parse($exitMutasi->tanggal_mutasi)->gt($endOfMonth)) {
                     $activeAtEnd = true;
                 }
             }

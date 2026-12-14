@@ -4,6 +4,7 @@ namespace App\Services\Administrasi\Buku;
 
 use App\Contracts\BukuAdministrasiInterface;
 use App\Models\BukuEkspedisi;
+use Carbon\Carbon;
 
 class BukuEkspedisiService implements BukuAdministrasiInterface
 {
@@ -12,8 +13,8 @@ class BukuEkspedisiService implements BukuAdministrasiInterface
         $query = BukuEkspedisi::query()->orderBy('tanggal_pengiriman', 'desc');
 
         if (! empty($filters['start_date']) && ! empty($filters['end_date'])) {
-            $startDate = \Carbon\Carbon::parse($filters['start_date'])->startOfDay();
-            $endDate = \Carbon\Carbon::parse($filters['end_date'])->endOfDay();
+            $startDate = Carbon::parse($filters['start_date'])->startOfDay();
+            $endDate = Carbon::parse($filters['end_date'])->endOfDay();
             $query->whereBetween('tanggal_pengiriman', [$startDate, $endDate]);
         }
 

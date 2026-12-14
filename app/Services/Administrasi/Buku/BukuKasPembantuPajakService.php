@@ -4,6 +4,7 @@ namespace App\Services\Administrasi\Buku;
 
 use App\Contracts\BukuAdministrasiInterface;
 use App\Models\HistoriPengeluaran;
+use Carbon\Carbon;
 
 class BukuKasPembantuPajakService implements BukuAdministrasiInterface
 {
@@ -30,7 +31,7 @@ class BukuKasPembantuPajakService implements BukuAdministrasiInterface
 
         foreach ($pengeluarans as $p) {
             // Pemotongan
-            if (\Carbon\Carbon::parse($p->tanggal_pengeluaran)->year == $tahun) {
+            if (Carbon::parse($p->tanggal_pengeluaran)->year == $tahun) {
                 $rows->push((object) [
                     'tanggal' => $p->tanggal_pengeluaran,
                     'uraian' => 'Pemotongan Pajak: '.$p->nama_pengeluaran,
@@ -46,7 +47,7 @@ class BukuKasPembantuPajakService implements BukuAdministrasiInterface
             }
 
             // Penyetoran
-            if ($p->tanggal_setor_pajak && \Carbon\Carbon::parse($p->tanggal_setor_pajak)->year == $tahun) {
+            if ($p->tanggal_setor_pajak && Carbon::parse($p->tanggal_setor_pajak)->year == $tahun) {
                 $rows->push((object) [
                     'tanggal' => $p->tanggal_setor_pajak,
                     'uraian' => 'Penyetoran Pajak: '.$p->nama_pengeluaran,
