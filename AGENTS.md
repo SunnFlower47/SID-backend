@@ -93,10 +93,15 @@ Jika perubahan memengaruhi variabel lingkungan, rute endpoint baru, struktur tab
 
 ---
 
-## H. Format Laporan Akhir Tugas
-Setiap kali menyelesaikan sebuah instruksi atau task, laporkan dengan format:
-1. **Ringkasan Perubahan**: Apa yang dikerjakan dan alasannya.
-2. **File Terpengaruh**: Tautan clickable ke file yang dimodifikasi.
-3. **Hasil Verifikasi / Test**: Output perintah pengujian riil (test suite, Pint, build).
-4. **Potensi Risiko / Regresi**: Area yang perlu diwaspadai.
-5. **Langkah Manual Pemilik Proyek**: Tindakan yang harus dilakukan user di server.
+## H. Format Laporan Akhir Tugas & ATURAN BUKTI
+Setiap klaim fakta, status keamanan, perilaku kode, versi paket, dan hasil uji **wajib** diberi label eksplisit serta dibuktikan dengan output nyata:
+- `[Terbukti]` — diverifikasi langsung dari berkas yang dibaca/ditulis atau output perintah yang dijalankan setelah edit terakhir (`file:baris`, jumlah test pass/fail/skip aktual, diff).
+- `[Belum terbukti]` — belum dijalankan, gagal dijangkau, atau terpotong; wajib disebutkan keterbatasannya apa adanya.
+- `[Asumsi]` — kesimpulan tidak langsung dari konteks lain; dilarang disajikan sebagai fakta teruji.
+
+Format laporan akhir:
+1. **Ringkasan Perubahan**: Apa yang dikerjakan dan alasannya (berlabel `[Terbukti]`/`[Belum terbukti]`/`[Asumsi]`).
+2. **Tabel Klaim → Bukti**: Pemetaan setiap klaim utama ke berkas/baris atau output perintah nyata.
+3. **File Terpengaruh**: Tautan clickable ke file yang dimodifikasi.
+4. **Hasil Verifikasi / Test**: Output perintah pengujian riil (test suite, Pint, build, audit) apa adanya.
+5. **Potensi Risiko / Regresi & Langkah Manual**: Area yang perlu diwaspadai serta tindakan pemilik proyek di server.
