@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 /**
@@ -47,52 +46,6 @@ class AuthBaselineCharacterizationTest extends TestCase
         $this->assertNotSame($csrfBeforeLogout, session()->token());
 
         $this->get('/dashboard')->assertRedirect('/login');
-    }
-
-    public function test_login_throttle_is_scoped_to_email_plus_ip_only_allowing_password_spraying(): void
-    {
-        $userA = User::factory()->create(['email' => 'alpha@example.test']);
-        $userB = User::factory()->create(['email' => 'beta@example.test']);
-
-        for ($i = 0; $i < 5; $i++) {
-            $this->post('/login', [
-                'email' => $userA->email,
-                'password' => 'wrong-pass-123',
-            ])->assertSessionHasErrors('email');
-        }
-
-        // Percobaan ke-6 untuk email+IP yang sama memicu pesan auth.throttle
-        $locked = $this->post('/login', [
-            'email' => $userA->email,
-            'password' => 'wrong-pass-123',
-        ]);
-        $locked->assertSessionHasErrors('email');
-        $this->assertStringContainsString('too many login attempts', strtolower((string) session('errors')->first('email')));
-
-        // Email berbeda dari IP yang sama belum dibatasi karena tidak ada limit per-IP global
-        $otherEmail = $this->post('/login', [
-            'email' => $userB->email,
-            'password' => 'wrong-pass-123',
-        ]);
-        $otherEmail->assertSessionHasErrors('email');
-        $this->assertSame(__('auth.failed'), session('errors')->first('email'));
-
-        RateLimiter::clear(strtolower($userA->email).'|127.0.0.1');
-        RateLimiter::clear(strtolower($userB->email).'|127.0.0.1');
-    }
-
-    public function test_login_remember_me_is_currently_enabled_and_sets_remember_cookie(): void
-    {
-        $user = User::factory()->create(['remember_token' => null]);
-
-        $response = $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'password',
-            'remember' => true,
-        ]);
-
-        $response->assertRedirect(route('dashboard', absolute: false));
-        $this->assertNotNull($user->fresh()->remember_token);
     }
 
     public function test_session_cookie_defaults_and_absence_of_idle_timeout_middleware(): void

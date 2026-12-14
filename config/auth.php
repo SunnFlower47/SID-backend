@@ -132,4 +132,10 @@ return [
         'uncompromised_timeout' => max(1, (int) env('AUTH_PASSWORD_UNCOMPROMISED_TIMEOUT', 3)),
     ],
 
+    'login_throttle' => [
+        'email_ip_max' => max(1, (int) env('AUTH_LOGIN_MAX_ATTEMPTS', 5)),
+        'ip_max' => max(1, (int) env('AUTH_LOGIN_IP_MAX_ATTEMPTS', 30)),
+        'decay_seconds' => max(10, (int) env('AUTH_LOGIN_DECAY_SECONDS', 60)),
+    ],
+
 ];

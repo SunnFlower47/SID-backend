@@ -20,3 +20,13 @@ Branch kerja: `chore/auth-hardening` (dari `main` @ `2507c8b` / `v2.3.1`)
 - Dampak/risiko: Kata sandi baru (<12 karakter) ditolak di seluruh jalur pembuatan/ubah/reset kata sandi; pengguna lama dengan kata sandi lama masih dapat login hingga memperbarui kata sandi.
 - Rollback: `git revert <commit>`
 - Tindakan manual: Opsional set `AUTH_PASSWORD_UNCOMPROMISED=true` di `.env` produksi (default otomatis aktif di `APP_ENV=production`).
+
+
+## [15:52] security -- Pengerasan throttle login, audit log aman, & penonaktifan remember-me
+- Ringkasan: Menghapus batas `min:8` pada validasi login agar pesan gagal kredensial seragam (`auth.failed`); menerapkan dual-scope throttle per email+IP (`AUTH_LOGIN_MAX_ATTEMPTS`, default 5) dan global per-IP (`AUTH_LOGIN_IP_MAX_ATTEMPTS`, default 30) yang tidak membedakan akun terdaftar/tidak terdaftar saat lockout; mencatat kegagalan dan lockout ke `activity('auth')` memakai `user_id` atau `email_hmac` HMAC-SHA256 (tanpa email mentah/password); mendokumentasikan ketergantungan pada `TRUSTED_PROXIES`; mematikan `remember-me` di backend dan menghapus checkbox "Ingat saya" di UI.
+- File: `app/Http/Requests/Auth/LoginRequest.php`, `config/auth.php`, `.env.example`, `resources/js/Pages/Auth/Login.jsx`, `tests/Feature/Auth/LoginHardeningTest.php`, `tests/Feature/Auth/AuthBaselineCharacterizationTest.php`
+- Commit: 
+- Test: PASS `tests/Feature/Auth/` (34 passed, 263 assertions), `php vendor/bin/pint --test`, `npx eslint resources/js/Pages/Auth/Login.jsx`, `npm run build`
+- Dampak/risiko: Pengguna di belakang IP publik bersama (NAT/kantor desa) tunduk pada batas gabungan 30 gagal login/menit; pengguna harus login ulang setelah sesi berakhir karena remember-me dimatikan; `TRUSTED_PROXIES` wajib diisi IP reverse proxy resmi di produksi.
+- Rollback: `git revert <commit>`
+- Tindakan manual: Pastikan `TRUSTED_PROXIES` di `.env` produksi mencantumkan IP reverse proxy resmi (jangan `*`), dan atur `AUTH_LOGIN_MAX_ATTEMPTS` / `AUTH_LOGIN_IP_MAX_ATTEMPTS` bila diperlukan.
