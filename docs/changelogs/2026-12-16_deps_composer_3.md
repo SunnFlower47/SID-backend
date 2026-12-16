@@ -10,3 +10,13 @@ Branch kerja: `chore/deps-composer-3` (dari `main` @ `975adf18ef4074f0eb88030f32
 - Dampak/risiko: Patch minor internal `symfony/html-sanitizer` (terutama pencegahan DoS unclosed formatting element pada PHP 8.4) dan `dom-crawler`.
 - Rollback: `git revert <commit>` lalu `composer install`
 - Tindakan manual: Jalankan `composer install --no-dev` setelah deployment.
+
+
+## [23:47] fix(deps) -- Pembaruan 6 paket transitif `symfony/*` ke `v7.4.27`
+- Ringkasan: Memperbarui `symfony/error-handler`, `symfony/http-foundation`, `symfony/http-kernel`, `symfony/mailer`, `symfony/mime`, dan `symfony/routing` (`v7.4.26 => v7.4.27`) untuk menutup 25 advisory tersisa (`7 high`, `14 medium`, `4 low`) sehingga `composer audit` bersih (0 advisory).
+- File: `composer.lock`, `docs/changelogs/2026-12-16_deps_composer_3.md`
+- Commit: 
+- Test: PASS `php artisan test` penuh, `php vendor/bin/pint --test`, `composer audit` (`No security vulnerability advisories found.`)
+- Dampak/risiko: Patch minor 7.4.26 -> 7.4.27 pada komponen inti Symfony di bawah Laravel 12; nol breaking change.
+- Rollback: `git revert <commit>` lalu `composer install`
+- Tindakan manual: Jalankan `composer install --no-dev` setelah deployment.
