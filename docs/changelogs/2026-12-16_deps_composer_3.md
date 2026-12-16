@@ -20,3 +20,13 @@ Branch kerja: `chore/deps-composer-3` (dari `main` @ `975adf18ef4074f0eb88030f32
 - Dampak/risiko: Patch minor 7.4.26 -> 7.4.27 pada komponen inti Symfony di bawah Laravel 12; nol breaking change.
 - Rollback: `git revert <commit>` lalu `composer install`
 - Tindakan manual: Jalankan `composer install --no-dev` setelah deployment.
+
+
+## [23:52] chore(release) -- Rilis PATCH `v2.4.1`
+- Ringkasan: Menaikkan `VERSION` ke `2.4.1`, menambahkan ringkasan rilis pada `CHANGELOG.md`, dan memperbarui `docs/COMPATIBILITY.md` untuk patch keamanan 32 advisory pada 8 paket `symfony/*` (`v7.4.27`).
+- File: `VERSION`, `CHANGELOG.md`, `docs/COMPATIBILITY.md`, `docs/changelogs/2026-12-16_deps_composer_3.md`
+- Commit: 
+- Test: Diverifikasi pasca-commit dengan `php artisan test`, `php vendor/bin/pint --test`, `composer audit`, `npm audit`, `npm run build`, serta `docker build -f Dockerfile.prod .` dan uji `/up` + `/login` 200.
+- Dampak/risiko: Patch dependensi runtime tanpa perubahan kontrak API/skema DB.
+- Rollback: `git revert 975adf1..HEAD` lalu `composer install --no-dev`.
+- Tindakan manual: Jalankan `composer install --no-dev` / rebuild image `Dockerfile.prod` di server, lalu `php artisan optimize:clear`.

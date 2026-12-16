@@ -19,7 +19,7 @@ Versi protokol proxy (`PROTOCOL_VERSION`) tidak mengikuti nomor versi aplikasi d
 
 | Backend (`sistem-desa-cibatu`) | Frontend (`cibatu-vibe-ai`) | Protokol Proxy | Status | Catatan |
 | :--- | :--- | :--- | :--- | :--- |
-| `2.4.x` (saat ini: `2.4.0`) | `2.0.x` (saat ini: `2.0.4`) | `CIBATU-PROXY-V2` | **Kompatibel (Direkomendasikan)** | Hardening autentikasi pra-2FA backend (`Password::defaults()` 12 char, `AuthenticateSession`, throttle ganda login, session strict 60m, CLI `user:create-super-admin`) & `SURAT_VERIFIKASI_URL`; kontrak API & proxy `CIBATU-PROXY-V2` tidak berubah. |
+| `2.4.x` (saat ini: `2.4.1`) | `2.0.x` (saat ini: `2.0.4`) | `CIBATU-PROXY-V2` | **Kompatibel (Direkomendasikan)** | Patch 32 advisory Symfony (`7.4.27`, `composer audit` = 0) di atas hardening autentikasi pra-2FA & `SURAT_VERIFIKASI_URL` (`2.4.0`). |
 | `2.3.x` (`2.3.0` – `2.3.1`) | `2.0.x` (saat ini: `2.0.4`) | `CIBATU-PROXY-V2` | **Kompatibel** | Patch advisory Composer (`composer audit` = 0), hardening XSS/SSRF/CSP/TLS, dan penjelasan kasus ke-21 korpus XSS. |
 | `2.2.x` (`2.2.0` – `2.2.1`) | `2.0.x` (`2.0.1` – `2.0.2`) | `CIBATU-PROXY-V2` | **Kompatibel** | Hardening otorisasi/RBAC menyeluruh, role `Kepala Desa`, eksklusi backup terenkripsi, header Gemini API, dan cleanup MinIO. |
 | `2.1.x` (`2.1.0`) | `2.0.x` (`2.0.1`) | `CIBATU-PROXY-V2` | **Kompatibel** | Baseline manajemen versi SemVer, tampilan versi khusus footer admin, dan seluruh hardening fase 1–2. |

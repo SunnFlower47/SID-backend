@@ -6,6 +6,20 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan p
 
 ---
 
+## [2.4.1] - 2026-12-16
+
+> **Symfony Security Patch Batch (32 Advisories Closed)** — Detail harian: [2026-12-16_deps_composer_3.md](docs/changelogs/2026-12-16_deps_composer_3.md)
+
+### Security
+- Memperbarui paket langsung `symfony/html-sanitizer` (`7.4.24 => v7.4.27`) dan `symfony/dom-crawler` (`v7.4.12 => v7.4.27`) serta menaikkan batas minimum keduanya di `composer.json` menjadi `^7.4.27` (menutup 7 advisory termasuk `CVE-2026-151736` *high*).
+- Memperbarui 6 paket runtime transitif `symfony/error-handler`, `symfony/http-foundation`, `symfony/http-kernel`, `symfony/mailer`, `symfony/mime`, dan `symfony/routing` (`v7.4.26 => v7.4.27`), menutup seluruh 25 advisory tersisa sehingga `composer audit` kembali bersih (`0` advisories).
+
+### Migration & Rollback
+- **Migrasi**: Jalankan `composer install --no-dev` dan `php artisan optimize:clear` di produksi, serta rebuild container Docker bila menggunakan `Dockerfile.prod`.
+- **Rollback**: `git revert <range_commit>` lalu `composer install --no-dev`.
+
+---
+
 ## [2.4.0] - 2026-12-14
 
 > **Authentication Hardening (Pre-2FA Gate) & Surat Verification URL Config** — Detail harian: [2026-12-14_auth_hardening.md](docs/changelogs/2026-12-14_auth_hardening.md) | Baseline: [auth-baseline.md](docs/auth-baseline.md)
