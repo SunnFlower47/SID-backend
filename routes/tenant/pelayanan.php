@@ -35,7 +35,7 @@ Route::middleware([])->group(function () {
         Route::get('/surat-pengajuan/{suratPengajuan}/balasan', 'downloadBalasan')->name('surat-pengajuan.balasan');
         Route::get('/surat-pengajuan/{suratPengajuan}/edit', 'edit')->name('surat-pengajuan.edit');
         Route::put('/surat-pengajuan/{suratPengajuan}', 'update')->name('surat-pengajuan.update');
-        Route::delete('/surat-pengajuan/{id}', 'destroy')->name('surat-pengajuan.destroy');
+        Route::delete('/surat-pengajuan/{id}', 'destroy')->middleware(['can:surat.delete', 'step.up:totp'])->name('surat-pengajuan.destroy');
 
         // Master Jenis Surat
         Route::get('surat-type/panduan', [SuratTypeController::class, 'panduan'])->name('surat-type.panduan');
@@ -57,7 +57,7 @@ Route::middleware([])->group(function () {
 
         // Legacy Surat Routes
         Route::get('/surat-pengajuan/legacy/{id}', 'downloadLegacy')->name('surat-pengajuan.download-legacy');
-        Route::delete('/surat-pengajuan/legacy/{id}', 'destroyLegacy')->name('surat-pengajuan.destroy-legacy');
+        Route::delete('/surat-pengajuan/legacy/{id}', 'destroyLegacy')->middleware(['can:surat.delete', 'step.up:totp'])->name('surat-pengajuan.destroy-legacy');
 
         // TTE (Tanda Tangan Elektronik BSrE) Routes
         Route::prefix('tte')->name('tte.')->controller(TteController::class)->group(function () {

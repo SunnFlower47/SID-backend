@@ -19,12 +19,13 @@ Route::middleware([])->group(function () {
     // Settings
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::get('/settings/users', [SettingsController::class, 'users'])->name('settings.users.index');
-    Route::post('/settings/users', [SettingsController::class, 'createUser'])->name('settings.users.create');
-    Route::put('/settings/users/{user}', [SettingsController::class, 'updateUser'])->name('settings.users.update');
-    Route::delete('/settings/users/{user}', [SettingsController::class, 'deleteUser'])->name('settings.users.delete');
-    Route::post('/settings/roles', [SettingsController::class, 'createRole'])->name('settings.roles.create');
-    Route::put('/settings/roles/{role}', [SettingsController::class, 'updateRole'])->name('settings.roles.update');
-    Route::delete('/settings/roles/{role}', [SettingsController::class, 'deleteRole'])->name('settings.roles.delete');
+    Route::post('/settings/users', [SettingsController::class, 'createUser'])->middleware(['can:users.create', 'step.up:totp'])->name('settings.users.create');
+    Route::put('/settings/users/{user}', [SettingsController::class, 'updateUser'])->middleware(['can:users.edit', 'step.up:totp'])->name('settings.users.update');
+    Route::delete('/settings/users/{user}', [SettingsController::class, 'deleteUser'])->middleware(['can:users.delete', 'step.up:totp'])->name('settings.users.delete');
+    Route::post('/settings/users/{user}/reset-2fa', [SettingsController::class, 'resetUserTwoFactor'])->middleware(['can:users.edit', 'step.up:strict'])->name('settings.users.reset-2fa');
+    Route::post('/settings/roles', [SettingsController::class, 'createRole'])->middleware(['can:roles.create', 'step.up:totp'])->name('settings.roles.create');
+    Route::put('/settings/roles/{role}', [SettingsController::class, 'updateRole'])->middleware(['can:roles.edit', 'step.up:totp'])->name('settings.roles.update');
+    Route::delete('/settings/roles/{role}', [SettingsController::class, 'deleteRole'])->middleware(['can:roles.delete', 'step.up:totp'])->name('settings.roles.delete');
     Route::post('/settings/clear-cache', function () {
         Artisan::call('cache:clear');
 
@@ -98,7 +99,7 @@ Route::middleware([])->group(function () {
 
     Route::prefix('audit-log')->name('audit-log.')->controller(AuditLogController::class)->group(function () {
         Route::get('/', 'index')->name('index');
-        Route::post('/clear', 'clear')->name('clear');
+        Route::post('/clear', 'clear')->middleware(['can:audit.manage', 'step.up:totp'])->name('clear');
         Route::get('/{activity}', 'show')->name('show');
         Route::get('/export/excel', 'export')->name('export.excel');
         Route::get('/statistics', 'statistics')->name('statistics');
@@ -107,9 +108,9 @@ Route::middleware([])->group(function () {
     Route::prefix('backup')->name('backup.')->controller(BackupController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/create', 'create')->name('create');
-        Route::get('/download/{filename}', 'download')->name('download');
-        Route::post('/restore', 'restore')->name('restore');
-        Route::delete('/{filename}', 'delete')->name('delete');
+        Route::get('/download/{filename}', 'download')->middleware(['can:backup.download', 'step.up:strict'])->name('download');
+        Route::post('/restore', 'restore')->middleware(['can:backup.restore', 'step.up:strict'])->name('restore');
+        Route::delete('/{filename}', 'delete')->middleware(['can:backup.delete', 'step.up:strict'])->name('delete');
         Route::get('/export/data', 'exportData')->name('export.data');
         Route::get('/statistics', 'statistics')->name('statistics');
     });

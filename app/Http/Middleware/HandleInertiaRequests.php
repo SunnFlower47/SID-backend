@@ -36,9 +36,19 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
         return array_merge(parent::share($request), [
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user ? [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'roles' => $user->getRoleNames()->values()->all(),
+                    'two_factor_enabled' => $user->hasTwoFactorEnabled(),
+                    'two_factor_enforced' => (bool) config('auth.two_factor.enforced', false),
+                    'two_factor_grace_until' => $user->two_factor_grace_until?->toIso8601String(),
+                ] : null,
             ],
             'flash' => [
                 'success' => $request->session()->get('success'),
@@ -52,7 +62,7 @@ class HandleInertiaRequests extends Middleware
                 'v3_site_key' => config('services.recaptcha.v3_site_key'),
             ],
             'desa_settings' => DesaSetting::getAllAsArray(),
-        ], $request->user() ? [
+        ], $user ? [
             'app_version' => config('app.version'),
         ] : []);
     }

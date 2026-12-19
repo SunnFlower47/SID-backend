@@ -723,6 +723,38 @@ export default function Index({ auth, users, roles, permissions, permissions_str
                                     </form>
                                 </div>
 
+                                {/* Personal 2FA Security Card */}
+                                <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 sm:p-8 space-y-4">
+                                    <div className="flex items-center justify-between border-b border-gray-50 pb-4">
+                                        <h3 className="text-lg font-black text-gray-900 flex items-center gap-3 uppercase italic tracking-tighter">
+                                            <Shield className="w-6 h-6 text-green-600" />
+                                            Autentikasi Dua Faktor (2FA)
+                                        </h3>
+                                        <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
+                                            auth.user.two_factor_enabled
+                                                ? 'bg-green-100 text-green-800'
+                                                : 'bg-amber-100 text-amber-800'
+                                        }`}>
+                                            {auth.user.two_factor_enabled ? 'Aktif' : 'Belum Aktif'}
+                                        </span>
+                                    </div>
+                                    <p className="text-xs text-gray-600 font-semibold leading-relaxed">
+                                        Tambahkan lapisan perlindungan kedua menggunakan aplikasi autentikator (TOTP 6 digit) dan kode pemulihan sekali pakai.
+                                    </p>
+                                    {auth.user.two_factor_enforced && !auth.user.two_factor_enabled && auth.user.two_factor_grace_until && (
+                                        <p className="text-xs text-amber-700 font-bold">
+                                            Batas aktivasi wajib: {new Date(auth.user.two_factor_grace_until).toLocaleString('id-ID')}
+                                        </p>
+                                    )}
+                                    <Link
+                                        href={route('two-factor.setup')}
+                                        className="inline-flex items-center gap-2 px-6 py-3.5 bg-green-700 text-white hover:bg-green-800 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-lg transition-all"
+                                    >
+                                        <Key className="w-4 h-4" />
+                                        {auth.user.two_factor_enabled ? 'Kelola 2FA & Kode Pemulihan' : 'Aktifkan 2FA Sekarang'}
+                                    </Link>
+                                </div>
+
                                 {/* Danger Zone: Delete Account */}
                                 <div className="bg-red-50/50 rounded-3xl shadow-sm border border-red-100 p-6 sm:p-8 space-y-6">
                                     <h3 className="text-lg font-black text-red-700 flex items-center gap-3 uppercase italic tracking-tighter border-b border-red-100/50 pb-4">
@@ -771,6 +803,7 @@ export default function Index({ auth, users, roles, permissions, permissions_str
                                             <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">Pengguna</th>
                                             <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">Email</th>
                                             <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">Role</th>
+                                            <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">2FA</th>
                                             <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">Dibuat</th>
                                             <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">Aksi</th>
                                         </tr>
@@ -804,10 +837,41 @@ export default function Index({ auth, users, roles, permissions, permissions_str
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4">
+                                                    <span className={`px-2.5 py-1 text-[9px] font-black uppercase tracking-widest rounded-full ${
+                                                        user.two_factor_enabled
+                                                            ? 'bg-green-50 text-green-700 border border-green-100'
+                                                            : 'bg-gray-100 text-gray-600'
+                                                    }`}>
+                                                        {user.two_factor_enabled ? 'Aktif' : 'Belum Aktif'}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-4">
                                                     <span className="text-xs text-gray-400 font-bold">{new Date(user.created_at).toLocaleDateString('id-ID')}</span>
                                                 </td>
                                                 <td className="px-6 py-4 text-right">
                                                     <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        {auth.user.roles?.includes('Super Admin') && user.id !== auth.user.id && user.two_factor_enabled && (
+                                                            <button
+                                                                onClick={() => {
+                                                                    Swal.fire({
+                                                                        title: 'Reset 2FA Pengguna?',
+                                                                        text: `2FA milik ${user.name} akan dinonaktifkan dan seluruh sesi aktifnya akan dicabut.`,
+                                                                        icon: 'warning',
+                                                                        showCancelButton: true,
+                                                                        confirmButtonText: 'Ya, Reset 2FA',
+                                                                        cancelButtonText: 'Batal',
+                                                                    }).then((result) => {
+                                                                        if (result.isConfirmed) {
+                                                                            router.post(route('settings.users.reset-2fa', user.id));
+                                                                        }
+                                                                    });
+                                                                }}
+                                                                title="Reset 2FA"
+                                                                className="p-2 text-amber-600 hover:bg-amber-50 rounded-xl transition-all active:scale-95"
+                                                            >
+                                                                <ShieldAlert className="w-4 h-4" />
+                                                            </button>
+                                                        )}
                                                         <button 
                                                             onClick={() => openEditUserModal(user)}
                                                             className="p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-all active:scale-95"

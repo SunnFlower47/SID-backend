@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Tenant\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureRecentStepUpMiddleware;
 use App\Models\DesaSetting;
 use App\Models\Mutasi;
 use App\Models\Penduduk;
 use App\Models\User;
 use App\Services\Auth\SessionRevocationService;
+use App\Services\Auth\TwoFactorService;
 use App\Services\Security\RoleHierarchyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +25,7 @@ class SettingsController extends Controller
     public function __construct(
         protected RoleHierarchyService $roleHierarchy,
         protected SessionRevocationService $sessionRevocation,
+        protected TwoFactorService $twoFactorService,
     ) {}
 
     public function index()
@@ -37,7 +40,12 @@ class SettingsController extends Controller
             'totalMutasi' => Mutasi::count(),
         ];
 
-        $users = User::with(['roles', 'permissions'])->get();
+        $users = User::with(['roles', 'permissions'])->get()->map(function (User $u) {
+            $data = $u->toArray();
+            $data['two_factor_enabled'] = $u->hasTwoFactorEnabled();
+
+            return $data;
+        });
         $roles = Role::with('permissions')->get();
         $permissions = Permission::all();
         $desa_settings = DesaSetting::all()->keyBy('key');
@@ -83,6 +91,12 @@ class SettingsController extends Controller
         $this->roleHierarchy->assertCanAssignRole($actor, $targetRole, $user);
         $this->roleHierarchy->assertCanManageDirectPermissions($actor, $requestedPermissions, $user);
         $this->roleHierarchy->assertNotRemovingLastSuperAdmin($user, $targetRole->name);
+
+        if ($user->hasRole('Super Admin') || $targetRole->name === 'Super Admin') {
+            if ($stepUpResponse = EnsureRecentStepUpMiddleware::requireStrict($request)) {
+                return $stepUpResponse;
+            }
+        }
 
         $oldRoles = $user->getRoleNames()->values()->all();
         $oldDirectPermissions = $user->permissions()->pluck('name')->sort()->values()->all();
@@ -157,6 +171,12 @@ class SettingsController extends Controller
         $this->roleHierarchy->assertCanAssignRole($actor, $targetRole);
         $this->roleHierarchy->assertCanManageDirectPermissions($actor, $requestedPermissions);
 
+        if ($targetRole->name === 'Super Admin') {
+            if ($stepUpResponse = EnsureRecentStepUpMiddleware::requireStrict($request)) {
+                return $stepUpResponse;
+            }
+        }
+
         try {
             $user = User::create([
                 'name' => $validated['name'],
@@ -189,7 +209,7 @@ class SettingsController extends Controller
         }
     }
 
-    public function deleteUser(User $user)
+    public function deleteUser(Request $request, User $user)
     {
         Gate::authorize('users.delete');
 
@@ -198,6 +218,12 @@ class SettingsController extends Controller
 
         $this->roleHierarchy->assertCanManageTargetUser($actor, $user, allowSelfNonRoleEdit: false);
         $this->roleHierarchy->assertNotRemovingLastSuperAdmin($user);
+
+        if ($user->hasRole('Super Admin')) {
+            if ($stepUpResponse = EnsureRecentStepUpMiddleware::requireStrict($request)) {
+                return $stepUpResponse;
+            }
+        }
 
         $deletedRoles = $user->getRoleNames()->values()->all();
         $deletedUserId = $user->id;
@@ -214,6 +240,52 @@ class SettingsController extends Controller
             ->log('Menghapus akun pengguna #'.$deletedUserId);
 
         return redirect()->back()->with('success', 'User berhasil dihapus!');
+    }
+
+    public function resetUserTwoFactor(Request $request, User $user)
+    {
+        Gate::authorize('users.edit');
+
+        /** @var User $actor */
+        $actor = Auth::user();
+
+        if (! $this->roleHierarchy->isSuperAdmin($actor)) {
+            abort(403, 'Hanya Super Admin yang berhak mereset 2FA pengguna lain.');
+        }
+
+        if ($actor->id === $user->id) {
+            abort(403, 'Gunakan menu pengelolaan 2FA pribadi untuk menonaktifkan 2FA akun Anda sendiri.');
+        }
+
+        if ($stepUpResponse = EnsureRecentStepUpMiddleware::requireStrict($request)) {
+            return $stepUpResponse;
+        }
+
+        $this->twoFactorService->clearTwoFactor($user);
+        $this->sessionRevocation->revokeAllSessionsForUser($user);
+
+        activity('rbac')
+            ->causedBy($actor)
+            ->performedOn($user)
+            ->withProperties([
+                'action' => 'two_factor_reset_by_admin',
+                'target_user_id' => $user->id,
+                'ip' => (string) ($request->ip() ?? 'unknown'),
+            ])
+            ->event('two_factor_reset_by_admin')
+            ->log('Mereset 2FA pengguna #'.$user->id);
+
+        activity('auth')
+            ->causedBy($actor)
+            ->performedOn($user)
+            ->withProperties([
+                'target_user_id' => $user->id,
+                'ip' => (string) ($request->ip() ?? 'unknown'),
+            ])
+            ->event('two_factor_reset_by_admin')
+            ->log('two_factor_reset_by_admin');
+
+        return redirect()->back()->with('success', '2FA pengguna berhasil direset dan seluruh sesi aktifnya telah dicabut.');
     }
 
     public function updateRole(Request $request, Role $role)

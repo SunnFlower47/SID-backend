@@ -195,6 +195,11 @@ class SessionRevocationAndResetTest extends TestCase
 
         $this->resetClientContext();
         $this->actingAs($admin)
+            ->withSession([
+                'auth.step_up_user_id' => $admin->id,
+                'auth.step_up_totp_at' => now()->timestamp,
+                'auth.step_up_strict_at' => now()->timestamp,
+            ])
             ->put(route('settings.users.update', $target), [
                 'name' => $target->name,
                 'email' => $target->email,

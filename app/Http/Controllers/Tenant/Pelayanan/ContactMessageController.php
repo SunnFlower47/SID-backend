@@ -17,7 +17,10 @@ class ContactMessageController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth', 'can:surat.view']);
+        $this->middleware('auth');
+        $this->middleware('can:contact-messages.view')->only(['index', 'show', 'notifications']);
+        $this->middleware('can:contact-messages.manage')->only(['markAsRead', 'markAsReplied', 'archive', 'bulkAction']);
+        $this->middleware('can:contact-messages.delete')->only(['destroy']);
     }
 
     /**
@@ -150,6 +153,10 @@ class ContactMessageController extends Controller
 
         if ($validator->fails()) {
             return redirect()->back()->withErrors($validator);
+        }
+
+        if ($request->action === 'delete') {
+            $this->authorize('contact-messages.delete');
         }
 
         $messages = ContactMessage::whereIn('id', $request->message_ids);

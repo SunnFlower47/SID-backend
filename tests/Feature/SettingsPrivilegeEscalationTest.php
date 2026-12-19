@@ -21,6 +21,15 @@ class SettingsPrivilegeEscalationTest extends TestCase
         return Role::where('name', $name)->where('guard_name', 'web')->firstOrFail()->id;
     }
 
+    private function actingWithStepUp(User $user)
+    {
+        return $this->actingAs($user)->withSession([
+            'auth.step_up_user_id' => $user->id,
+            'auth.step_up_totp_at' => now()->timestamp,
+            'auth.step_up_strict_at' => now()->timestamp,
+        ]);
+    }
+
     public function test_unauthorized_user_receives_deterministic_403_not_302_on_settings_mutations(): void
     {
         $viewer = User::factory()->create();
@@ -74,7 +83,7 @@ class SettingsPrivilegeEscalationTest extends TestCase
 
         // Cannot create user as Super Admin
         $escalatedInput = Str::random(14);
-        $this->actingAs($admin)
+        $this->actingWithStepUp($admin)
             ->post(route('settings.users.create'), [
                 'name' => 'Escalated SA',
                 'email' => 'sa-escalated@example.test',
@@ -86,7 +95,7 @@ class SettingsPrivilegeEscalationTest extends TestCase
 
         // Cannot create user as Admin Desa (must be strictly lower)
         $peerInput = Str::random(14);
-        $this->actingAs($admin)
+        $this->actingWithStepUp($admin)
             ->post(route('settings.users.create'), [
                 'name' => 'Peer Admin',
                 'email' => 'peer-admin@example.test',
@@ -97,7 +106,7 @@ class SettingsPrivilegeEscalationTest extends TestCase
             ->assertStatus(403);
 
         // Cannot promote Staf Desa to Super Admin or Admin Desa
-        $this->actingAs($admin)
+        $this->actingWithStepUp($admin)
             ->put(route('settings.users.update', $staf), [
                 'name' => $staf->name,
                 'email' => $staf->email,
@@ -105,7 +114,7 @@ class SettingsPrivilegeEscalationTest extends TestCase
             ])
             ->assertStatus(403);
 
-        $this->actingAs($admin)
+        $this->actingWithStepUp($admin)
             ->put(route('settings.users.update', $staf), [
                 'name' => $staf->name,
                 'email' => $staf->email,
@@ -114,7 +123,7 @@ class SettingsPrivilegeEscalationTest extends TestCase
             ->assertStatus(403);
 
         // Cannot edit or delete Super Admin or another Admin Desa
-        $this->actingAs($admin)
+        $this->actingWithStepUp($admin)
             ->put(route('settings.users.update', $superAdmin), [
                 'name' => 'Pwned SA',
                 'email' => $superAdmin->email,
@@ -122,11 +131,11 @@ class SettingsPrivilegeEscalationTest extends TestCase
             ])
             ->assertStatus(403);
 
-        $this->actingAs($admin)
+        $this->actingWithStepUp($admin)
             ->delete(route('settings.users.delete', $superAdmin))
             ->assertStatus(403);
 
-        $this->actingAs($admin)
+        $this->actingWithStepUp($admin)
             ->put(route('settings.users.update', $otherAdmin), [
                 'name' => 'Pwned Admin',
                 'email' => $otherAdmin->email,
@@ -134,7 +143,7 @@ class SettingsPrivilegeEscalationTest extends TestCase
             ])
             ->assertStatus(403);
 
-        $this->actingAs($admin)
+        $this->actingWithStepUp($admin)
             ->delete(route('settings.users.delete', $otherAdmin))
             ->assertStatus(403);
 
@@ -154,7 +163,7 @@ class SettingsPrivilegeEscalationTest extends TestCase
 
         // Direct permission assignment blocked for non-Super Admin
         $directPermInput = Str::random(14);
-        $this->actingAs($admin)
+        $this->actingWithStepUp($admin)
             ->post(route('settings.users.create'), [
                 'name' => 'Direct Perm User',
                 'email' => 'direct-perm@example.test',
@@ -165,7 +174,7 @@ class SettingsPrivilegeEscalationTest extends TestCase
             ])
             ->assertStatus(403);
 
-        $this->actingAs($admin)
+        $this->actingWithStepUp($admin)
             ->put(route('settings.users.update', $staf), [
                 'name' => $staf->name,
                 'email' => $staf->email,
@@ -175,7 +184,7 @@ class SettingsPrivilegeEscalationTest extends TestCase
             ->assertStatus(403);
 
         // Changing own role blocked (even to lower role)
-        $this->actingAs($admin)
+        $this->actingWithStepUp($admin)
             ->put(route('settings.users.update', $admin), [
                 'name' => $admin->name,
                 'email' => $admin->email,
@@ -191,7 +200,7 @@ class SettingsPrivilegeEscalationTest extends TestCase
 
         $staffSecretInput = Str::random(16);
 
-        $response = $this->actingAs($admin)
+        $response = $this->actingWithStepUp($admin)
             ->post(route('settings.users.create'), [
                 'name' => 'Staf Baru Uji',
                 'email' => 'staf-baru@example.test',
@@ -205,7 +214,7 @@ class SettingsPrivilegeEscalationTest extends TestCase
         $this->assertTrue($created->hasRole('Staf Desa'));
 
         // Promote/change between strictly lower roles (Staf Desa -> Kepala Desa)
-        $this->actingAs($admin)
+        $this->actingWithStepUp($admin)
             ->put(route('settings.users.update', $created), [
                 'name' => 'Kepala Desa Uji',
                 'email' => $created->email,
@@ -232,13 +241,13 @@ class SettingsPrivilegeEscalationTest extends TestCase
         $secondSuperAdmin->assignRole('Super Admin');
 
         // Delete second Super Admin succeeds while 2 exist
-        $this->actingAs($onlySuperAdmin)
+        $this->actingWithStepUp($onlySuperAdmin)
             ->delete(route('settings.users.delete', $secondSuperAdmin))
             ->assertRedirect();
         $this->assertDatabaseMissing('users', ['id' => $secondSuperAdmin->id]);
 
         // Now only 1 Super Admin remains: self-delete is 403 and role change is 403
-        $this->actingAs($onlySuperAdmin)
+        $this->actingWithStepUp($onlySuperAdmin)
             ->delete(route('settings.users.delete', $onlySuperAdmin))
             ->assertStatus(403);
 
@@ -254,14 +263,14 @@ class SettingsPrivilegeEscalationTest extends TestCase
         // Super Admin role cannot be renamed or deleted even by Super Admin
         $saRole = Role::where('name', 'Super Admin')->firstOrFail();
 
-        $this->actingAs($onlySuperAdmin)
+        $this->actingWithStepUp($onlySuperAdmin)
             ->put(route('settings.roles.update', $saRole), [
                 'name' => 'Renamed Admin',
                 'permissions' => [],
             ])
             ->assertStatus(403);
 
-        $this->actingAs($onlySuperAdmin)
+        $this->actingWithStepUp($onlySuperAdmin)
             ->delete(route('settings.roles.delete', $saRole))
             ->assertStatus(403);
 
