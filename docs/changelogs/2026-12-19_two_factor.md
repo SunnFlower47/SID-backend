@@ -64,3 +64,12 @@ Branch: `feat/two-factor` (base `main` @ `7e088304b1914f77d80f46d13e02af2f9106ab
 - Dampak/risiko: Memberikan jalur pemulihan aman jika operator/admin kehilangan perangkat dan recovery code.
 - Rollback: `git revert <hash_commit>`.
 - Tindakan manual: Tidak ada.
+
+## [20:35] feat -- Tambah UI Inertia React 2FA (challenge, setup, step-up, settings)
+- Ringkasan: Menambahkan halaman `Auth/TwoFactorChallenge.jsx`, `Auth/TwoFactorSetup.jsx` (`<img src={qr_data_uri} />` SVG data-URI luring + kunci manual + tampilkan 8 recovery code sekali + unduh `.txt` + skip grace), dan `Auth/ConfirmStepUp.jsx` (mode `totp` & `strict`). Menambahkan kartu status/pengelolaan 2FA pada tab Profil dan kolom status + tombol `Reset 2FA` khusus `Super Admin` di tab Manajemen Pengguna `Tenant/Settings/Index.jsx`. Memulihkan verifikasi keberadaan komponen Inertia pada `TwoFactorSetupAndRolloutTest`. Seluruh UI bebas `dangerouslySetInnerHTML` dan kompatibel dengan CSP nonce-only.
+- File: `resources/js/Pages/Auth/TwoFactorChallenge.jsx`, `resources/js/Pages/Auth/TwoFactorSetup.jsx`, `resources/js/Pages/Auth/ConfirmStepUp.jsx`, `resources/js/Pages/Tenant/Settings/Index.jsx`, `tests/Feature/Auth/TwoFactorSetupAndRolloutTest.php`
+- Commit:
+- Test: `npx eslint` exit 0; `npm run build` exit 0 (`built in 1.65s`); PASS `TwoFactorSetupAndRolloutTest` (3 passed, 122 assertions).
+- Dampak/risiko: Hanya menambah halaman autentikasi 2FA baru dan kontrol 2FA di Pengaturan.
+- Rollback: `git revert <hash_commit>` diikuti `npm run build`.
+- Tindakan manual: Uji visual dan alur aktivasi dengan aplikasi autentikator nyata di browser (daftar cek manual pada laporan rilis).

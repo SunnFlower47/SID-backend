@@ -51,7 +51,7 @@ class TwoFactorSetupAndRolloutTest extends TestCase
         $this->get(route('two-factor.setup'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Auth/TwoFactorSetup', false)
+                ->component('Auth/TwoFactorSetup')
                 ->where('two_factor_enabled', false)
                 ->where('pending_setup.manual_key', $fresh->two_factor_secret)
                 ->where('pending_setup.qr_data_uri', fn (string $uri) => str_starts_with($uri, 'data:image/svg+xml;base64,'))
