@@ -10,3 +10,12 @@ Branch: `feat/two-factor` (base `main` @ `7e088304b1914f77d80f46d13e02af2f9106ab
 - Dampak/risiko: Tidak memengaruhi runtime aplikasi produksi maupun berkas `.env`.
 - Rollback: `git revert <hash_commit>` atau hapus kedua berkas baru.
 - Tindakan manual: Jalankan panduan di `docs/runbooks/verify-docker-prod.md` pada VM Docker dan verifikasi output `[PASS]`.
+
+## [20:05] feat -- Tambah skema 2FA, User hidden/casts, allowlist Inertia, dan config
+- Ringkasan: Menambahkan 5 kolom nullable 2FA di tabel `users`, menyembunyikan `two_factor_secret`, `two_factor_recovery_codes`, dan `two_factor_last_used_timestep` di `User::$hidden` (tidak fillable) dengan cast `encrypted`, membatasi shared props `auth.user` di `HandleInertiaRequests` ke daftar field eksplisit (`id`, `name`, `email`, `roles`, `two_factor_enabled`, `two_factor_enforced`, `two_factor_grace_until`), serta menambahkan konfigurasi `auth.two_factor` tanpa kill-switch `TWO_FACTOR_ENABLED`. Membuktikan `APP_PREVIOUS_KEYS` bekerja pada atribut terenkripsi Laravel `v12.77.0`.
+- File: `database/migrations/2026_12_19_000001_add_two_factor_columns_to_users_table.php`, `app/Models/User.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `config/auth.php`, `.env.example`, `tests/Feature/Auth/TwoFactorSchemaAndEncryptionTest.php`
+- Commit:
+- Test: PASS `Tests\Feature\Auth\TwoFactorSchemaAndEncryptionTest` (5 passed, 64 assertions); Pint passed.
+- Dampak/risiko: Kolom baru nullable sehingga aman bagi data lama. `auth.user` tidak lagi membawa atribut model di luar allowlist (frontend terverifikasi hanya memakai `id`, `name`, `email`).
+- Rollback: `git revert <hash_commit>` diikuti `php artisan migrate:rollback --step=1`.
+- Tindakan manual: Jalankan `php artisan migrate` dan salin opsi `TWO_FACTOR_*` dari `.env.example` ke `.env` produksi saat rollout dimulai.

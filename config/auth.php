@@ -140,4 +140,27 @@ return [
 
     'dev_default_user_password' => env('DEV_DEFAULT_USER_PASSWORD'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Two-Factor Authentication (TOTP RFC 6238) Settings
+    |--------------------------------------------------------------------------
+    |
+    | Tidak ada kill-switch TWO_FACTOR_ENABLED. Penegakan wajib rollout
+    | dikendalikan lewat TWO_FACTOR_ENFORCED dan masa tenggang
+    | TWO_FACTOR_GRACE_DAYS.
+    |
+    */
+
+    'two_factor' => [
+        'enforced' => filter_var(env('TWO_FACTOR_ENFORCED', false), FILTER_VALIDATE_BOOLEAN),
+        'grace_days' => max(0, (int) env('TWO_FACTOR_GRACE_DAYS', 7)),
+        'window' => max(0, (int) env('AUTH_2FA_WINDOW', 1)),
+        'recovery_code_count' => max(4, (int) env('AUTH_2FA_RECOVERY_CODE_COUNT', 8)),
+        'max_attempts' => max(1, (int) env('AUTH_2FA_MAX_ATTEMPTS', 5)),
+        'ip_max_attempts' => max(1, (int) env('AUTH_2FA_IP_MAX_ATTEMPTS', 30)),
+        'decay_seconds' => max(10, (int) env('AUTH_2FA_DECAY_SECONDS', 60)),
+        'step_up_timeout' => max(60, (int) env('AUTH_STEP_UP_TIMEOUT', 300)),
+        'issuer' => env('AUTH_2FA_ISSUER', env('APP_NAME', 'Sistem Informasi Desa Cibatu')),
+    ],
+
 ];
