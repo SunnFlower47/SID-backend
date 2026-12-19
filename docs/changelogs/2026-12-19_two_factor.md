@@ -19,3 +19,12 @@ Branch: `feat/two-factor` (base `main` @ `7e088304b1914f77d80f46d13e02af2f9106ab
 - Dampak/risiko: Kolom baru nullable sehingga aman bagi data lama. `auth.user` tidak lagi membawa atribut model di luar allowlist (frontend terverifikasi hanya memakai `id`, `name`, `email`).
 - Rollback: `git revert <hash_commit>` diikuti `php artisan migrate:rollback --step=1`.
 - Tindakan manual: Jalankan `php artisan migrate` dan salin opsi `TWO_FACTOR_*` dari `.env.example` ke `.env` produksi saat rollout dimulai.
+
+## [20:10] feat -- Implementasi TwoFactorService (TOTP atomik, recovery code, QR SVG luring)
+- Ringkasan: Menambahkan `TwoFactorService` memakai `pragmarx/google2fa` (`v8.0.3`, window ±1, konversi counter 30s dan `oldCounter = $lastUsedTimestep ?? 0` agar selalu mengembalikan timestep integer), update bersyarat atomik dalam `DB::transaction()` untuk mencegah replay/race, konsumsi recovery code atomik memakai `lockForUpdate()` (8 kode format `XXXXX-XXXXX` di-hash), serta QR `otpauth://` SVG data-URI luring memakai `chillerlan/php-qrcode` `QRMarkupSVG`.
+- File: `app/Services/Auth/TwoFactorService.php`, `tests/Unit/TwoFactorServiceTest.php`
+- Commit:
+- Test: PASS `Tests\Unit\TwoFactorServiceTest` (5 passed, 44 assertions); Pint passed.
+- Dampak/risiko: Menambah service baru tanpa mengubah alur login aktif sampai middleware dipasang di commit berikutnya.
+- Rollback: `git revert <hash_commit>`.
+- Tindakan manual: Tidak ada.
