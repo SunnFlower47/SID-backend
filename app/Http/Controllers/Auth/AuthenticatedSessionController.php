@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -39,7 +40,24 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate();
 
         $request->session()->regenerate();
+        $request->session()->forget([
+            'auth.two_factor_verified',
+            'auth.two_factor_verified_user_id',
+            'auth.two_factor_verified_at',
+            'auth.two_factor_grace_skipped',
+            'auth.step_up_totp_at',
+            'auth.step_up_strict_at',
+        ]);
         $request->session()->put('auth.authenticated_at', now()->timestamp);
+
+        $user = $request->user();
+        if ($user && $user->hasTwoFactorEnabled()) {
+            return redirect()->route('two-factor.challenge');
+        }
+
+        if ($user && (bool) config('auth.two_factor.enforced', false) === true && Route::has('two-factor.setup')) {
+            return redirect()->route('two-factor.setup');
+        }
 
         return redirect()->intended(route('dashboard', absolute: false));
     }

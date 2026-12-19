@@ -21,7 +21,6 @@ use App\Http\Controllers\Api\TestimoniController;
 use App\Http\Controllers\Api\TransparansiController;
 use App\Http\Controllers\Api\UmkmController;
 use App\Http\Controllers\Api\VerifikasiSuratApiController;
-use App\Http\Controllers\Tenant\Pelayanan\ContactMessageController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -132,9 +131,6 @@ Route::prefix('v1')->group(function () {
 
     // Search Penduduk (Verifikasi NIK + Tanggal Lahir) - Wajib Signature V2, CAPTCHA & Throttle Ketat
     Route::post('/search-penduduk', [SuratPengajuanApiController::class, 'checkNik'])->middleware(['proxy.signature.v2', 'throttle.personal', 'captcha']);
-
-    // Admin Notifications (for header) — H3 FIX: tambah middleware auth
-    Route::get('/contact-messages/notifications', [ContactMessageController::class, 'notifications'])->middleware(['throttle:100,1', 'auth']);
 
     // ========================================
     // FORM SUBMISSIONS & DATA PERSONAL (Wajib Signature V2)

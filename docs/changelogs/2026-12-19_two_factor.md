@@ -28,3 +28,12 @@ Branch: `feat/two-factor` (base `main` @ `7e088304b1914f77d80f46d13e02af2f9106ab
 - Dampak/risiko: Menambah service baru tanpa mengubah alur login aktif sampai middleware dipasang di commit berikutnya.
 - Rollback: `git revert <hash_commit>`.
 - Tindakan manual: Tidak ada.
+
+## [20:16] feat -- Terapkan challenge 2FA, middleware fail-closed, dan tutup bypass
+- Ringkasan: Menambahkan `EnsureTwoFactorAuthenticated` (`two_factor.verified`) secara fail-closed di grup `web` dan eksplisit pada `routes/auth.php:31-38` (`confirm-password`, `PUT /password`). Menambahkan `TwoFactorChallengeController` dengan throttle ganda (`user_id|IP` 5/60s dan `IP` 30/60s), pesan seragam, audit `activity('auth')` tanpa kode OTP/recovery, dan `session()->regenerate()` saat challenge sukses. Memperbarui `AuthenticatedSessionController::store()` untuk mereset flag 2FA/step-up saat login baru. Menghapus rute duplikat `GET /api/v1/contact-messages/notifications` di `routes/api.php` dan menyelaraskan `ContactMessageController` ke izin khusus `contact-messages.view` / `contact-messages.manage` / `contact-messages.delete` (sebelumnya `can:surat.view`).
+- File: `app/Http/Middleware/EnsureTwoFactorAuthenticated.php`, `app/Http/Controllers/Auth/TwoFactorChallengeController.php`, `app/Http/Controllers/Auth/AuthenticatedSessionController.php`, `app/Http/Controllers/Tenant/Pelayanan/ContactMessageController.php`, `bootstrap/app.php`, `routes/auth.php`, `routes/api.php`, `tests/Feature/Auth/TwoFactorChallengeTest.php`
+- Commit:
+- Test: PASS `Tests\Feature\Auth\TwoFactorChallengeTest` (8 passed, 79 assertions); Pint passed.
+- Dampak/risiko: **Perubahan perilaku izin**: `Staf Desa` tidak lagi dapat mengakses Pesan Kontak karena tidak memiliki `contact-messages.view` (sesuai matriks `config/permissions.php`). `Super Admin`, `Admin Desa`, `Kepala Desa`, dan `Viewer` tetap dapat membaca. Pengguna dengan 2FA aktif wajib melewati `/two-factor/challenge`.
+- Rollback: `git revert <hash_commit>`.
+- Tindakan manual: Pastikan apakah `Staf Desa` memang tidak memerlukan akses Pesan Kontak; jika diperlukan di masa depan, berikan `contact-messages.view` melalui migrasi RBAC.
