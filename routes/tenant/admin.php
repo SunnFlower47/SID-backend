@@ -22,6 +22,7 @@ Route::middleware([])->group(function () {
     Route::post('/settings/users', [SettingsController::class, 'createUser'])->middleware(['can:users.create', 'step.up:totp'])->name('settings.users.create');
     Route::put('/settings/users/{user}', [SettingsController::class, 'updateUser'])->middleware(['can:users.edit', 'step.up:totp'])->name('settings.users.update');
     Route::delete('/settings/users/{user}', [SettingsController::class, 'deleteUser'])->middleware(['can:users.delete', 'step.up:totp'])->name('settings.users.delete');
+    Route::post('/settings/users/{user}/reset-2fa', [SettingsController::class, 'resetUserTwoFactor'])->middleware(['can:users.edit', 'step.up:strict'])->name('settings.users.reset-2fa');
     Route::post('/settings/roles', [SettingsController::class, 'createRole'])->middleware(['can:roles.create', 'step.up:totp'])->name('settings.roles.create');
     Route::put('/settings/roles/{role}', [SettingsController::class, 'updateRole'])->middleware(['can:roles.edit', 'step.up:totp'])->name('settings.roles.update');
     Route::delete('/settings/roles/{role}', [SettingsController::class, 'deleteRole'])->middleware(['can:roles.delete', 'step.up:totp'])->name('settings.roles.delete');

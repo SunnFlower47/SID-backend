@@ -55,3 +55,12 @@ Branch: `feat/two-factor` (base `main` @ `7e088304b1914f77d80f46d13e02af2f9106ab
 - Dampak/risiko: Aksi sensitif kini mewajibkan konfirmasi ulang (TOTP segar atau Password+TOTP) setiap 5 menit.
 - Rollback: `git revert <hash_commit>`.
 - Tindakan manual: Tidak ada.
+
+## [20:30] feat -- Tambah reset 2FA oleh Super Admin dan perintah darurat user:reset-2fa
+- Ringkasan: Menambahkan endpoint `POST /settings/users/{user}/reset-2fa` khusus `Super Admin` (`can:users.edit` + `step.up:strict`, melarang self-reset, mencabut seluruh sesi target via `SessionRevocationService`, audit `rbac` & `auth`). Menyertakan boolean `two_factor_enabled` pada daftar user di `SettingsController::index()` tanpa pernah membocorkan secret. Menambahkan perintah Artisan interaktif `user:reset-2fa {email}` untuk pemulihan darurat di CLI server (menolak `--no-interaction`, butuh konfirmasi, audit `rbac`).
+- File: `app/Console/Commands/ResetUserTwoFactorCommand.php`, `app/Http/Controllers/Tenant/Admin/SettingsController.php`, `routes/tenant/admin.php`, `tests/Feature/Auth/TwoFactorRecoveryCommandAndAdminResetTest.php`
+- Commit:
+- Test: PASS `Tests\Feature\Auth\TwoFactorRecoveryCommandAndAdminResetTest` (4 passed, 31 assertions); Pint passed.
+- Dampak/risiko: Memberikan jalur pemulihan aman jika operator/admin kehilangan perangkat dan recovery code.
+- Rollback: `git revert <hash_commit>`.
+- Tindakan manual: Tidak ada.
