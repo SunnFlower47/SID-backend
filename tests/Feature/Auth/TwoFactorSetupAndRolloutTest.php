@@ -142,6 +142,8 @@ class TwoFactorSetupAndRolloutTest extends TestCase
             ->withSession([
                 'auth.two_factor_verified' => true,
                 'auth.two_factor_verified_user_id' => $user->id,
+                'auth.step_up_user_id' => $user->id,
+                'auth.step_up_totp_at' => now()->timestamp,
             ]);
 
         $this->post(route('two-factor.recovery-codes.regenerate'))

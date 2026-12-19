@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Auth\StepUpConfirmationController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\TwoFactorRecoveryCodeController;
 use App\Http\Controllers\Auth\TwoFactorSetupController;
@@ -61,9 +62,17 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::middleware(['auth', 'two_factor.verified'])->group(function () {
+    Route::get('two-factor/step-up', [StepUpConfirmationController::class, 'show'])
+        ->name('step-up.show');
+
+    Route::post('two-factor/step-up', [StepUpConfirmationController::class, 'store'])
+        ->name('step-up.confirm');
+
     Route::delete('two-factor', [TwoFactorSetupController::class, 'destroy'])
+        ->middleware('step.up:totp')
         ->name('two-factor.disable');
 
     Route::post('two-factor/recovery-codes', [TwoFactorRecoveryCodeController::class, 'store'])
+        ->middleware('step.up:totp')
         ->name('two-factor.recovery-codes.regenerate');
 });

@@ -4,6 +4,7 @@ use App\Http\Middleware\AdminSecurityMiddleware;
 use App\Http\Middleware\CaptureActivityLogData;
 use App\Http\Middleware\CspNonceMiddleware;
 use App\Http\Middleware\EnforceAdminSessionLifetime;
+use App\Http\Middleware\EnsureRecentStepUpMiddleware;
 use App\Http\Middleware\EnsureTwoFactorAuthenticated;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PreserveIndexFiltersMiddleware;
@@ -48,6 +49,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'csp.nonce' => CspNonceMiddleware::class,
             'admin.security' => AdminSecurityMiddleware::class,
             'two_factor.verified' => EnsureTwoFactorAuthenticated::class,
+            'step.up' => EnsureRecentStepUpMiddleware::class,
         ]);
 
         // Add activity log capture middleware to web group

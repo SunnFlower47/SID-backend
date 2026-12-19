@@ -74,7 +74,7 @@ class TwoFactorService
         }
 
         $window = (int) config('auth.two_factor.window', 1);
-        $counter = $timestamp !== null ? intdiv($timestamp, 30) : $this->google2fa->getTimestamp();
+        $counter = intdiv($timestamp ?? now()->timestamp, 30);
         $oldCounter = $lastUsedTimestep ?? 0;
 
         $result = $this->google2fa->verifyKeyNewer(

@@ -46,3 +46,12 @@ Branch: `feat/two-factor` (base `main` @ `7e088304b1914f77d80f46d13e02af2f9106ab
 - Dampak/risiko: Menambah endpoint setup/confirm/recovery 2FA. Saat `TWO_FACTOR_ENFORCED=false`, pengguna lama tetap dapat mengakses dashboard tanpa gangguan.
 - Rollback: `git revert <hash_commit>`.
 - Tindakan manual: Tidak ada.
+
+## [20:25] feat -- Terapkan step-up authentication dua tingkat (totp & strict)
+- Ringkasan: Menambahkan `EnsureRecentStepUpMiddleware` (`step.up:totp` dan `step.up:strict`, jendela `AUTH_STEP_UP_TIMEOUT=300` detik) dan `StepUpConfirmationController`. Memasang `can:*` sebelum `step.up:*` agar pengguna tak berizin tetap menerima `403` langsung. Memasang `step.up:totp` pada mutasi role/user biasa, `audit-log.clear`, `admin.surat-pengajuan.destroy*`, serta `two-factor.disable`/`two-factor.recovery-codes.regenerate`; memasang `step.up:strict` pada `backup.download`/`backup.restore`/`backup.delete` serta dinamis di `SettingsController` untuk setiap mutasi akun `Super Admin`. Memperbaiki `TwoFactorService::verifyCodeAgainstSecret()` agar memakai `now()->timestamp` (selaras clock Laravel). Menyesuaikan setup sesi step-up di 3 file test yang sudah ada tanpa melonggarkan guard produksi.
+- File: `app/Http/Middleware/EnsureRecentStepUpMiddleware.php`, `app/Http/Controllers/Auth/StepUpConfirmationController.php`, `app/Http/Controllers/Tenant/Admin/SettingsController.php`, `app/Services/Auth/TwoFactorService.php`, `bootstrap/app.php`, `routes/auth.php`, `routes/tenant/admin.php`, `routes/tenant/pelayanan.php`, `tests/Feature/Auth/TwoFactorStepUpTest.php`, `tests/Feature/Auth/TwoFactorSetupAndRolloutTest.php`, `tests/Feature/Auth/PasswordPolicyTest.php`, `tests/Feature/Auth/SessionRevocationAndResetTest.php`, `tests/Feature/SettingsPrivilegeEscalationTest.php`
+- Commit:
+- Test: PASS 22 tests (175 assertions) across `TwoFactorStepUpTest`, `PasswordPolicyTest`, `SessionRevocationAndResetTest`, `SettingsPrivilegeEscalationTest`; Pint passed.
+- Dampak/risiko: Aksi sensitif kini mewajibkan konfirmasi ulang (TOTP segar atau Password+TOTP) setiap 5 menit.
+- Rollback: `git revert <hash_commit>`.
+- Tindakan manual: Tidak ada.

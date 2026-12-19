@@ -40,6 +40,15 @@ class PasswordPolicyTest extends TestCase
         return [$admin, $staffRole];
     }
 
+    private function withStepUp(User $user)
+    {
+        return $this->actingAs($user)->withSession([
+            'auth.step_up_user_id' => $user->id,
+            'auth.step_up_totp_at' => now()->timestamp,
+            'auth.step_up_strict_at' => now()->timestamp,
+        ]);
+    }
+
     public function test_passwords_shorter_than_12_characters_are_rejected_across_all_paths(): void
     {
         [$admin, $staffRole] = $this->createSuperAdmin();
@@ -47,7 +56,7 @@ class PasswordPolicyTest extends TestCase
         $targetCurrent = Str::random(16);
 
         // 1. SettingsController::createUser
-        $this->actingAs($admin)
+        $this->withStepUp($admin)
             ->post(route('settings.users.create'), [
                 'name' => 'Operator Baru',
                 'email' => 'operator.baru@example.test',
@@ -62,7 +71,7 @@ class PasswordPolicyTest extends TestCase
         $target = User::factory()->create(['password' => Hash::make($targetCurrent)]);
         $target->assignRole($staffRole);
 
-        $this->actingAs($admin)
+        $this->withStepUp($admin)
             ->put(route('settings.users.update', $target), [
                 'name' => $target->name,
                 'email' => $target->email,
@@ -161,7 +170,7 @@ class PasswordPolicyTest extends TestCase
 
         [$admin, $staffRole] = $this->createSuperAdmin();
 
-        $response = $this->actingAs($admin)->post(route('settings.users.create'), [
+        $response = $this->withStepUp($admin)->post(route('settings.users.create'), [
             'name' => 'Operator Bocor',
             'email' => 'bocor@example.test',
             'password' => $leakedCandidate,
@@ -196,7 +205,7 @@ class PasswordPolicyTest extends TestCase
 
         [$admin, $staffRole] = $this->createSuperAdmin();
 
-        $this->actingAs($admin)->post(route('settings.users.create'), [
+        $this->withStepUp($admin)->post(route('settings.users.create'), [
             'name' => 'Operator Luring',
             'email' => $targetEmail,
             'password' => $candidate,

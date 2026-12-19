@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tenant\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureRecentStepUpMiddleware;
 use App\Models\DesaSetting;
 use App\Models\Mutasi;
 use App\Models\Penduduk;
@@ -84,6 +85,12 @@ class SettingsController extends Controller
         $this->roleHierarchy->assertCanManageDirectPermissions($actor, $requestedPermissions, $user);
         $this->roleHierarchy->assertNotRemovingLastSuperAdmin($user, $targetRole->name);
 
+        if ($user->hasRole('Super Admin') || $targetRole->name === 'Super Admin') {
+            if ($stepUpResponse = EnsureRecentStepUpMiddleware::requireStrict($request)) {
+                return $stepUpResponse;
+            }
+        }
+
         $oldRoles = $user->getRoleNames()->values()->all();
         $oldDirectPermissions = $user->permissions()->pluck('name')->sort()->values()->all();
 
@@ -157,6 +164,12 @@ class SettingsController extends Controller
         $this->roleHierarchy->assertCanAssignRole($actor, $targetRole);
         $this->roleHierarchy->assertCanManageDirectPermissions($actor, $requestedPermissions);
 
+        if ($targetRole->name === 'Super Admin') {
+            if ($stepUpResponse = EnsureRecentStepUpMiddleware::requireStrict($request)) {
+                return $stepUpResponse;
+            }
+        }
+
         try {
             $user = User::create([
                 'name' => $validated['name'],
@@ -189,7 +202,7 @@ class SettingsController extends Controller
         }
     }
 
-    public function deleteUser(User $user)
+    public function deleteUser(Request $request, User $user)
     {
         Gate::authorize('users.delete');
 
@@ -198,6 +211,12 @@ class SettingsController extends Controller
 
         $this->roleHierarchy->assertCanManageTargetUser($actor, $user, allowSelfNonRoleEdit: false);
         $this->roleHierarchy->assertNotRemovingLastSuperAdmin($user);
+
+        if ($user->hasRole('Super Admin')) {
+            if ($stepUpResponse = EnsureRecentStepUpMiddleware::requireStrict($request)) {
+                return $stepUpResponse;
+            }
+        }
 
         $deletedRoles = $user->getRoleNames()->values()->all();
         $deletedUserId = $user->id;
