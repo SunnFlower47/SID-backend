@@ -6,6 +6,33 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan p
 
 ---
 
+## [2.5.0] - 2026-12-19
+
+> **Two-Factor Authentication (TOTP RFC 6238), Two-Tier Step-Up, & Docker Prod Verify Script** — Detail harian: [2026-12-19_two_factor.md](docs/changelogs/2026-12-19_two_factor.md) | Desain: [two-factor.md](docs/design/two-factor.md) | Runbook: [two-factor.md](docs/runbooks/two-factor.md)
+
+### Added
+- Skema database 2FA pada tabel `users` (`two_factor_secret` terenkripsi, `two_factor_recovery_codes`, `two_factor_confirmed_at`, `two_factor_last_used_timestep`, `two_factor_grace_until`) beserta `User::$hidden` dan helper `hasTwoFactorEnabled()`.
+- Service `TwoFactorService` berbasis `pragmarx/google2fa` (`v8.0.3`, TOTP RFC 6238, window ±1, update timestep bersyarat atomik) dan `chillerlan/php-qrcode` (`QRMarkupSVG` SVG data-URI luring), serta 8 kode pemulihan sekali pakai ber-hash dengan konsumsi atomik `lockForUpdate()`.
+- Middleware fail-closed `EnsureTwoFactorAuthenticated` (`two_factor.verified`) dan alur `TwoFactorChallengeController` (throttle ganda `user_id|IP` & `IP`, audit `activity('auth')` tanpa kode, `session()->regenerate()`).
+- Alur pendaftaran `TwoFactorSetupController` dan `TwoFactorRecoveryCodeController` dengan flag rollout `TWO_FACTOR_ENFORCED=false` (default opt-in) dan `TWO_FACTOR_GRACE_DAYS=7` (tanpa kill-switch `TWO_FACTOR_ENABLED`).
+- Step-up authentication dua tingkat `EnsureRecentStepUpMiddleware` (`step.up:totp` & `step.up:strict`, jendela `AUTH_STEP_UP_TIMEOUT=300` detik) dan `StepUpConfirmationController` untuk mutasi user/role, akun `Super Admin`, backup download/restore/delete, `audit-log.clear`, hapus surat, kelola 2FA, dan reset 2FA pengguna.
+- Endpoint reset 2FA oleh `Super Admin` (`POST /settings/users/{user}/reset-2fa`) dan perintah CLI darurat interaktif `php artisan user:reset-2fa {email}` yang mencabut seluruh sesi aktif target.
+- Antarmuka Inertia React CSP nonce-only: `Auth/TwoFactorChallenge.jsx`, `Auth/TwoFactorSetup.jsx`, `Auth/ConfirmStepUp.jsx`, serta integrasi kartu kelola 2FA dan tombol `Reset 2FA` di `Tenant/Settings/Index.jsx`.
+- Skrip `scripts/verify-docker-prod.sh` beserta panduan [verify-docker-prod.md](docs/runbooks/verify-docker-prod.md) untuk verifikasi image `Dockerfile.prod` di VM Docker melalui `git archive`.
+
+### Security
+- Allowlist eksplisit shared props `auth.user` di `HandleInertiaRequests` (`id`, `name`, `email`, `roles`, `two_factor_enabled`, `two_factor_enforced`, `two_factor_grace_until`) sehingga secret/recovery code tidak pernah terkirim ke Inertia.
+- Menutup bypass 2FA pada `routes/auth.php:31-38` (`confirm-password`, `PUT /password`) dengan `two_factor.verified`.
+- Menghapus rute duplikat `GET /api/v1/contact-messages/notifications` di `routes/api.php` dan menyelaraskan `ContactMessageController` ke permission khusus `contact-messages.view` / `contact-messages.manage` / `contact-messages.delete` (sebelumnya `can:surat.view`).
+- Membuktikan melalui automated test bahwa rotasi `APP_PREVIOUS_KEYS` pada Laravel `v12.77.0` dapat mendekripsi `two_factor_secret` terenkripsi.
+
+### Migration & Rollback
+- **Migrasi**: Jalankan `php artisan migrate`, `php artisan optimize:clear`, dan rebuild aset frontend (`npm run build`). Biarkan `TWO_FACTOR_ENFORCED=false` sampai minimal 2 akun `Super Admin` selesai mengaktifkan 2FA dan mencetak recovery code.
+- **Perubahan Perilaku Izin**: `Staf Desa` tidak lagi memiliki akses ke Pesan Kontak karena tidak memegang `contact-messages.view` di `RolesAndPermissionsSeeder`.
+- **Rollback**: Kembalikan kode ke tag `v2.4.1`, jalankan `php artisan optimize:clear` dan `npm run build` (kolom DB `two_factor_*` bersifat nullable sehingga aman; jalankan `php artisan migrate:rollback --step=1` bila diperlukan).
+
+---
+
 ## [2.4.1] - 2026-12-16
 
 > **Symfony Security Patch Batch (32 Advisories Closed)** — Detail harian: [2026-12-16_deps_composer_3.md](docs/changelogs/2026-12-16_deps_composer_3.md)

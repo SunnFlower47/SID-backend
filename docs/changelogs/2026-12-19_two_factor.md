@@ -73,3 +73,12 @@ Branch: `feat/two-factor` (base `main` @ `7e088304b1914f77d80f46d13e02af2f9106ab
 - Dampak/risiko: Hanya menambah halaman autentikasi 2FA baru dan kontrol 2FA di Pengaturan.
 - Rollback: `git revert <hash_commit>` diikuti `npm run build`.
 - Tindakan manual: Uji visual dan alur aktivasi dengan aplikasi autentikator nyata di browser (daftar cek manual pada laporan rilis).
+
+## [20:38] chore -- Rilis v2.5.0 dan runbook operasional 2FA
+- Ringkasan: Menaikkan `VERSION` ke `2.5.0` (MINOR), memperbarui `CHANGELOG.md`, `docs/COMPATIBILITY.md`, dan menambahkan runbook operasional wajib `docs/runbooks/two-factor.md` (SOP min 2 Super Admin beda orang, cetak recovery code, 1 ponsel/akun, backup & rotasi `APP_KEY`/`APP_PREVIOUS_KEYS`, pemulihan darurat `user:reset-2fa`, dan rollback `v2.4.1`).
+- File: `VERSION`, `CHANGELOG.md`, `docs/COMPATIBILITY.md`, `docs/runbooks/two-factor.md`
+- Commit:
+- Test: Quality gate penuh dijalankan tepat setelah commit rilis ini (lihat laporan akhir).
+- Dampak/risiko: Tidak mengubah logika runtime.
+- Rollback: `git revert <hash_commit>`.
+- Tindakan manual: Setelah merge ke `main`, pemilik proyek menjalankan `git tag -a v2.5.0 -m "..."` dan verifikasi Docker di VM `192.168.1.74` menggunakan `scripts/verify-docker-prod.sh`.
