@@ -107,6 +107,10 @@ class TwoFactorSchemaAndEncryptionTest extends TestCase
         ])->save();
 
         $response = $this->actingAs($user)
+            ->withSession([
+                'auth.two_factor_verified' => true,
+                'auth.two_factor_verified_user_id' => $user->id,
+            ])
             ->get(route('dashboard'));
 
         $response->assertOk();

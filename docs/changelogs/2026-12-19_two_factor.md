@@ -82,3 +82,12 @@ Branch: `feat/two-factor` (base `main` @ `7e088304b1914f77d80f46d13e02af2f9106ab
 - Dampak/risiko: Tidak mengubah logika runtime.
 - Rollback: `git revert <hash_commit>`.
 - Tindakan manual: Setelah merge ke `main`, pemilik proyek menjalankan `git tag -a v2.5.0 -m "..."` dan verifikasi Docker di VM `192.168.1.74` menggunakan `scripts/verify-docker-prod.sh`.
+
+## [20:42] test -- Perbarui sesi terverifikasi 2FA di TwoFactorSchemaAndEncryptionTest
+- Ringkasan: Menambahkan session `auth.two_factor_verified` pada `test_inertia_shared_auth_user_uses_explicit_allowlist_and_never_exposes_secrets` karena middleware fail-closed `EnsureTwoFactorAuthenticated` (ditambahkan pada commit `e111510`) mewajibkan sesi terverifikasi 2FA bagi pengguna yang sudah mengaktifkan 2FA.
+- File: `tests/Feature/Auth/TwoFactorSchemaAndEncryptionTest.php`
+- Commit:
+- Test: Dijalankan bersama full suite tepat setelah commit ini.
+- Dampak/risiko: Hanya perbaikan setup test; guard produksi tetap fail-closed.
+- Rollback: `git revert <hash_commit>`.
+- Tindakan manual: Tidak ada.
