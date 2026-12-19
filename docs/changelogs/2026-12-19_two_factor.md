@@ -37,3 +37,12 @@ Branch: `feat/two-factor` (base `main` @ `7e088304b1914f77d80f46d13e02af2f9106ab
 - Dampak/risiko: **Perubahan perilaku izin**: `Staf Desa` tidak lagi dapat mengakses Pesan Kontak karena tidak memiliki `contact-messages.view` (sesuai matriks `config/permissions.php`). `Super Admin`, `Admin Desa`, `Kepala Desa`, dan `Viewer` tetap dapat membaca. Pengguna dengan 2FA aktif wajib melewati `/two-factor/challenge`.
 - Rollback: `git revert <hash_commit>`.
 - Tindakan manual: Pastikan apakah `Staf Desa` memang tidak memerlukan akses Pesan Kontak; jika diperlukan di masa depan, berikan `contact-messages.view` melalui migrasi RBAC.
+
+## [20:20] feat -- Tambah alur setup enrollment 2FA, grace period rollout, dan recovery code
+- Ringkasan: Menambahkan `TwoFactorSetupController` (`show`, `store`/enable, `confirm`, `skipGrace`, `destroy`) dan `TwoFactorRecoveryCodeController` (`store`/regenerate). Mendukung opt-in saat `TWO_FACTOR_ENFORCED=false`, masa tenggang 7 hari saat `true` untuk seluruh role termasuk `Kepala Desa` & `Viewer`, flash 8 recovery code sekali pakai, serta regenerasi/penonaktifan 2FA (step-up dipasang di commit berikutnya).
+- File: `app/Http/Controllers/Auth/TwoFactorSetupController.php`, `app/Http/Controllers/Auth/TwoFactorRecoveryCodeController.php`, `routes/auth.php`, `tests/Feature/Auth/TwoFactorSetupAndRolloutTest.php`
+- Commit:
+- Test: PASS `Tests\Feature\Auth\TwoFactorSetupAndRolloutTest` (3 passed, 122 assertions); Pint passed.
+- Dampak/risiko: Menambah endpoint setup/confirm/recovery 2FA. Saat `TWO_FACTOR_ENFORCED=false`, pengguna lama tetap dapat mengakses dashboard tanpa gangguan.
+- Rollback: `git revert <hash_commit>`.
+- Tindakan manual: Tidak ada.

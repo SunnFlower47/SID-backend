@@ -6,6 +6,8 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
+use App\Http\Controllers\Auth\TwoFactorRecoveryCodeController;
+use App\Http\Controllers\Auth\TwoFactorSetupController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -44,4 +46,24 @@ Route::middleware('auth')->group(function () {
 
     Route::post('two-factor/challenge', [TwoFactorChallengeController::class, 'store'])
         ->name('two-factor.verify');
+
+    Route::get('two-factor/setup', [TwoFactorSetupController::class, 'show'])
+        ->name('two-factor.setup');
+
+    Route::post('two-factor/setup', [TwoFactorSetupController::class, 'store'])
+        ->name('two-factor.enable');
+
+    Route::post('two-factor/confirm', [TwoFactorSetupController::class, 'confirm'])
+        ->name('two-factor.confirm');
+
+    Route::post('two-factor/skip-grace', [TwoFactorSetupController::class, 'skipGrace'])
+        ->name('two-factor.skip-grace');
+});
+
+Route::middleware(['auth', 'two_factor.verified'])->group(function () {
+    Route::delete('two-factor', [TwoFactorSetupController::class, 'destroy'])
+        ->name('two-factor.disable');
+
+    Route::post('two-factor/recovery-codes', [TwoFactorRecoveryCodeController::class, 'store'])
+        ->name('two-factor.recovery-codes.regenerate');
 });
